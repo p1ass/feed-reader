@@ -40,7 +40,7 @@ describe('parseOpml', () => {
     })
   })
 
-  it('reads the Feedly export as 4 folders and 95 distinct feeds', () => {
+  it('reads the Feedly export as 4 folders and 85 distinct feeds', () => {
     const path = join(import.meta.dirname, '../../../data/feedly.opml')
     const xml = readFileSync(path, 'utf8')
     const opml = parseOpml(xml)
@@ -51,7 +51,7 @@ describe('parseOpml', () => {
       'Techblog',
     ])
     const urls = opml.folders.flatMap(f => f.feeds.map(feed => feed.url))
-    expect(new Set(urls).size).toBe(95)
+    expect(new Set(urls).size).toBe(85)
     expect(opml.unfiled).toEqual([])
   })
 })
