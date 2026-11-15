@@ -7,6 +7,7 @@ import {
 } from '@feed-reader/shared/reader'
 import { Link } from './Link.tsx'
 import type { Route } from './route.ts'
+import { ThemeSwitch } from './Theme.tsx'
 
 function Count({ n }: { n: number }) {
   return n > 0 ? <span className="count">{n}</span> : null
@@ -73,6 +74,9 @@ export function Sidebar({
           <ul className="nav-list">{tree.unfiled.map(feedItem)}</ul>
         )}
       </div>
+      <footer className="sidebar-footer">
+        <ThemeSwitch />
+      </footer>
     </nav>
   )
 }
