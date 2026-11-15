@@ -29,6 +29,7 @@ defaults:
     shell: bash
 jobs:
   enrich:
+    if: github.event_name != 'schedule' || vars.ENRICH_ENABLED == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 50
     env:
