@@ -4,6 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        const theme = localStorage.getItem('feed-reader:theme')
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.dataset.theme = theme
+          document.querySelector('meta[name="color-scheme"]').content = theme
+        }
+      } catch {}
+    </script>
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>Feed Reader</title>
   </head>

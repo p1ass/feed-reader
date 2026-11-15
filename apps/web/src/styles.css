@@ -48,6 +48,14 @@
   text-size-adjust: 100%;
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 @supports (corner-shape: squircle) {
   :root {
     --radius-xs: 9px;
@@ -62,6 +70,8 @@
   .back,
   .nav-item,
   .entry,
+  .segmented,
+  .segmented label,
   .article-body :is(img, video, pre, code) {
     corner-shape: squircle;
   }
@@ -469,6 +479,73 @@ a {
 .article-body hr {
   border: 0;
   border-block-start: 1px solid var(--separator);
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sidebar-footer {
+  padding: 0.5rem var(--gutter) 0.25rem;
+}
+
+.segmented {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+}
+
+.segmented label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-block-size: 1.75rem;
+  border-radius: calc(var(--radius-sm) - 2px);
+  color: var(--fg-muted);
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease,
+    scale var(--dur-press) var(--ease-out);
+}
+
+.segmented label:active {
+  scale: 0.96;
+}
+
+.segmented label:has(:checked) {
+  background: light-dark(var(--surface), #3a3b42);
+  color: var(--fg);
+  box-shadow:
+    0 0 0 0.5px var(--separator),
+    0 1px 3px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.4));
+}
+
+.segmented label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.segmented input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 @media (forced-colors: active) {
