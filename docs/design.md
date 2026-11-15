@@ -1,0 +1,67 @@
+# 設計
+
+Feedly から移行する個人用のフィードリーダー。常時動く部分を Cloudflare に置き、LLM と埋め込みは手元の Mac で動かす。従量課金の API は使わない。
+
+## 構成
+
+| 部品 | 置き場所 | 役割 |
+| --- | --- | --- |
+| `apps/worker` | Cloudflare Workers (Paid、既存アカウント) | cron でフィードを巡回して D1 に保存する。API と UI の静的ファイルを配信する |
+| `apps/web` | Worker の static assets | Inoreader 風の 3 ペイン UI。検索クエリの埋め込みは transformers.js でブラウザ内で計算する |
+| `apps/enricher` | Mac (launchd、Bun) | Worker から未処理の記事を借りて、全文抽出・翻訳・埋め込みをして返す |
+| `packages/shared` | | Worker と enricher と web が共有する型とスキーマ |
+
+D1 が唯一の正。Vectorize は埋め込みの索引で、D1 から作り直せる。認証は Cloudflare Access で、enricher は service token を使う。
+
+## 記事の加工
+
+Mac は閉じていることがある。翻訳前の英語記事は原文のまま一覧に出し、翻訳が届いたら差し替える。
+
+加工の状態は `entries.enrich_state` の状態機械で表す。
+
+```
+pending --lease--> leased --complete--> done
+                     |  \--fail(attempts<5)--> pending
+                     |   \--fail(attempts>=5)--> failed
+                     \--lease_until 超過--> pending と同じ扱い
+```
+
+`lease` は `enrich_state='pending'` か、`leased` で `lease_until` を過ぎたものを取る。`complete` は記事 ID ごとの上書きなので、同じ結果を二度送っても状態は変わらない。
+
+## 巡回
+
+- cron は 5 分おき。`feeds.next_fetch_at` を過ぎたフィードだけ取る。
+- 同じホストへは同時に 1 本。ホストをまたいでは並列にする。
+- `ETag` と `Last-Modified` で条件付き GET をする。`Retry-After` と失敗回数に応じたバックオフを守る。
+- 間隔は直近の公開ペースから 15 分から 24 時間の範囲で決める。
+- User-Agent で名乗り、robots.txt を守る。
+
+## データ
+
+```
+folders(id, name UNIQUE, position)
+feeds(id, folder_id, url UNIQUE, title, site_url,
+      etag, last_modified, next_fetch_at, interval_sec, error_count, last_error, created_at)
+entries(id, feed_id, guid, url, title, author, published_at,
+        content_html,        -- フィードに入っていた本文か要約
+        fulltext_html,       -- 元記事から抽出した本文
+        lang, title_ja, content_ja_html,
+        enrich_state, enrich_attempts, lease_until, enriched_at, created_at,
+        UNIQUE(feed_id, guid))
+entry_states(entry_id PRIMARY KEY, read_at, starred_at)
+read_events(id, entry_id, kind, value, at)   -- open / dwell_ms / click / like / dislike
+entries_fts(title, body)                      -- FTS5 trigram
+```
+
+表示する本文は `content_ja_html ?? fulltext_html ?? content_html` の順に選ぶ。
+
+## 検索
+
+全文を日本語にそろえてから埋め込むので、日本語の小さな埋め込みモデルで足りる。記事は Mac で、クエリはブラウザで、同じ ONNX モデルを使う。キーワード検索 (FTS5) とベクトル検索 (Vectorize) を RRF で統合する。
+
+## 作る順番
+
+1. OPML の取り込みと巡回、D1 のスキーマ
+2. 3 ペイン UI、既読とスター
+3. enricher の全文抽出と翻訳
+4. 埋め込みと検索、類似記事

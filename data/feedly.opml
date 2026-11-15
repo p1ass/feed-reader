@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<opml version="1.0">
+    <head>
+        <title>Naoki subscriptions in feedly Cloud</title>
+    </head>
+    <body>
+        <outline text="Global techblog" title="Global techblog">
+            <outline type="rss" text="A Journey With Go" title="A Journey With Go" xmlUrl="https://medium.com/feed/a-journey-with-go" htmlUrl="https://medium.com/a-journey-with-go?source=rss----3730967d0651---4"/>
+            <outline type="rss" text="Engineering at Meta" title="Engineering at Meta" xmlUrl="https://code.facebook.com/posts/rss" htmlUrl="https://engineering.fb.com/"/>
+            <outline type="rss" text="Auth0 Blog" title="Auth0 Blog" xmlUrl="http://feeds.feedburner.com/auth0" htmlUrl="https://auth0.com/blog/"/>
+            <outline type="rss" text="Inside Java" title="Inside Java" xmlUrl="https://inside.java/feed.xml" htmlUrl="https://inside.java"/>
+            <outline type="rss" text="Netflix TechBlog" title="Netflix TechBlog" xmlUrl="https://medium.com/feed/netflix-techblog" htmlUrl="https://netflixtechblog.com?source=rss----2615bd06b42e---4"/>
+            <outline type="rss" text="Uber Engineering Blog" title="Uber Engineering Blog" xmlUrl="https://eng.uber.com/feed/" htmlUrl="https://eng.uber.com/"/>
+            <outline type="rss" text="Airbnb Engineering &amp; Data Science" title="Airbnb Engineering &amp; Data Science" xmlUrl="https://medium.com/feed/airbnb-engineering" htmlUrl="https://medium.com/airbnb-engineering?source=rss----53c7c27702d5---4"/>
+            <outline type="rss" text="The Go Blog" title="The Go Blog" xmlUrl="https://go.dev/blog/feed.atom"/>
+            <outline type="rss" text="Docker" title="Docker" xmlUrl="https://engineering.docker.com/feed/" htmlUrl="https://www.docker.com"/>
+            <outline type="rss" text="PayPal Engineering" title="PayPal Engineering" xmlUrl="https://medium.com/feed/paypal-engineering" htmlUrl="https://medium.com/paypal-tech?source=rss----6423323524ba---4"/>
+            <outline type="rss" text="The latest from GitHub's engineering team - The GitHub Blog" title="The latest from GitHub's engineering team - The GitHub Blog" xmlUrl="http://githubengineering.com/atom.xml" htmlUrl="https://github.blog/engineering/"/>
+            <outline type="rss" text="Stripe Blog" title="Stripe Blog" xmlUrl="https://stripe.com/blog/feed.rss" htmlUrl="https://stripe.com/blog"/>
+            <outline type="rss" text="Spotify Engineering" title="Spotify Engineering" xmlUrl="http://labs.spotify.com/feed/" htmlUrl="https://engineering.atspotify.com/"/>
+            <outline type="rss" text="Dropbox Tech Blog" title="Dropbox Tech Blog" xmlUrl="https://blogs.dropbox.com/tech/feed/" htmlUrl="https://dropbox.tech"/>
+        </outline>
+        <outline text="other" title="other">
+            <outline type="rss" text="ぷらすのブログ" title="ぷらすのブログ" xmlUrl="https://blog.p1ass.com/index.xml" htmlUrl="https://blog.p1ass.com"/>
+            <outline type="rss" text="すまいよみ" title="すまいよみ" xmlUrl="http://www.takenote1101.com/feed" htmlUrl="https://www.takenote1101.com"/>
+            <outline type="rss" text="マンションマニアの住まいカウンター" title="マンションマニアの住まいカウンター" xmlUrl="https://manmani.net/?feed=rss2" htmlUrl="https://manmani.net"/>
+            <outline type="rss" text="バツイチ男が伝えるマンション購入ノウハウ" title="バツイチ男が伝えるマンション購入ノウハウ" xmlUrl="http://x1mansion.com/feed" htmlUrl="https://x1mansion.com"/>
+            <outline type="rss" text="グローバルマクロ・リサーチ・インスティテュート" title="グローバルマクロ・リサーチ・インスティテュート" xmlUrl="http://www.globalmacroresearch.org/jp/feed" htmlUrl="https://www.globalmacroresearch.org/jp"/>
+            <outline type="rss" text="村越誠の投資資本主義" title="村越誠の投資資本主義" xmlUrl="http://muragoe-makoto.blog.jp/index.rdf" htmlUrl="https://muragoe-makoto.blog.jp/"/>
+            <outline type="rss" text="のらえもんブログ" title="のらえもんブログ" xmlUrl="http://wangantower.com/?feed=rss2" htmlUrl="https://wangantower.com"/>
+            <outline type="rss" text="スムログ" title="スムログ" xmlUrl="https://blog.e-mansion.co.jp/feed" htmlUrl="https://www.sumu-log.com"/>
+            <outline type="rss" text="炭鉱のカナリア、炭鉱の龍" title="炭鉱のカナリア、炭鉱の龍" xmlUrl="http://shenmacro.blog.jp/index.rdf" htmlUrl="https://www.shenmacro.com/"/>
+        </outline>
+        <outline text="個人ブログ" title="個人ブログ">
+            <outline type="rss" text="Stories by ところてん on Medium" title="Stories by ところてん on Medium" xmlUrl="https://medium.com/feed/@tokoroten" htmlUrl="https://medium.com/@tokoroten?source=rss-dcded7eecf08------2"/>
+            <outline type="rss" text="酒日記 はてな支店" title="酒日記 はてな支店" xmlUrl="http://d.hatena.ne.jp/sfujiwara/rss" htmlUrl="https://sfujiwara.hatenablog.com/"/>
+            <outline type="rss" text="エンターテイメント！！" title="エンターテイメント！！" xmlUrl="https://suzaku-tec.hatenadiary.jp/rss" htmlUrl="https://suzaku-tec.hatenadiary.jp/"/>
+            <outline type="rss" text="kawasima - Cosense" title="kawasima - Cosense" xmlUrl="https://scrapbox.io/api/feed/kawasima" htmlUrl="https://scrapbox.io/kawasima"/>
+            <outline type="rss" text="Mitsuyuki.Shiiba" title="Mitsuyuki.Shiiba" xmlUrl="http://bufferings.hatenablog.com/feed" htmlUrl="https://bufferings.hatenablog.com/"/>
+            <outline type="rss" text="まいくろ🍣きりみん" title="まいくろ🍣きりみん" xmlUrl="https://micro-kirimin.hatenablog.com/rss" htmlUrl="https://micro-kirimin.hatenablog.com/"/>
+            <outline type="rss" text="blog.jxck.io" title="blog.jxck.io" xmlUrl="https://blog.jxck.io/feeds/atom.xml" htmlUrl="https://blog.jxck.io/"/>
+            <outline type="rss" text="Big Sky" title="Big Sky" xmlUrl="http://mattn.kaoriya.net/index.rss" htmlUrl="https://mattn.kaoriya.net/"/>
+            <outline type="rss" text="tenntenn.dev" title="tenntenn.dev" xmlUrl="https://tenntenn.dev/ja/index.xml" htmlUrl="https://tenntenn.dev/ja/"/>
+            <outline type="rss" text="r-weblife" title="r-weblife" xmlUrl="http://d.hatena.ne.jp/ritou/rss" htmlUrl="https://ritou.hatenablog.com/"/>
+            <outline type="rss" text="Payforward" title="Payforward" xmlUrl="https://blog.takanabe.tokyo/index.xml" htmlUrl="https://blog.takanabe.tokyo/"/>
+            <outline type="rss" text="joker1007’s diary" title="joker1007’s diary" xmlUrl="http://d.hatena.ne.jp/joker1007/rss" htmlUrl="https://joker1007.hatenablog.com/"/>
+            <outline type="rss" text="Konifar's ZATSU" title="Konifar's ZATSU" xmlUrl="http://konifar-zatsu.hatenadiary.jp/rss" htmlUrl="https://konifar-zatsu.hatenadiary.jp/"/>
+            <outline type="rss" text="applis" title="applis" xmlUrl="https://product-development.io/posts/feed.xml"/>
+            <outline type="rss" text="おそらくはそれさえも平凡な日々" title="おそらくはそれさえも平凡な日々" xmlUrl="http://www.songmu.jp/riji/atom.xml" htmlUrl="https://songmu.jp/riji/"/>
+            <outline type="rss" text="Magnolia Tech" title="Magnolia Tech" xmlUrl="https://blog.magnolia.tech/rss" htmlUrl="https://blog.magnolia.tech/"/>
+            <outline type="rss" text="Konifar's WIP" title="Konifar's WIP" xmlUrl="http://konifar.hatenablog.com/feed" htmlUrl="https://konifar.hatenablog.com/"/>
+            <outline type="rss" text="mizchi's blog" title="mizchi's blog" xmlUrl="http://mizchi.hatenablog.com/feed" htmlUrl="https://mizchi.hatenablog.com/"/>
+            <outline type="rss" text="日々常々" title="日々常々" xmlUrl="http://d.hatena.ne.jp/irof/rss" htmlUrl="https://irof.hateblo.jp/"/>
+            <outline type="rss" text="memo.yammer.jp" title="memo.yammer.jp" xmlUrl="https://memo.yammer.jp/posts/index.xml" htmlUrl="https://memo.yammer.jp/posts/"/>
+            <outline type="rss" text="詩と創作・思索のひろば" title="詩と創作・思索のひろば" xmlUrl="http://motemen.hatenablog.com/feed" htmlUrl="https://motemen.hatenablog.com/"/>
+            <outline type="rss" text="mtx2s’s blog" title="mtx2s’s blog" xmlUrl="https://mtx2s.hatenablog.com/rss" htmlUrl="https://mtx2s.hatenablog.com/"/>
+            <outline type="rss" text="えいのうにっき" title="えいのうにっき" xmlUrl="http://d.hatena.ne.jp/a-know/rss" htmlUrl="https://blog.a-know.me/"/>
+            <outline type="rss" text="プログラマーの脳みそ" title="プログラマーの脳みそ" xmlUrl="http://d.hatena.ne.jp/Nagise/rss" htmlUrl="https://nagise.hatenablog.jp/"/>
+            <outline type="rss" text="torutkのブログ" title="torutkのブログ" xmlUrl="http://d.hatena.ne.jp/torutk/rss" htmlUrl="https://torutk.hatenablog.jp/"/>
+            <outline type="rss" text="まっちゅーのチラ裏" title="まっちゅーのチラ裏" xmlUrl="https://ma2k8.hateblo.jp/feed" htmlUrl="https://ma2k8.hateblo.jp/"/>
+            <outline type="rss" text="Taichi Nakashima" title="Taichi Nakashima" xmlUrl="http://deeeet.com/writing/atom.xml" htmlUrl="https://deeeet.com/"/>
+            <outline type="rss" text="nabeliwo blog's RSS Feed" title="nabeliwo blog's RSS Feed" xmlUrl="https://blog.nabeliwo.com/rss.xml" htmlUrl="https://blog.nabeliwo.com"/>
+            <outline type="rss" text="Webパフォーマンスについて" title="Webパフォーマンスについて" xmlUrl="http://takehora.hatenadiary.jp/feed" htmlUrl="https://takehora.hatenadiary.jp/"/>
+            <outline type="rss" text="Runner in the High" title="Runner in the High" xmlUrl="http://izumisy-tech.hatenablog.com/feed" htmlUrl="https://izumisy.work/"/>
+            <outline type="rss" text="Carpe Diem" title="Carpe Diem" xmlUrl="http://christina04.hatenablog.com/feed" htmlUrl="https://christina04.hatenablog.com/"/>
+            <outline type="rss" text="ひしだまの変更履歴" title="ひしだまの変更履歴" xmlUrl="http://blog.goo.ne.jp/hishidama/index.rdf" htmlUrl="https://blog.goo.ne.jp/hishidama?fm=rss"/>
+            <outline type="rss" text="そーだいなるらくがき帳" title="そーだいなるらくがき帳" xmlUrl="http://soudai.hatenablog.com/feed" htmlUrl="https://soudai.hatenablog.com/"/>
+            <outline type="rss" text="An Epicurean" title="An Epicurean" xmlUrl="https://blog.song.mu/feed" htmlUrl="https://blog.song.mu/"/>
+            <outline type="rss" text="pospomeのプログラミング日記" title="pospomeのプログラミング日記" xmlUrl="http://pospome.hatenablog.com/feed" htmlUrl="https://www.pospome.work/"/>
+            <outline type="rss" text="くろのて" title="くろのて" xmlUrl="http://note.crohaco.net/feed/" htmlUrl="https://note.crohaco.net"/>
+            <outline type="rss" text="かみぽわーる" title="かみぽわーる" xmlUrl="http://d.hatena.ne.jp/kamipo/rss" htmlUrl="https://blog.kamipo.net/"/>
+        </outline>
+        <outline text="Techblog" title="Techblog">
+            <outline type="rss" text="DMM inside" title="DMM inside" xmlUrl="https://inside.dmm.com/rss" htmlUrl="https://inside.dmm.com/"/>
+            <outline type="rss" text="Retty Tech Blog" title="Retty Tech Blog" xmlUrl="http://engineer.retty.me/feed" htmlUrl="https://engineer.retty.me/"/>
+            <outline type="rss" text="クックパッド開発者ブログ" title="クックパッド開発者ブログ" xmlUrl="http://techlife.cookpad.com/feed/" htmlUrl="https://techlife.cookpad.com/"/>
+            <outline type="rss" text="Money Forward Engineers' Blog" title="Money Forward Engineers' Blog" xmlUrl="https://moneyforward.com/engineers_blog/feed/" htmlUrl="https://moneyforward.com/engineers_blog"/>
+            <outline type="rss" text="Zennのトレンド" title="Zennのトレンド" xmlUrl="https://zenn.dev/feed" htmlUrl="https://zenn.dev"/>
+            <outline type="rss" text="Google Cloud Platform Japan 公式ブログ" title="Google Cloud Platform Japan 公式ブログ" xmlUrl="http://googlecloudplatform-japan.blogspot.com/feeds/posts/default" htmlUrl="http://cloudplatform-jp.googleblog.com/"/>
+            <outline type="rss" text="pixiv inside" title="pixiv inside" xmlUrl="http://inside.pixiv.blog/feed" htmlUrl="https://inside.pixiv.blog/"/>
+            <outline type="rss" text="Kyash Product Blog" title="Kyash Product Blog" xmlUrl="http://blog.kyash.co/rss" htmlUrl="https://blog.kyash.co/"/>
+            <outline type="rss" text="GREE Engineering" title="GREE Engineering" xmlUrl="http://labs.gree.jp/blog/feed/" htmlUrl="https://labs.gree.jp/blog"/>
+            <outline type="rss" text="DeNA Testing Blog" title="DeNA Testing Blog" xmlUrl="http://swet.dena.com/feed" htmlUrl="https://swet.dena.com/"/>
+            <outline type="rss" text="さくらのナレッジ" title="さくらのナレッジ" xmlUrl="http://knowledge.sakura.ad.jp/feed/" htmlUrl="https://knowledge.sakura.ad.jp"/>
+            <outline type="rss" text="KAYAC Engineers' Blog" title="KAYAC Engineers' Blog" xmlUrl="http://techblog.kayac.com/feed" htmlUrl="https://techblog.kayac.com/"/>
+            <outline type="rss" text="SmartNews Engineering Blog" title="SmartNews Engineering Blog" xmlUrl="https://developer.smartnews.com/blog/feed" htmlUrl="https://developer.smartnews.com/blog/"/>
+            <outline type="rss" text="CAMPHOR- Advent Calendar" title="CAMPHOR- Advent Calendar" xmlUrl="https://advent.camph.net/atom.xml" htmlUrl="https://advent.camph.net/"/>
+            <outline type="rss" text="Rebuild" title="Rebuild" xmlUrl="http://feeds.rebuild.fm/rebuildfm" htmlUrl="https://rebuild.fm"/>
+            <outline type="rss" text="Recruit Engineer" title="Recruit Engineer" xmlUrl="http://engineer.recruit-lifestyle.co.jp/techblog/feed.xml" htmlUrl="https://blog.recruit.co.jp/rls"/>
+            <outline type="rss" text="Pepabo Tech Portal" title="Pepabo Tech Portal" xmlUrl="http://tech.pepabo.com/feed.xml" htmlUrl="https://tech.pepabo.com/"/>
+            <outline type="rss" text="Gunosy Tech Blog" title="Gunosy Tech Blog" xmlUrl="http://tech.gunosy.io/rss" htmlUrl="https://tech.gunosy.io/"/>
+            <outline type="rss" text="フルスイング – DeNA" title="フルスイング – DeNA" xmlUrl="https://fullswing.dena.com/feed/" htmlUrl="https://fullswing.dena.com"/>
+            <outline type="rss" text="Wantedly Engineer Blog" title="Wantedly Engineer Blog" xmlUrl="https://us.wantedly.com/feed/s/wantedly_engineers/rss.xml" htmlUrl="https://www.wantedly.com/stories/s/wantedly_engineers"/>
+            <outline type="rss" text="ajitofm" title="ajitofm" xmlUrl="https://ajito.fm/index.xml" htmlUrl="https://ajito.fm"/>
+            <outline type="rss" text="LIFULL Creators Blog" title="LIFULL Creators Blog" xmlUrl="http://nextdeveloper.hatenablog.com/feed" htmlUrl="https://www.lifull.blog/"/>
+            <outline type="rss" text="リクルートテクノロジーズ メンバーズブログ" title="リクルートテクノロジーズ メンバーズブログ" xmlUrl="https://recruit-tech.co.jp/blog/feed/" htmlUrl="https://blog.recruit.co.jp/rtc"/>
+            <outline type="rss" text="Google Developers Japan" title="Google Developers Japan" xmlUrl="http://googledevjp.blogspot.com/feeds/posts/default" htmlUrl="http://developers-jp.googleblog.com/"/>
+            <outline type="rss" text="Hatena Developer Blog" title="Hatena Developer Blog" xmlUrl="http://d.hatena.ne.jp/hatenatech/rss" htmlUrl="https://developer.hatenastaff.com/"/>
+            <outline type="rss" text="Amazon Web Services ブログ" title="Amazon Web Services ブログ" xmlUrl="https://aws.amazon.com/jp/blogs/news/feed/" htmlUrl="https://aws.amazon.com/jp/blogs/news/"/>
+            <outline type="rss" text="Publickey" title="Publickey" xmlUrl="http://www.publickey1.jp/atom.xml" htmlUrl="https://www.publickey1.jp/"/>
+            <outline type="rss" text="Findyメディア 新着記事" title="Findyメディア 新着記事" xmlUrl="https://engineer-lab.findy-code.io/rss" htmlUrl="https://findy-code.io/media/recent"/>
+            <outline type="rss" text="CyberAgent Developers Blog" title="CyberAgent Developers Blog" xmlUrl="https://developers.cyberagent.co.jp/blog/feed/" htmlUrl="https://developers.cyberagent.co.jp/blog"/>
+            <outline type="rss" text="GMO Flatt Security Blog" title="GMO Flatt Security Blog" xmlUrl="https://flattsecurity.hatenablog.com/rss" htmlUrl="https://blog.flatt.tech/"/>
+            <outline type="rss" text="企業テックブログRSS" title="企業テックブログRSS" xmlUrl="https://yamadashy.github.io/tech-blog-rss-feed/feeds/rss.xml" htmlUrl="https://yamadashy.github.io/tech-blog-rss-feed/"/>
+            <outline type="rss" text="ZOZO TECH BLOG" title="ZOZO TECH BLOG" xmlUrl="https://techblog.zozo.com/rss" htmlUrl="https://techblog.zozo.com/"/>
+            <outline type="rss" text="Mackerel ブログ #mackerelio" title="Mackerel ブログ #mackerelio" xmlUrl="http://blog-ja.mackerel.io/rss" htmlUrl="https://mackerel.io/ja/blog/"/>
+            <outline type="rss" text="Cybozu Inside Out" title="Cybozu Inside Out" xmlUrl="http://developer.cybozu.co.jp/tech/atom.xml" htmlUrl="https://blog.cybozu.io/"/>
+            <outline type="rss" text="UIT INSIDE" title="UIT INSIDE" xmlUrl="https://uit-inside.linecorp.com/feed.atom" htmlUrl="https://uit-inside.linecorp.com"/>
+        </outline>
+    </body>
+</opml>
