@@ -55,7 +55,13 @@ export async function run(
       }),
     )
   }
-  return { processed, reason: 'budget' as const }
+  return {
+    processed,
+    reason:
+      processed >= config.maxEntries
+        ? ('max-entries' as const)
+        : ('budget' as const),
+  }
 }
 
 async function enrichOne(

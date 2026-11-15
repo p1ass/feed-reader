@@ -99,7 +99,7 @@ describe('run', () => {
   it('stops leasing once the entry cap is reached', async () => {
     const h = harness([[entry(1, 'A', 30)], [entry(2, 'B', 30)]])
     const result = await run(h.deps, { ...h.config, maxEntries: 1 }, () => {})
-    expect(result).toEqual({ processed: 1, reason: 'budget' })
+    expect(result).toEqual({ processed: 1, reason: 'max-entries' })
     expect([...h.completed.keys()]).toEqual([1])
   })
 })
