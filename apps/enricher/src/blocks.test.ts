@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest'
+import {
+  extractBlocks,
+  isValidTranslation,
+  parseFragment,
+  type Translate,
+  translateHtml,
+} from './blocks.ts'
+
+const sources = (html: string) =>
+  extractBlocks(parseFragment(html).body).map(b => b.source)
+
+function fakeTranslator(answers: Record<string, string | string[]>) {
+  const calls: string[] = []
+  const translate: Translate = async (source, attempt) => {
+    calls.push(source)
+    const answer = answers[source]
+    if (answer === undefined) return null
+    return Array.isArray(answer) ? (answer[attempt] ?? null) : answer
+  }
+  return { translate, calls }
+}
+
+describe('extractBlocks', () => {
+  it('sends innermost text blocks with numbered links and backticked code', () => {
+    expect(
+      sources(`
+<h2>Getting <em>started</em></h2>
+<p>Read <a href="https://go.dev/doc">the docs</a> and run <code>go test</code>.</p>
+<ul><li>One <a href="/a">a</a></li><li>Two</li></ul>
+<blockquote><p>Quoted</p></blockquote>
+<table><tr><th>Key</th><td>Value</td></tr></table>
+<figure><img src="x.png" alt="diagram"><figcaption>A diagram</figcaption></figure>`),
+    ).toEqual([
+      'Getting started',
+      'Read [the docs](1) and run `go test`.',
+      'One [a](1)',
+      'Two',
+      'Quoted',
+      'Key',
+      'Value',
+      'A diagram',
+    ])
+  })
+
+  it('never sends code blocks, scripts, or media', () => {
+    expect(
+      sources(`
+<pre><code>func main() {}</code></pre>
+<script>alert(1)</script>
+<svg><text>label</text></svg>
+<video src="v.mp4">fallback text</video>
+<iframe src="https://example.com"></iframe>
+<p><code>only code</code></p>
+<p>Real text</p>`),
+    ).toEqual(['Real text'])
+  })
+})
+
+describe('isValidTranslation', () => {
+  const [block] = extractBlocks(
+    parseFragment(
+      '<p>See <a href="/x">x</a>, <a href="/y">y</a> and <code>z()</code>.</p>',
+    ).body,
+  )
+  if (!block) throw new Error('no block')
+
+  it('accepts Japanese output keeping every link and code span once', () => {
+    expect(isValidTranslation(block, '[y](2)と[x](1)と`z()`を参照。')).toBe(
+      true,
+    )
+  })
+
+  it.each([
+    ['a link is dropped', '[x](1)と`z()`を参照。'],
+    ['a link is duplicated', '[x](1)と[x](1)と[y](2)と`z()`を参照。'],
+    ['code is lost', '[x](1)と[y](2)を参照。'],
+    ['code is changed', '[x](1)と[y](2)と`z ()`を参照。'],
+    ['output is not Japanese', 'See [x](1), [y](2) and `z()`.'],
+  ])('rejects output when %s', (_, output) => {
+    expect(isValidTranslation(block, output)).toBe(false)
+  })
+})
+
+describe('translateHtml', () => {
+  it('restores links with their attributes and code into the original markup', async () => {
+    const { translate } = fakeTranslator({
+      'Read [the docs](1) and run `go test`.':
+        '[ドキュメント](1)を読み、`go test`を実行する。',
+    })
+    const { html, stats } = await translateHtml(
+      '<p class="lead">Read <a href="https://go.dev/doc#intro" rel="nofollow">the docs</a> and run <code>go test</code>.</p><pre><code>go test ./...</code></pre>',
+      translate,
+    )
+    expect(html).toBe(
+      '<p class="lead"><a href="https://go.dev/doc#intro" rel="nofollow">ドキュメント</a>を読み、<code>go test</code>を実行する。</p><pre><code>go test ./...</code></pre>',
+    )
+    expect(stats).toEqual({ blocks: 1, translated: 1, keptEnglish: 0 })
+  })
+
+  it('keeps an image that shares a paragraph with text', async () => {
+    const { translate } = fakeTranslator({ 'A cat.': '猫です。' })
+    const { html } = await translateHtml(
+      '<p><img src="cat.png" alt="cat"> A cat.</p>',
+      translate,
+    )
+    expect(html).toBe('<p><img src="cat.png" alt="cat">猫です。</p>')
+  })
+
+  it('retries a broken translation once, then keeps the English block', async () => {
+    const { translate, calls } = fakeTranslator({
+      'Fixed on retry [x](1).': [
+        'リンクが消えた。',
+        '再試行で[x](1)が直った。',
+      ],
+      'Always broken.': ['Always broken.', 'Still English.'],
+    })
+    const { html, stats } = await translateHtml(
+      '<p>Fixed on retry <a href="/x">x</a>.</p><p>Always broken.</p>',
+      translate,
+    )
+    expect(html).toBe(
+      '<p>再試行で<a href="/x">x</a>が直った。</p><p>Always broken.</p>',
+    )
+    expect(stats).toEqual({ blocks: 2, translated: 1, keptEnglish: 1 })
+    expect(calls).toHaveLength(4)
+  })
+
+  it('escapes markup the model writes as text', async () => {
+    const { translate } = fakeTranslator({ Hello: '<b>こんにちは</b>' })
+    const { html } = await translateHtml('<p>Hello</p>', translate)
+    expect(html).toBe('<p>&lt;b&gt;こんにちは&lt;/b&gt;</p>')
+  })
+
+  it('translates a bare text fragment without block markup', async () => {
+    const { translate } = fakeTranslator({ 'Just a summary.': '要約です。' })
+    expect((await translateHtml('Just a summary.', translate)).html).toBe(
+      '要約です。',
+    )
+  })
+})

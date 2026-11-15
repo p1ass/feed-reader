@@ -1,0 +1,18 @@
+{
+  "name": "@feed-reader/enricher",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@feed-reader/shared": "workspace:^",
+    "@huggingface/transformers": "^4.3.2",
+    "@mozilla/readability": "^0.6.0",
+    "linkedom": "^0.18.15"
+  },
+  "devDependencies": {
+    "@types/node": "^24"
+  }
+}

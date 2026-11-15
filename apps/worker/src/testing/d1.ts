@@ -1,15 +1,13 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 
 export function migratedSqlite() {
   const db = new DatabaseSync(':memory:')
-  db.exec(
-    readFileSync(
-      join(import.meta.dirname, '../../migrations/0001_init.sql'),
-      'utf8',
-    ),
-  )
+  const dir = join(import.meta.dirname, '../../migrations')
+  for (const file of readdirSync(dir).sort()) {
+    db.exec(readFileSync(join(dir, file), 'utf8'))
+  }
   return db
 }
 

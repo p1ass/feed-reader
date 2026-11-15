@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./robots": "./src/robots.ts",
+    "./enrich": "./src/enrich.ts",
     "./reader": "./src/reader.ts"
   },
   "scripts": {
