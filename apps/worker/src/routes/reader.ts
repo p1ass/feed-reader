@@ -1,0 +1,208 @@
+import { EntryId, Folder } from '@feed-reader/shared'
+import {
+  decodeCursor,
+  EntryDetail,
+  EntryListQuery,
+  EntryState,
+  EntryStatePatch,
+  EntrySummary,
+  encodeCursor,
+  FeedNode,
+  type FolderTree,
+  MarkReadRequest,
+  ReadEventBatch,
+  type View,
+} from '@feed-reader/shared/reader'
+import { type Context, Hono } from 'hono'
+import { z } from 'zod'
+
+type Env = { Bindings: { DB: D1Database } }
+
+const asBool = { read: z.coerce.boolean(), starred: z.coerce.boolean() }
+const SummaryRow = EntrySummary.extend(asBool)
+const DetailRow = EntryDetail.extend(asBool)
+const StateRow = EntryState.extend(asBool)
+
+function viewFilter(view: View): { sql: string; params: unknown[] } {
+  switch (view.kind) {
+    case 'all':
+      return { sql: '1', params: [] }
+    case 'starred':
+      return { sql: 's.starred_at IS NOT NULL', params: [] }
+    case 'folder':
+      return { sql: 'f.folder_id = ?', params: [view.id] }
+    case 'feed':
+      return { sql: 'e.feed_id = ?', params: [view.id] }
+  }
+}
+
+const summaryColumns = `e.id, e.feed_id, f.title AS feed_title, e.url, e.title, e.title_ja,
+  coalesce(e.published_at, e.created_at) AS sort_at,
+  s.read_at IS NOT NULL AS read, s.starred_at IS NOT NULL AS starred`
+
+const fromEntries = `FROM entries e JOIN feeds f ON f.id = e.feed_id
+  LEFT JOIN entry_states s ON s.entry_id = e.id`
+
+function parseOr400<T extends z.ZodType>(
+  c: Context,
+  schema: T,
+  input: unknown,
+): z.infer<T> | Response {
+  const result = schema.safeParse(input)
+  return result.success
+    ? result.data
+    : c.json({ error: z.prettifyError(result.error) }, 400)
+}
+
+async function jsonBody(c: Context) {
+  try {
+    return JSON.parse(await c.req.text())
+  } catch {
+    return undefined
+  }
+}
+
+export function readerRoutes(now: () => number = Date.now) {
+  const app = new Hono<Env>()
+
+  app.get('/tree', async c => {
+    const db = c.env.DB
+    const [folders, feeds, starred] = await db.batch([
+      db.prepare(
+        'SELECT id, name, position FROM folders ORDER BY position, name',
+      ),
+      db.prepare(
+        `SELECT f.id, f.folder_id, f.title, f.site_url, f.last_fetch_status, f.last_error,
+          (SELECT count(*) FROM entries e LEFT JOIN entry_states s ON s.entry_id = e.id
+            WHERE e.feed_id = f.id AND s.read_at IS NULL) AS unread
+        FROM feeds f ORDER BY f.title COLLATE NOCASE`,
+      ),
+      db.prepare(
+        'SELECT count(*) AS n FROM entry_states WHERE starred_at IS NOT NULL',
+      ),
+    ])
+    const feedNodes = FeedNode.array().parse(feeds?.results)
+    const tree: FolderTree = {
+      folders: Folder.array()
+        .parse(folders?.results)
+        .map(folder => {
+          const children = feedNodes.filter(f => f.folder_id === folder.id)
+          return {
+            id: folder.id,
+            name: folder.name,
+            unread: children.reduce((n, f) => n + f.unread, 0),
+            feeds: children,
+          }
+        }),
+      unfiled: feedNodes.filter(f => f.folder_id === null),
+      unread: feedNodes.reduce((n, f) => n + f.unread, 0),
+      starred: z.object({ n: z.number() }).parse(starred?.results[0]).n,
+    }
+    return c.json(tree)
+  })
+
+  app.get('/entries', async c => {
+    const query = parseOr400(c, EntryListQuery, c.req.query())
+    if (query instanceof Response) return query
+    const filter = viewFilter(query.view)
+    const where = [filter.sql]
+    const params = [...filter.params]
+    if (query.unread) where.push('s.read_at IS NULL')
+    if (query.cursor) {
+      const { sortAt, id } = decodeCursor(query.cursor)
+      where.push('(coalesce(e.published_at, e.created_at), e.id) < (?, ?)')
+      params.push(sortAt, id)
+    }
+    const asOf = now()
+    const { results } = await c.env.DB.prepare(
+      `SELECT ${summaryColumns} ${fromEntries} WHERE ${where.join(' AND ')}
+      ORDER BY sort_at DESC, e.id DESC LIMIT ?`,
+    )
+      .bind(...params, query.limit + 1)
+      .all()
+    const rows = SummaryRow.array().parse(results)
+    const entries = rows.slice(0, query.limit)
+    const last = entries.at(-1)
+    return c.json({
+      entries,
+      next:
+        rows.length > query.limit && last
+          ? encodeCursor(last.sort_at, last.id)
+          : null,
+      as_of: asOf,
+    })
+  })
+
+  app.get('/entries/:id', async c => {
+    const id = parseOr400(c, z.coerce.number().pipe(EntryId), c.req.param('id'))
+    if (id instanceof Response) return id
+    const row = await c.env.DB.prepare(
+      `SELECT ${summaryColumns}, e.author, f.site_url, e.content_html, e.fulltext_html, e.content_ja_html
+      ${fromEntries} WHERE e.id = ?`,
+    )
+      .bind(id)
+      .first()
+    if (!row) return c.json({ error: 'not found' }, 404)
+    return c.json(DetailRow.parse(row))
+  })
+
+  app.put('/entries/:id/state', async c => {
+    const id = parseOr400(c, z.coerce.number().pipe(EntryId), c.req.param('id'))
+    if (id instanceof Response) return id
+    const patch = parseOr400(c, EntryStatePatch, await jsonBody(c))
+    if (patch instanceof Response) return patch
+    const flag = (value: boolean | undefined) =>
+      value === undefined ? -1 : Number(value)
+    const row = await c.env.DB.prepare(
+      `INSERT INTO entry_states (entry_id, read_at, starred_at)
+      SELECT id, CASE ?2 WHEN 1 THEN ?4 END, CASE ?3 WHEN 1 THEN ?4 END FROM entries WHERE id = ?1
+      ON CONFLICT (entry_id) DO UPDATE SET
+        read_at = CASE ?2 WHEN 1 THEN coalesce(read_at, ?4) WHEN 0 THEN NULL ELSE read_at END,
+        starred_at = CASE ?3 WHEN 1 THEN coalesce(starred_at, ?4) WHEN 0 THEN NULL ELSE starred_at END
+      RETURNING read_at IS NOT NULL AS read, starred_at IS NOT NULL AS starred`,
+    )
+      .bind(id, flag(patch.read), flag(patch.starred), now())
+      .first()
+    if (!row) return c.json({ error: 'not found' }, 404)
+    return c.json(StateRow.parse(row))
+  })
+
+  app.post('/mark-read', async c => {
+    const req = parseOr400(c, MarkReadRequest, await jsonBody(c))
+    if (req instanceof Response) return req
+    const filter = viewFilter(req.view)
+    const result = await c.env.DB.prepare(
+      `INSERT INTO entry_states (entry_id, read_at)
+      SELECT e.id, ? ${fromEntries}
+      WHERE ${filter.sql} AND s.read_at IS NULL AND e.created_at <= ?
+      ON CONFLICT (entry_id) DO UPDATE SET read_at = excluded.read_at`,
+    )
+      .bind(now(), ...filter.params, req.older_than)
+      .run()
+    return c.json({ marked: result.meta.changes })
+  })
+
+  app.post('/events', async c => {
+    const events = parseOr400(c, ReadEventBatch, await jsonBody(c))
+    if (events instanceof Response) return events
+    const db = c.env.DB
+    const at = now()
+    await db.batch(
+      events.map(event =>
+        db
+          .prepare(
+            'INSERT INTO read_events (entry_id, kind, value, at) SELECT id, ?, ?, ? FROM entries WHERE id = ?',
+          )
+          .bind(
+            event.kind,
+            event.kind === 'dwell_ms' ? event.value : null,
+            at,
+            event.entry_id,
+          ),
+      ),
+    )
+    return c.body(null, 204)
+  })
+
+  return app
+}

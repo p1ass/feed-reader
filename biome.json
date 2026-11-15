@@ -8,7 +8,7 @@
     }
   },
   "files": {
-    "includes": ["**", "!**/.wrangler", "!data"]
+    "includes": ["**", "!**/.wrangler", "!**/dist", "!data"]
   },
   "linter": {
     "enabled": true,
