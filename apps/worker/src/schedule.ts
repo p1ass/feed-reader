@@ -29,6 +29,7 @@ export type ScheduledState = FetchState & {
 
 export const MIN_INTERVAL_SEC = 15 * 60
 export const MAX_INTERVAL_SEC = 24 * 60 * 60
+export const MAX_CADENCE_SEC = 6 * 60 * 60
 const CADENCE_SAMPLE = 10
 
 export function schedule(
@@ -118,7 +119,7 @@ export function cadenceIntervalSec(
   if (oldest === undefined) return null
   const averageGapSec = (now - oldest) / recent.length / 1000
   return Math.round(
-    Math.min(Math.max(averageGapSec, MIN_INTERVAL_SEC), MAX_INTERVAL_SEC),
+    Math.min(Math.max(averageGapSec, MIN_INTERVAL_SEC), MAX_CADENCE_SEC),
   )
 }
 
