@@ -350,6 +350,7 @@ a {
 }
 
 .entry-title {
+  transition: color 300ms ease;
   color: var(--fg-read);
   font-size: 0.93rem;
   line-height: 1.45;
