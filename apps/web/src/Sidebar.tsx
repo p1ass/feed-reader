@@ -5,6 +5,7 @@ import {
   type View,
   viewPath,
 } from '@feed-reader/shared/reader'
+import { FeedIcon } from './FeedIcon.tsx'
 import { Link } from './Link.tsx'
 import type { Route } from './route.ts'
 import { ThemeSwitch } from './Theme.tsx'
@@ -30,6 +31,7 @@ export function Sidebar({
         className="nav-item"
         aria-current={active ? 'page' : undefined}
       >
+        {extra && <FeedIcon feedId={extra.id} title={extra.title} />}
         <span className="nav-label">{label}</span>
         {extra && feedHasError(extra) && (
           <span

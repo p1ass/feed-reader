@@ -4,6 +4,7 @@ import {
   type View,
 } from '@feed-reader/shared/reader'
 import { type RefObject, useEffect, useRef, useState } from 'react'
+import { FeedIcon } from './FeedIcon.tsx'
 import { Link } from './Link.tsx'
 import { markPassedRead } from './queries.ts'
 import type { Route } from './route.ts'
@@ -204,6 +205,7 @@ export function EntryList({
                 ref={isSelected ? selected : undefined}
               >
                 <span className="entry-meta">
+                  <FeedIcon feedId={entry.feed_id} title={entry.feed_title} />
                   <span className="entry-feed">{entry.feed_title}</span>
                   {entry.starred && (
                     <span
