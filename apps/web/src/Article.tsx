@@ -1,0 +1,159 @@
+import type { EntryId } from '@feed-reader/shared'
+import {
+  displayBody,
+  displayTitle,
+  type EntryDetail,
+  hasTranslation,
+  type Rendition,
+} from '@feed-reader/shared/reader'
+import { useQuery } from '@tanstack/react-query'
+import { type MouseEvent, useEffect, useRef } from 'react'
+import { Link } from './Link.tsx'
+import { entryQuery, useSetEntryState } from './queries.ts'
+import { trackClick, trackOpen, useDwell } from './reading.ts'
+import type { Route } from './route.ts'
+import { sanitizeHtml } from './sanitize.ts'
+import { fullTime } from './time.ts'
+
+function Body({
+  entry,
+  rendition,
+}: {
+  entry: EntryDetail
+  rendition: Rendition
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const html = displayBody(entry, rendition)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    let current = true
+    sanitizeHtml(html, entry.url ?? entry.site_url).then(
+      nodes => current && el.replaceChildren(...nodes),
+      () => {
+        if (current) el.textContent = '本文を表示できませんでした'
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [html, entry.url, entry.site_url])
+  const onClick = (e: MouseEvent) => {
+    if ((e.target as Element).closest('a[href]')) trackClick(entry.id)
+  }
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: delegated click tracking on sanitized links
+    // biome-ignore lint/a11y/useKeyWithClickEvents: links inside remain keyboard-activatable
+    <div
+      className="article-body"
+      ref={ref}
+      onClick={onClick}
+      onAuxClick={onClick}
+    />
+  )
+}
+
+export function Article({
+  route,
+  entryId,
+}: {
+  route: Route
+  entryId: EntryId
+}) {
+  const { data: entry, status } = useQuery(entryQuery(entryId))
+  const { mutate: setState } = useSetEntryState()
+  const opened = useRef<EntryId | null>(null)
+  useDwell(entryId)
+
+  useEffect(() => {
+    if (!entry || entry.id !== entryId || opened.current === entryId) return
+    opened.current = entryId
+    trackOpen(entryId)
+    if (!entry.read) setState({ id: entryId, patch: { read: true } })
+  }, [entry, entryId, setState])
+
+  if (status === 'pending') return <p className="placeholder">読み込み中</p>
+  if (!entry) return <p className="placeholder">記事を読み込めませんでした</p>
+
+  const translated = hasTranslation(entry)
+  const rendition: Rendition =
+    translated && !route.original ? 'translated' : 'original'
+  return (
+    <article
+      className="article"
+      lang={rendition === 'translated' ? 'ja' : undefined}
+    >
+      <header className="article-header">
+        <p className="article-feed">
+          {entry.feed_title}
+          {entry.author && ` / ${entry.author}`}
+          {' / '}
+          <time dateTime={new Date(entry.sort_at).toISOString()}>
+            {fullTime(entry.sort_at)}
+          </time>
+        </p>
+        <h1 className="article-title">
+          {entry.url ? (
+            <a
+              href={entry.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackClick(entry.id)}
+              onAuxClick={() => trackClick(entry.id)}
+            >
+              {displayTitle(entry, rendition) || '(無題)'}
+            </a>
+          ) : (
+            displayTitle(entry, rendition) || '(無題)'
+          )}
+        </h1>
+        <div className="toolbar">
+          <button
+            type="button"
+            className="tool"
+            aria-pressed={entry.starred}
+            onClick={() =>
+              setState({ id: entry.id, patch: { starred: !entry.starred } })
+            }
+            title="スター (s)"
+          >
+            {entry.starred ? '★ スター付き' : '☆ スター'}
+          </button>
+          <button
+            type="button"
+            className="tool"
+            onClick={() =>
+              setState({ id: entry.id, patch: { read: !entry.read } })
+            }
+            title="既読と未読を切り替える (m)"
+          >
+            {entry.read ? '未読にする' : '既読にする'}
+          </button>
+          {translated && (
+            <Link
+              to={{ ...route, original: !route.original }}
+              replace
+              className="tool"
+              aria-current={route.original ? 'true' : undefined}
+            >
+              {route.original ? '翻訳を表示' : '原文を表示'}
+            </Link>
+          )}
+          {entry.url && (
+            <a
+              className="tool"
+              href={entry.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackClick(entry.id)}
+              title="元記事を開く (v)"
+            >
+              元記事 ↗
+            </a>
+          )}
+        </div>
+      </header>
+      <Body entry={entry} rendition={rendition} />
+    </article>
+  )
+}

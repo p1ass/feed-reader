@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { createCrawler } from './fetch-feed.ts'
 import { pollDueFeeds } from './poll.ts'
 import { enrichRoutes } from './routes/enrich.ts'
+import { readerRoutes } from './routes/reader.ts'
 
 type Env = {
   DB: D1Database
@@ -13,6 +14,7 @@ const app = new Hono<{ Bindings: Env }>()
 
 app.get('/api/health', c => c.json({ ok: true }))
 app.route('/api/enrich', enrichRoutes)
+app.route('/api', readerRoutes())
 
 let crawler: ReturnType<typeof createCrawler> | undefined
 

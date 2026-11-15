@@ -1,7 +1,7 @@
 import { EMBEDDING_DIMS } from '@feed-reader/shared/enrich'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_ATTEMPTS } from '../enrich-state.ts'
-import { asD1, migratedSqlite } from '../sqlite-d1.ts'
+import { d1, migratedSqlite } from '../testing/d1.ts'
 import { enrichRoutes, LEASE_MS } from './enrich.ts'
 
 const TOKEN = 'secret-token'
@@ -22,7 +22,7 @@ function setup() {
   ] as const) {
     insert.run(id, `g${id}`, `https://a.example/${id}`, `Post ${id}`, published)
   }
-  const env = { DB: asD1(sqlite), ENRICH_TOKEN: TOKEN }
+  const env = { DB: d1(sqlite), ENRICH_TOKEN: TOKEN }
   const call = (path: string, body?: unknown, token = TOKEN) =>
     enrichRoutes.request(
       path,
