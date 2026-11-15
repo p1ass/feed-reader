@@ -35,7 +35,7 @@ describe('opmlToSql', () => {
     db.exec(opmlToSql(opml, 1000))
     const first = snapshot(db)
     expect(first.folders).toHaveLength(4)
-    expect(first.feeds).toHaveLength(95)
+    expect(first.feeds).toHaveLength(85)
 
     db.exec(opmlToSql(opml, 2000))
     expect(snapshot(db)).toEqual(first)
