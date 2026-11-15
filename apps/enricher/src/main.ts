@@ -16,7 +16,7 @@ const number = (name: string, fallback: number) => {
   return value
 }
 
-const translateConcurrency = number('TRANSLATE_CONCURRENCY', 2)
+const translateConcurrency = number('TRANSLATE_CONCURRENCY', 1)
 const articleConcurrency = number('ARTICLE_CONCURRENCY', 3)
 const startedAt = Date.now()
 const plamo = createPlamo(
