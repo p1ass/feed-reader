@@ -95,6 +95,7 @@ function rewrite(doc: Document, base: string | null) {
     img.setAttribute('loading', 'lazy')
     img.setAttribute('decoding', 'async')
     img.setAttribute('referrerpolicy', 'no-referrer')
+    img.addEventListener('error', () => img.remove(), { once: true })
   }
   for (const media of doc.querySelectorAll('source, video, audio')) {
     const src = media.getAttribute('src')
