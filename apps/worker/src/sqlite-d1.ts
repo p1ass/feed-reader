@@ -30,8 +30,7 @@ class Statement {
     return this.runSync()
   }
   runSync() {
-    const r = this.db.prepare(this.sql).run(...this.params)
-    return { results: [], meta: { changes: Number(r.changes) } }
+    return { results: this.db.prepare(this.sql).all(...this.params), meta: {} }
   }
 }
 

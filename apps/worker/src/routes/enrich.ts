@@ -75,7 +75,7 @@ LIMIT ?`,
     : []
   const response: LeaseResponse = {
     entries: leases
-      .filter((_, i) => applied[i]?.meta.changes === 1)
+      .filter((_, i) => applied[i]?.results.length === 1)
       .map(l => l.entry),
     lease_until: now + LEASE_MS,
   }
@@ -128,7 +128,7 @@ async function applyEvent(
       ? [update, saveEmbedding(db, id, body.embedding)]
       : [update],
   )
-  if (result?.meta.changes !== 1) {
+  if (result?.results.length !== 1) {
     return Response.json({ error: 'state changed, retry' }, { status: 409 })
   }
   return Response.json({ state: to.state })
@@ -165,7 +165,8 @@ function applyTransition(
       `UPDATE entries SET ${Object.keys(set)
         .map(k => `${k} = ?`)
         .join(', ')}
-WHERE id = ? AND enrich_state = ? AND enrich_attempts = ? AND lease_until IS ? AND enriched_at IS ?`,
+WHERE id = ? AND enrich_state = ? AND enrich_attempts = ? AND lease_until IS ? AND enriched_at IS ?
+RETURNING id`,
     )
     .bind(
       ...Object.values(set),
