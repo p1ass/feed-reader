@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Feed Reader</title>
+  <rect width="64" height="64" rx="15" fill="#1a7f37"/>
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-width="6">
+    <path d="M19 30a15 15 0 0 1 15 15"/>
+    <path d="M19 18a27 27 0 0 1 27 27"/>
+  </g>
+  <circle cx="21" cy="43" r="4.5" fill="#fff"/>
+</svg>
