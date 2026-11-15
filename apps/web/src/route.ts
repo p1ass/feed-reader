@@ -60,7 +60,7 @@ export function routeHref(route: Route) {
     : '/'
   const params = new URLSearchParams()
   if (route.unread) params.set('unread', '1')
-  if (route.view) params.set('sort', route.sort)
+  if (route.view && route.sort === 'oldest') params.set('sort', 'oldest')
   if (route.original && route.entryId !== null) params.set('original', '1')
   const query = params.toString()
   return query ? `${path}?${query}` : path
