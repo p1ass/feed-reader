@@ -1,6 +1,6 @@
 # 設計
 
-Feedly から移行する個人用のフィードリーダー。常時動く部分を Cloudflare に置き、LLM と埋め込みは手元の Mac で動かす。従量課金の API は使わない。
+Feedly から移行する個人用のフィードリーダー。常時動く部分を Cloudflare に置き、翻訳と埋め込みは GitHub Actions の runner で動かす。従量課金の API は使わず、どれも無料枠か定額の範囲に収める。
 
 ## 構成
 
@@ -8,14 +8,16 @@ Feedly から移行する個人用のフィードリーダー。常時動く部�
 | --- | --- | --- |
 | `apps/worker` | Cloudflare Workers (Paid、既存アカウント) | cron でフィードを巡回して D1 に保存する。API と UI の静的ファイルを配信する |
 | `apps/web` | Worker の static assets | Inoreader 風の 3 ペイン UI。検索クエリの埋め込みは transformers.js でブラウザ内で計算する |
-| `apps/enricher` | Mac (launchd、Bun) | Worker から未処理の記事を借りて、全文抽出・翻訳・埋め込みをして返す |
+| `apps/enricher` | GitHub Actions (ubuntu-24.04-arm) | Worker から未処理の記事を借りて、全文抽出・翻訳 (plamo-3-translate-0.8b Q4_0、llama.cpp) ・埋め込みをして返す |
 | `packages/shared` | | Worker と enricher と web が共有する型とスキーマ |
 
 D1 が唯一の正。Vectorize は埋め込みの索引で、D1 から作り直せる。認証は Cloudflare Access で、enricher は service token を使う。
 
 ## 記事の加工
 
-Mac は閉じていることがある。翻訳前の英語記事は原文のまま一覧に出し、翻訳が届いたら差し替える。
+enricher は常駐しない。Worker の cron が未処理の記事を見つけたら workflow_dispatch で起動し、借りられる記事がなくなったら終わる。起動と終了に約 2 分かかるので、起動は 1 時間に 1 回までにまとめる。翻訳前の英語記事は原文のまま一覧に出し、翻訳が届いたら差し替える。
+
+2026-11-15 に runner (Neoverse-N2、2 vCPU) で測った値は、Q4_0 で生成 37 tok/s、実際の段落翻訳で 29 tok/s。直近 30 日の英語記事は 1 日 1.7 本なので、翻訳は 1 日数分で済む。
 
 加工の状態は `entries.enrich_state` の状態機械で表す。
 
@@ -33,7 +35,7 @@ pending --lease--> leased --complete--> done
 - cron は 5 分おき。`feeds.next_fetch_at` を過ぎたフィードだけ取る。
 - 同じホストへは同時に 1 本。ホストをまたいでは並列にする。
 - `ETag` と `Last-Modified` で条件付き GET をする。`Retry-After` と失敗回数に応じたバックオフを守る。
-- 間隔は直近の公開ペースから 15 分から 24 時間の範囲で決める。
+- 間隔は直近の公開ペースから 15 分から 6 時間の範囲で決める。
 - User-Agent で名乗り、robots.txt を守る。
 
 ## データ
@@ -57,7 +59,7 @@ entries_fts(title, body)                      -- FTS5 trigram
 
 ## 検索
 
-全文を日本語にそろえてから埋め込むので、日本語の小さな埋め込みモデルで足りる。記事は Mac で、クエリはブラウザで、同じ ONNX モデルを使う。キーワード検索 (FTS5) とベクトル検索 (Vectorize) を RRF で統合する。
+全文を日本語にそろえてから埋め込むので、日本語の小さな埋め込みモデルで足りる。モデルは hotchpotch/bekko-embedding-v1-a8m を 256 次元に切り詰めて使う。記事は enricher で、クエリはブラウザで、同じ ONNX ファイルを transformers.js で動かす。しきい値 `sem_min` は 0.35 から始める。キーワード検索 (FTS5) とベクトル検索 (Vectorize) を RRF で統合する。
 
 ## 作る順番
 

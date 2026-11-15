@@ -46,7 +46,7 @@ describe('schedule', () => {
     })
   })
 
-  it('clamps the interval between 15 minutes and 24 hours', () => {
+  it('clamps the interval between 15 minutes and 6 hours', () => {
     const burst = [1, 2, 3].map(m => now - m * minute)
     expect(schedule(prev, okWithPosts(burst), now).nextFetchAt).toBe(
       now + 15 * minute,
@@ -54,7 +54,7 @@ describe('schedule', () => {
 
     const dormant = [now - 300 * day]
     expect(schedule(prev, okWithPosts(dormant), now).nextFetchAt).toBe(
-      now + day,
+      now + 6 * hour,
     )
   })
 
