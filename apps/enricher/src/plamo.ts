@@ -38,6 +38,7 @@ export function createPlamo(baseUrl: string, concurrency: number) {
         }),
         signal: AbortSignal.timeout(300_000),
       })
+      if (res.status === 400) return null
       if (!res.ok) {
         throw new Error(`llama-server ${res.status}: ${await res.text()}`)
       }
