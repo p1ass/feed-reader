@@ -24,6 +24,9 @@ env:
   TRANSLATE_CONCURRENCY: ${{ inputs.translate_concurrency || '1' }}
   HF_CACHE_DIR: /home/runner/hf-cache
   WRANGLER_SEND_METRICS: "false"
+defaults:
+  run:
+    shell: bash
 jobs:
   enrich:
     runs-on: ubuntu-24.04-arm
@@ -48,6 +51,7 @@ jobs:
             -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
             "$WORKER_URL/api/enrich/pending-count" | jq -r .count)
           echo "pending entries: $count"
+          [[ "$count" =~ ^[0-9]+$ ]]
           if [ "$count" != 0 ]; then echo "RUN=true" >> "$GITHUB_ENV"; fi
 
       - if: env.RUN == 'true'
