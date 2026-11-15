@@ -9,6 +9,11 @@ import { markPassedRead } from './queries.ts'
 import type { Route } from './route.ts'
 import { fullTime, relativeTime, useNow } from './time.ts'
 
+const sortOrders = [
+  ['newest', '新しい順'],
+  ['oldest', '古い順'],
+] as const
+
 const markOnScrollKey = 'feed-reader:mark-read-on-scroll'
 
 function useMarkOnScrollSetting() {
@@ -140,6 +145,18 @@ export function EntryList({
           >
             未読のみ
           </Link>
+          <fieldset className="segmented">
+            <legend className="visually-hidden">並び順</legend>
+            {sortOrders.map(([sort, label]) => (
+              <Link
+                key={sort}
+                to={{ ...route, view, entryId: null, sort, original: false }}
+                aria-current={route.sort === sort ? 'true' : undefined}
+              >
+                {label}
+              </Link>
+            ))}
+          </fieldset>
           <button
             type="button"
             className="tool"

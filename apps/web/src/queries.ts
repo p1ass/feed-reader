@@ -7,6 +7,7 @@ import {
   type EntryStatePatch,
   type EntrySummary,
   type FolderTree,
+  type SortOrder,
   type View,
   viewPath,
 } from '@feed-reader/shared/reader'
@@ -29,10 +30,10 @@ export const treeQuery = queryOptions({
   queryFn: api.tree,
 })
 
-export const entriesQuery = (view: View, unread: boolean) =>
+export const entriesQuery = (view: View, unread: boolean, sort: SortOrder) =>
   infiniteQueryOptions({
-    queryKey: ['entries', viewPath(view), unread],
-    queryFn: ({ pageParam }) => api.entries(view, unread, pageParam),
+    queryKey: ['entries', viewPath(view), unread, sort],
+    queryFn: ({ pageParam }) => api.entries(view, unread, sort, pageParam),
     initialPageParam: null as Cursor | null,
     getNextPageParam: page => page.next,
     staleTime: Number.POSITIVE_INFINITY,

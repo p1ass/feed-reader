@@ -98,6 +98,31 @@ describe('GET /entries', () => {
     expect(seen).toEqual([5, 2, 4, 3, 1])
   })
 
+  it('walks every entry oldest first by cursor without repeating or skipping', async () => {
+    addEntry(6, 12, 3000)
+    const seen: number[] = []
+    let cursor: string | null = ''
+    while (cursor !== null) {
+      const p = await page(
+        `view=all&sort=oldest&limit=2${cursor ? `&cursor=${cursor}` : ''}`,
+      )
+      seen.push(...p.entries.map(e => e.id))
+      cursor = p.next
+    }
+    expect(seen).toEqual([1, 3, 4, 2, 5, 6])
+  })
+
+  it('rejects a cursor from the other sort order', async () => {
+    const { next } = await page('view=all&limit=2')
+    expect(
+      (await request(`/entries?view=all&sort=oldest&cursor=${next}`)).status,
+    ).toBe(400)
+    const oldest = await page('view=all&sort=oldest&limit=2')
+    expect(
+      (await request(`/entries?view=all&cursor=${oldest.next}`)).status,
+    ).toBe(400)
+  })
+
   it('narrows to a folder or a feed', async () => {
     expect((await page('view=folder/1')).entries.map(e => e.id)).toEqual([
       2, 3, 1,
