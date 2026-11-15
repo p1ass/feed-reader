@@ -1,0 +1,126 @@
+import { Feed, type FetchStatus } from '@feed-reader/shared'
+import type { ParsedEntry } from './feed/parse.ts'
+import { type Crawler, fetchFeed } from './fetch-feed.ts'
+import { type FetchOutcome, schedule } from './schedule.ts'
+
+const DueFeed = Feed.pick({
+  id: true,
+  url: true,
+  etag: true,
+  last_modified: true,
+  interval_sec: true,
+  error_count: true,
+})
+type DueFeed = ReturnType<typeof DueFeed.parse>
+
+export const BATCH_LIMIT = 50
+
+export type PollSummary = Partial<Record<FetchStatus | 'save-failed', number>>
+
+export async function pollDueFeeds(
+  db: D1Database,
+  crawler: Crawler,
+  now: () => number,
+): Promise<PollSummary> {
+  const { results } = await db
+    .prepare(
+      'SELECT id, url, etag, last_modified, interval_sec, error_count FROM feeds WHERE next_fetch_at <= ? ORDER BY next_fetch_at LIMIT ?',
+    )
+    .bind(now(), BATCH_LIMIT)
+    .all()
+  const feeds = DueFeed.array().parse(results)
+
+  const summary: PollSummary = {}
+  const count = (key: keyof PollSummary) => {
+    summary[key] = (summary[key] ?? 0) + 1
+  }
+  await Promise.all(
+    [...groupByHost(feeds).values()].map(async hostFeeds => {
+      for (const feed of hostFeeds) {
+        const outcome = await fetchFeed(
+          { url: feed.url, etag: feed.etag, lastModified: feed.last_modified },
+          crawler,
+          now,
+        )
+        try {
+          await save(db, feed, outcome, now())
+          count(outcome.kind)
+        } catch (e) {
+          console.error('save failed', feed.url, e)
+          count('save-failed')
+        }
+      }
+    }),
+  )
+  return summary
+}
+
+function groupByHost(feeds: DueFeed[]) {
+  const groups = new Map<string, DueFeed[]>()
+  for (const feed of feeds) {
+    const host = new URL(feed.url).host
+    groups.set(host, [...(groups.get(host) ?? []), feed])
+  }
+  return groups
+}
+
+async function save(
+  db: D1Database,
+  feed: DueFeed,
+  outcome: FetchOutcome,
+  now: number,
+) {
+  const next = schedule(
+    {
+      etag: feed.etag,
+      lastModified: feed.last_modified,
+      intervalSec: feed.interval_sec,
+      errorCount: feed.error_count,
+    },
+    outcome,
+    now,
+  )
+  const entries = outcome.kind === 'ok' ? outcome.feed.entries : []
+  const siteUrl = outcome.kind === 'ok' ? outcome.feed.siteUrl : null
+  await db.batch([
+    ...entries.map(entry => {
+      const upsert = entryUpsert(feed.id, entry, now)
+      return db.prepare(upsert.sql).bind(...upsert.params)
+    }),
+    db
+      .prepare(
+        'UPDATE feeds SET etag = ?, last_modified = ?, interval_sec = ?, error_count = ?, last_error = ?, last_fetch_status = ?, last_fetched_at = ?, next_fetch_at = ?, site_url = coalesce(site_url, ?) WHERE id = ?',
+      )
+      .bind(
+        next.etag,
+        next.lastModified,
+        next.intervalSec,
+        next.errorCount,
+        next.lastError,
+        next.status,
+        now,
+        next.nextFetchAt,
+        siteUrl,
+        feed.id,
+      ),
+  ])
+}
+
+export function entryUpsert(feedId: number, entry: ParsedEntry, now: number) {
+  return {
+    sql: `INSERT INTO entries (feed_id, guid, url, title, author, published_at, content_html, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (feed_id, guid) DO UPDATE SET url = excluded.url, title = excluded.title, author = excluded.author, published_at = excluded.published_at, content_html = excluded.content_html
+WHERE (url, title, author, published_at, content_html) IS NOT (excluded.url, excluded.title, excluded.author, excluded.published_at, excluded.content_html)`,
+    params: [
+      feedId,
+      entry.guid,
+      entry.url,
+      entry.title,
+      entry.author,
+      entry.publishedAt,
+      entry.contentHtml,
+      now,
+    ],
+  }
+}
