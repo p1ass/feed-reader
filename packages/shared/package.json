@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./robots": "./src/robots.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

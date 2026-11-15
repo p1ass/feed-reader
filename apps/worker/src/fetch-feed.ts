@@ -1,5 +1,5 @@
+import { isAllowed, parseRobots, type Robots } from '@feed-reader/shared/robots'
 import { parseFeed } from './feed/parse.ts'
-import { isAllowed, parseRobots, type Robots } from './robots.ts'
 import { type FetchOutcome, parseRetryAfter } from './schedule.ts'
 
 export type FetchTarget = {
