@@ -53,6 +53,23 @@ function Body({
   )
 }
 
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+
+function useStarPop(starred: boolean | undefined) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const previous = useRef(starred)
+  useEffect(() => {
+    if (previous.current === false && starred && !reducedMotion.matches) {
+      ref.current?.animate([{ scale: 0.55 }, { scale: 1 }], {
+        duration: 420,
+        easing: 'linear(0, 0.45 15%, 1.08 35%, 0.97 55%, 1.01 75%, 1)',
+      })
+    }
+    previous.current = starred
+  }, [starred])
+  return ref
+}
+
 export function Article({
   route,
   entryId,
@@ -63,6 +80,7 @@ export function Article({
   const { data: entry, status } = useQuery(entryQuery(entryId))
   const { mutate: setState } = useSetEntryState()
   const opened = useRef<EntryId | null>(null)
+  const starGlyph = useStarPop(entry?.starred)
   useDwell(entryId)
 
   useEffect(() => {
@@ -110,14 +128,17 @@ export function Article({
         <div className="toolbar">
           <button
             type="button"
-            className="tool"
+            className="tool star"
             aria-pressed={entry.starred}
             onClick={() =>
               setState({ id: entry.id, patch: { starred: !entry.starred } })
             }
             title="スター (s)"
           >
-            {entry.starred ? '★ スター付き' : '☆ スター'}
+            <span className="star-glyph" ref={starGlyph} aria-hidden="true">
+              {entry.starred ? '★' : '☆'}
+            </span>
+            {entry.starred ? 'スター付き' : 'スター'}
           </button>
           <button
             type="button"
