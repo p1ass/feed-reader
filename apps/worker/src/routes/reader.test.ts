@@ -198,6 +198,49 @@ describe('POST /mark-read', () => {
   })
 })
 
+describe('POST /entries/read', () => {
+  it('marks the listed entries read in one request and counts only new reads', async () => {
+    await json('/entries/2/state', send('PUT', { read: true, starred: true }))
+    clock = 20_000
+    const res = await json(
+      '/entries/read',
+      send('POST', { ids: [1, 2, 3, 99] }),
+    )
+    expect(res).toEqual({ marked: 2 })
+    expect(
+      sqlite
+        .prepare(
+          'SELECT entry_id, read_at, starred_at FROM entry_states ORDER BY entry_id',
+        )
+        .all(),
+    ).toEqual([
+      { entry_id: 1, read_at: 20_000, starred_at: null },
+      { entry_id: 2, read_at: 10_000, starred_at: 10_000 },
+      { entry_id: 3, read_at: 20_000, starred_at: null },
+    ])
+    expect((await page('view=all&unread=1')).entries.map(e => e.id)).toEqual([
+      5, 4,
+    ])
+  })
+
+  it('is a no-op the second time', async () => {
+    await json('/entries/read', send('POST', { ids: [1, 3] }))
+    expect(await json('/entries/read', send('POST', { ids: [1, 3] }))).toEqual({
+      marked: 0,
+    })
+  })
+
+  it('rejects an empty batch and one over 200 ids', async () => {
+    expect(
+      (await request('/entries/read', send('POST', { ids: [] }))).status,
+    ).toBe(400)
+    const ids = Array.from({ length: 201 }, (_, i) => i + 1)
+    expect((await request('/entries/read', send('POST', { ids }))).status).toBe(
+      400,
+    )
+  })
+})
+
 describe('GET /tree', () => {
   it('groups feeds into folders with unread counts and fetch status', async () => {
     await json('/entries/2/state', send('PUT', { read: true, starred: true }))

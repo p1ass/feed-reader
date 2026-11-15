@@ -9,6 +9,7 @@ import {
   encodeCursor,
   FeedNode,
   type FolderTree,
+  MarkEntriesReadRequest,
   MarkReadRequest,
   ReadEventBatch,
   type View,
@@ -178,6 +179,20 @@ export function readerRoutes(now: () => number = Date.now) {
       ON CONFLICT (entry_id) DO UPDATE SET read_at = excluded.read_at`,
     )
       .bind(now(), ...filter.params, req.older_than)
+      .run()
+    return c.json({ marked: result.meta.changes })
+  })
+
+  app.post('/entries/read', async c => {
+    const req = parseOr400(c, MarkEntriesReadRequest, await jsonBody(c))
+    if (req instanceof Response) return req
+    const result = await c.env.DB.prepare(
+      `INSERT INTO entry_states (entry_id, read_at)
+      SELECT id, ? FROM entries WHERE id IN (SELECT value FROM json_each(?))
+      ON CONFLICT (entry_id) DO UPDATE SET read_at = excluded.read_at
+        WHERE entry_states.read_at IS NULL`,
+    )
+      .bind(now(), JSON.stringify(req.ids))
       .run()
     return c.json({ marked: result.meta.changes })
   })

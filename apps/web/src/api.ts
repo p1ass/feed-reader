@@ -41,6 +41,12 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(patch),
     }),
+  markEntriesRead: (ids: EntryId[], keepalive = false) =>
+    request(MarkReadResult, '/entries/read', {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+      keepalive,
+    }),
   markRead: (view: View, olderThan: number) =>
     request(MarkReadResult, '/mark-read', {
       method: 'POST',

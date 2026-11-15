@@ -1,10 +1,12 @@
-import type { EntryId } from '@feed-reader/shared'
+import type { EntryId, FeedId } from '@feed-reader/shared'
 import {
   type Cursor,
   type EntryDetail,
   type EntryPage,
   type EntryState,
   type EntryStatePatch,
+  type EntrySummary,
+  type FolderTree,
   type View,
   viewPath,
 } from '@feed-reader/shared/reader'
@@ -90,4 +92,52 @@ export function useMarkViewRead() {
       api.markRead(view, olderThan),
     onSuccess: () => client.invalidateQueries(),
   })
+}
+
+function decrementUnread(tree: FolderTree, feedId: FeedId): FolderTree {
+  const feed = <T extends { id: FeedId; unread: number }>(f: T) =>
+    f.id === feedId ? { ...f, unread: Math.max(0, f.unread - 1) } : f
+  return {
+    ...tree,
+    unread: Math.max(0, tree.unread - 1),
+    unfiled: tree.unfiled.map(feed),
+    folders: tree.folders.map(folder =>
+      folder.feeds.some(f => f.id === feedId)
+        ? {
+            ...folder,
+            unread: Math.max(0, folder.unread - 1),
+            feeds: folder.feeds.map(feed),
+          }
+        : folder,
+    ),
+  }
+}
+
+const passed = new Set<EntryId>()
+let flushTimer: ReturnType<typeof setTimeout> | undefined
+
+function flushPassed(keepalive = false) {
+  clearTimeout(flushTimer)
+  const ids = [...passed]
+  passed.clear()
+  for (let i = 0; i < ids.length; i += 200) {
+    api.markEntriesRead(ids.slice(i, i + 200), keepalive).then(
+      () => queryClient.invalidateQueries({ queryKey: ['tree'] }),
+      () => queryClient.invalidateQueries(),
+    )
+  }
+}
+
+addEventListener('pagehide', () => flushPassed(true))
+
+export function markPassedRead(entry: EntrySummary) {
+  if (entry.read || passed.has(entry.id)) return
+  passed.add(entry.id)
+  applyState(queryClient, entry.id, { read: true })
+  queryClient.setQueryData<FolderTree>(
+    ['tree'],
+    tree => tree && decrementUnread(tree, entry.feed_id),
+  )
+  clearTimeout(flushTimer)
+  flushTimer = setTimeout(flushPassed, 500)
 }

@@ -3,10 +3,72 @@ import {
   type EntrySummary,
   type View,
 } from '@feed-reader/shared/reader'
-import { useEffect, useRef } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import { Link } from './Link.tsx'
+import { markPassedRead } from './queries.ts'
 import type { Route } from './route.ts'
 import { fullTime, relativeTime, useNow } from './time.ts'
+
+const markOnScrollKey = 'feed-reader:mark-read-on-scroll'
+
+function useMarkOnScrollSetting() {
+  const [enabled, setEnabled] = useState(() => {
+    try {
+      return localStorage.getItem(markOnScrollKey) !== 'off'
+    } catch {
+      return true
+    }
+  })
+  const toggle = () => {
+    setEnabled(!enabled)
+    try {
+      localStorage.setItem(markOnScrollKey, enabled ? 'off' : 'on')
+    } catch {}
+  }
+  return [enabled, toggle] as const
+}
+
+function useMarkReadOnScroll(
+  list: RefObject<HTMLUListElement | null>,
+  entries: EntrySummary[],
+  enabled: boolean,
+) {
+  const byId = useRef(new Map<number, EntrySummary>())
+  const seen = useRef(new Set<number>())
+  useEffect(() => {
+    byId.current = new Map(entries.map(e => [e.id, e]))
+  }, [entries])
+  const count = entries.length
+  useEffect(() => {
+    const root = list.current
+    if (!root || !enabled || count === 0) return
+    const observer = new IntersectionObserver(
+      records => {
+        for (const {
+          target,
+          isIntersecting,
+          boundingClientRect,
+          rootBounds,
+        } of records) {
+          const id = Number((target as HTMLElement).dataset.entryId)
+          if (isIntersecting) seen.current.add(id)
+          else if (
+            seen.current.has(id) &&
+            rootBounds &&
+            boundingClientRect.bottom <= rootBounds.top
+          ) {
+            const entry = byId.current.get(id)
+            if (entry) markPassedRead(entry)
+          }
+        }
+      },
+      { root },
+    )
+    for (const row of root.querySelectorAll('[data-entry-id]'))
+      observer.observe(row)
+    return () => observer.disconnect()
+  }, [list, enabled, count])
+}
 
 export function EntryList({
   view,
@@ -32,6 +94,9 @@ export function EntryList({
   const now = useNow()
   const sentinel = useRef<HTMLLIElement>(null)
   const selected = useRef<HTMLAnchorElement>(null)
+  const scroller = useRef<HTMLUListElement>(null)
+  const [markOnScroll, toggleMarkOnScroll] = useMarkOnScrollSetting()
+  useMarkReadOnScroll(scroller, entries, markOnScroll)
 
   useEffect(() => {
     const el = sentinel.current
@@ -78,6 +143,15 @@ export function EntryList({
           <button
             type="button"
             className="tool"
+            aria-pressed={markOnScroll}
+            onClick={toggleMarkOnScroll}
+            title="スクロールで通り過ぎた記事を既読にする"
+          >
+            スクロールで既読
+          </button>
+          <button
+            type="button"
+            className="tool"
             onClick={onRefresh}
             title="更新"
           >
@@ -93,7 +167,7 @@ export function EntryList({
           </button>
         </div>
       </header>
-      <ul className="pane-scroll entries">
+      <ul className="pane-scroll entries" ref={scroller}>
         {status === 'pending' && <li className="placeholder">読み込み中</li>}
         {status === 'error' && (
           <li className="placeholder">読み込めませんでした</li>
@@ -104,7 +178,7 @@ export function EntryList({
         {entries.map(entry => {
           const isSelected = entry.id === route.entryId
           return (
-            <li key={entry.id}>
+            <li key={entry.id} data-entry-id={entry.id}>
               <Link
                 to={{ ...route, view, entryId: entry.id, original: false }}
                 replace={route.entryId !== null}

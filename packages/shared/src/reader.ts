@@ -133,6 +133,11 @@ export const MarkReadRequest = z.object({
 })
 export type MarkReadRequest = z.input<typeof MarkReadRequest>
 
+export const MarkEntriesReadRequest = z.object({
+  ids: z.array(EntryId).min(1).max(200),
+})
+export type MarkEntriesReadRequest = z.infer<typeof MarkEntriesReadRequest>
+
 export const MarkReadResult = z.object({ marked: z.number().int() })
 
 export const FeedNode = z.object({
