@@ -1,12 +1,20 @@
 import { EntryId } from '@feed-reader/shared'
 import { parseView, type View, viewPath } from '@feed-reader/shared/reader'
 import { useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 
 export type Route = {
   view: View | null
   entryId: EntryId | null
   unread: boolean
   original: boolean
+}
+
+const panes = ['nav', 'list', 'article'] as const
+export type Pane = (typeof panes)[number]
+
+export function paneOf(route: Route): Pane {
+  return route.entryId !== null ? 'article' : route.view ? 'list' : 'nav'
 }
 
 const routePattern = /^\/(?:(.+?)(?:\/entries\/(\d+))?)?\/?$/
@@ -43,20 +51,41 @@ function snapshot() {
   return current.route
 }
 
+function notify() {
+  for (const listener of listeners) listener()
+}
+
+const stacked = matchMedia('(width < 760px)')
+const canSlide =
+  typeof ViewTransition === 'function' && 'types' in ViewTransition.prototype
+
+function commit(next: Route, update: () => void) {
+  const from = panes.indexOf(paneOf(current.route))
+  const to = panes.indexOf(paneOf(next))
+  if (from === to || !stacked.matches || !canSlide) return update()
+  document.startViewTransition({
+    update: () => flushSync(update),
+    types: [to > from ? 'push' : 'pop'],
+  })
+}
+
+window.addEventListener('popstate', e => {
+  if (e.hasUAVisualTransition) return notify()
+  commit(parseRoute(new URL(location.href)), notify)
+})
+
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  window.addEventListener('popstate', listener)
-  return () => {
-    listeners.delete(listener)
-    window.removeEventListener('popstate', listener)
-  }
+  return () => listeners.delete(listener)
 }
 
 export function navigate(route: Route, { replace = false } = {}) {
   const href = routeHref(route)
   if (href === `${location.pathname}${location.search}`) return
-  history[replace ? 'replaceState' : 'pushState'](null, '', href)
-  for (const listener of listeners) listener()
+  commit(route, () => {
+    history[replace ? 'replaceState' : 'pushState'](null, '', href)
+    notify()
+  })
 }
 
 export function useRoute() {

@@ -15,7 +15,7 @@ import {
   useSetEntryState,
 } from './queries.ts'
 import { trackClick } from './reading.ts'
-import { navigate, useRoute } from './route.ts'
+import { navigate, paneOf, useRoute } from './route.ts'
 import { Sidebar, viewTitle } from './Sidebar.tsx'
 
 const allView: View = { kind: 'all' }
@@ -108,9 +108,8 @@ export function App() {
     return () => window.removeEventListener('keydown', listener)
   }, [])
 
-  const pane = route.entryId !== null ? 'article' : route.view ? 'list' : 'nav'
   return (
-    <div className="app" data-pane={pane}>
+    <div className="app" data-pane={paneOf(route)}>
       <Sidebar tree={tree} route={route} current={view} />
       <EntryList
         key={`${viewPath(view)}:${route.unread}`}

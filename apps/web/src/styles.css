@@ -561,3 +561,62 @@ a {
     backdrop-filter: none;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:active-view-transition-type(push, pop) {
+    &::view-transition-old(root),
+    &::view-transition-new(root) {
+      mix-blend-mode: normal;
+      animation-duration: var(--dur-push);
+      animation-timing-function: var(--ease-drawer);
+      animation-fill-mode: both;
+    }
+  }
+
+  html:active-view-transition-type(push) {
+    &::view-transition-old(root) {
+      animation-name: pane-recede;
+    }
+
+    &::view-transition-new(root) {
+      animation-name: pane-arrive;
+      box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
+    }
+  }
+
+  html:active-view-transition-type(pop) {
+    &::view-transition-old(root) {
+      z-index: 1;
+      animation-name: pane-depart;
+      box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
+    }
+
+    &::view-transition-new(root) {
+      animation-name: pane-return;
+    }
+  }
+}
+
+@keyframes pane-arrive {
+  from {
+    translate: 100% 0;
+  }
+}
+
+@keyframes pane-recede {
+  to {
+    translate: -30% 0;
+  }
+}
+
+@keyframes pane-depart {
+  to {
+    translate: 100% 0;
+  }
+}
+
+@keyframes pane-return {
+  from {
+    translate: -30% 0;
+  }
+}
