@@ -35,30 +35,52 @@ export const ViewParam = z.string().transform((s, ctx) => {
   return view
 })
 
+export const SortOrder = z.enum(['newest', 'oldest'])
+export type SortOrder = z.infer<typeof SortOrder>
+
+const cursorPrefix = { newest: 'n', oldest: 'o' } as const satisfies Record<
+  SortOrder,
+  string
+>
+
 export const Cursor = z
   .string()
-  .regex(/^-?\d+\.\d+$/)
+  .regex(/^[no]-?\d+\.\d+$/)
   .brand<'Cursor'>()
 export type Cursor = z.infer<typeof Cursor>
 
-export function encodeCursor(sortAt: number, id: number): Cursor {
-  return `${sortAt}.${id}` as Cursor
+export function encodeCursor(
+  sort: SortOrder,
+  sortAt: number,
+  id: number,
+): Cursor {
+  return `${cursorPrefix[sort]}${sortAt}.${id}` as Cursor
 }
 
 export function decodeCursor(cursor: Cursor) {
-  const [sortAt, id] = cursor.split('.').map(Number)
-  return { sortAt: sortAt as number, id: id as number }
+  const [sortAt, id] = cursor.slice(1).split('.').map(Number)
+  return {
+    sort: cursor[0] === cursorPrefix.oldest ? 'oldest' : 'newest',
+    sortAt: sortAt as number,
+    id: id as number,
+  } as const
 }
 
-export const EntryListQuery = z.object({
-  view: ViewParam,
-  unread: z
-    .enum(['0', '1'])
-    .default('0')
-    .transform(v => v === '1'),
-  cursor: Cursor.optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-})
+export const EntryListQuery = z
+  .object({
+    view: ViewParam,
+    unread: z
+      .enum(['0', '1'])
+      .default('0')
+      .transform(v => v === '1'),
+    sort: SortOrder.default('newest'),
+    cursor: Cursor.optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .refine(q => !q.cursor || decodeCursor(q.cursor).sort === q.sort, {
+    message: 'cursor belongs to the other sort order',
+    path: ['cursor'],
+  })
 export type EntryListQuery = z.infer<typeof EntryListQuery>
 
 export const EntrySummary = z.object({

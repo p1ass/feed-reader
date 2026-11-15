@@ -109,15 +109,19 @@ export function readerRoutes(now: () => number = Date.now) {
     const where = [filter.sql]
     const params = [...filter.params]
     if (query.unread) where.push('s.read_at IS NULL')
+    const [after, direction] =
+      query.sort === 'oldest' ? ['>', 'ASC'] : ['<', 'DESC']
     if (query.cursor) {
       const { sortAt, id } = decodeCursor(query.cursor)
-      where.push('(coalesce(e.published_at, e.created_at), e.id) < (?, ?)')
+      where.push(
+        `(coalesce(e.published_at, e.created_at), e.id) ${after} (?, ?)`,
+      )
       params.push(sortAt, id)
     }
     const asOf = now()
     const { results } = await c.env.DB.prepare(
       `SELECT ${summaryColumns} ${fromEntries} WHERE ${where.join(' AND ')}
-      ORDER BY sort_at DESC, e.id DESC LIMIT ?`,
+      ORDER BY sort_at ${direction}, e.id ${direction} LIMIT ?`,
     )
       .bind(...params, query.limit + 1)
       .all()
@@ -128,7 +132,7 @@ export function readerRoutes(now: () => number = Date.now) {
       entries,
       next:
         rows.length > query.limit && last
-          ? encodeCursor(last.sort_at, last.id)
+          ? encodeCursor(query.sort, last.sort_at, last.id)
           : null,
       as_of: asOf,
     })

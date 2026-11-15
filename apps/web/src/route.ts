@@ -1,5 +1,10 @@
 import { EntryId } from '@feed-reader/shared'
-import { parseView, type View, viewPath } from '@feed-reader/shared/reader'
+import {
+  parseView,
+  SortOrder,
+  type View,
+  viewPath,
+} from '@feed-reader/shared/reader'
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -7,7 +12,24 @@ export type Route = {
   view: View | null
   entryId: EntryId | null
   unread: boolean
+  sort: SortOrder
   original: boolean
+}
+
+const sortKey = 'feed-reader:sort'
+
+function storedSort(): SortOrder {
+  try {
+    return SortOrder.catch('newest').parse(localStorage.getItem(sortKey))
+  } catch {
+    return 'newest'
+  }
+}
+
+function storeSort(sort: SortOrder) {
+  try {
+    localStorage.setItem(sortKey, sort)
+  } catch {}
 }
 
 const panes = ['nav', 'list', 'article'] as const
@@ -26,6 +48,8 @@ export function parseRoute(url: URL): Route {
     view,
     entryId: view && m?.[2] ? EntryId.parse(Number(m[2])) : null,
     unread: url.searchParams.get('unread') === '1',
+    sort:
+      SortOrder.safeParse(url.searchParams.get('sort')).data ?? storedSort(),
     original: url.searchParams.get('original') === '1',
   }
 }
@@ -36,6 +60,7 @@ export function routeHref(route: Route) {
     : '/'
   const params = new URLSearchParams()
   if (route.unread) params.set('unread', '1')
+  if (route.view) params.set('sort', route.sort)
   if (route.original && route.entryId !== null) params.set('original', '1')
   const query = params.toString()
   return query ? `${path}?${query}` : path
@@ -82,6 +107,7 @@ function subscribe(listener: () => void) {
 export function navigate(route: Route, { replace = false } = {}) {
   const href = routeHref(route)
   if (href === `${location.pathname}${location.search}`) return
+  if (route.sort !== current.route.sort) storeSort(route.sort)
   commit(route, () => {
     history[replace ? 'replaceState' : 'pushState'](null, '', href)
     notify()

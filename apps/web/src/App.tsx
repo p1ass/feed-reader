@@ -33,7 +33,7 @@ export function App() {
   const view = route.view ?? allView
   const client = useQueryClient()
   const { data: tree } = useQuery(treeQuery)
-  const list = useInfiniteQuery(entriesQuery(view, route.unread))
+  const list = useInfiniteQuery(entriesQuery(view, route.unread, route.sort))
   const entries = list.data?.pages.flatMap(p => p.entries) ?? []
   const asOf = list.data?.pages[0]?.as_of
   const { mutate: setState } = useSetEntryState()
@@ -74,7 +74,7 @@ export function App() {
     const target = index < 0 ? entries[0] : entries[index + offset]
     if (!target) return
     navigate(
-      { view, entryId: target.id, unread: route.unread, original: false },
+      { ...route, view, entryId: target.id, original: false },
       { replace: route.entryId !== null },
     )
   }
@@ -112,7 +112,7 @@ export function App() {
     <div className="app" data-pane={paneOf(route)}>
       <Sidebar tree={tree} route={route} current={view} />
       <EntryList
-        key={`${viewPath(view)}:${route.unread}`}
+        key={`${viewPath(view)}:${route.unread}:${route.sort}`}
         view={view}
         title={title}
         route={route}

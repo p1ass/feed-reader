@@ -8,6 +8,7 @@ import {
   FolderTree,
   MarkReadResult,
   type ReadEvent,
+  type SortOrder,
   type View,
   viewPath,
 } from '@feed-reader/shared/reader'
@@ -29,8 +30,13 @@ async function request<T extends z.ZodType>(
 
 export const api = {
   tree: () => request(FolderTree, '/tree'),
-  entries: (view: View, unread: boolean, cursor: Cursor | null) => {
-    const params = new URLSearchParams({ view: viewPath(view) })
+  entries: (
+    view: View,
+    unread: boolean,
+    sort: SortOrder,
+    cursor: Cursor | null,
+  ) => {
+    const params = new URLSearchParams({ view: viewPath(view), sort })
     if (unread) params.set('unread', '1')
     if (cursor) params.set('cursor', cursor)
     return request(EntryPage, `/entries?${params}`)
