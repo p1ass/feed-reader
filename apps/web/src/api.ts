@@ -1,0 +1,57 @@
+import type { EntryId } from '@feed-reader/shared'
+import {
+  type Cursor,
+  EntryDetail,
+  EntryPage,
+  EntryState,
+  type EntryStatePatch,
+  FolderTree,
+  MarkReadResult,
+  type ReadEvent,
+  type View,
+  viewPath,
+} from '@feed-reader/shared/reader'
+import type { z } from 'zod'
+
+async function request<T extends z.ZodType>(
+  schema: T,
+  path: string,
+  init?: RequestInit,
+): Promise<z.infer<T>> {
+  const res = await fetch(`/api${path}`, {
+    ...init,
+    headers: init?.body ? { 'content-type': 'application/json' } : undefined,
+  })
+  if (!res.ok)
+    throw new Error(`${init?.method ?? 'GET'} ${path}: ${res.status}`)
+  return schema.parse(await res.json())
+}
+
+export const api = {
+  tree: () => request(FolderTree, '/tree'),
+  entries: (view: View, unread: boolean, cursor: Cursor | null) => {
+    const params = new URLSearchParams({ view: viewPath(view) })
+    if (unread) params.set('unread', '1')
+    if (cursor) params.set('cursor', cursor)
+    return request(EntryPage, `/entries?${params}`)
+  },
+  entry: (id: EntryId) => request(EntryDetail, `/entries/${id}`),
+  setState: (id: EntryId, patch: EntryStatePatch) =>
+    request(EntryState, `/entries/${id}/state`, {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }),
+  markRead: (view: View, olderThan: number) =>
+    request(MarkReadResult, '/mark-read', {
+      method: 'POST',
+      body: JSON.stringify({ view: viewPath(view), older_than: olderThan }),
+    }),
+}
+
+export function sendEvents(events: ReadEvent[]) {
+  if (events.length === 0) return
+  const body = new Blob([JSON.stringify(events)], { type: 'application/json' })
+  if (!navigator.sendBeacon('/api/events', body)) {
+    void fetch('/api/events', { method: 'POST', body, keepalive: true })
+  }
+}
