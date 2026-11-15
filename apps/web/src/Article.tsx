@@ -8,6 +8,7 @@ import {
 } from '@feed-reader/shared/reader'
 import { useQuery } from '@tanstack/react-query'
 import { type MouseEvent, useEffect, useRef } from 'react'
+import { FeedIcon } from './FeedIcon.tsx'
 import { Link } from './Link.tsx'
 import { entryQuery, useSetEntryState } from './queries.ts'
 import { trackClick, trackOpen, useDwell } from './reading.ts'
@@ -103,6 +104,7 @@ export function Article({
     >
       <header className="article-header">
         <p className="article-feed">
+          <FeedIcon feedId={entry.feed_id} title={entry.feed_title} />
           {entry.feed_title}
           {entry.author && ` / ${entry.author}`}
           {' / '}
