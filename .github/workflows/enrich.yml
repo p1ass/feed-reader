@@ -9,9 +9,9 @@ on:
         type: choice
         options: [production, e2e]
         default: production
-  push:
-    branches: [unit3/enricher]
-    paths: [.github/workflows/enrich.yml]
+      translate_concurrency:
+        description: llama-server の slot 数と enricher の同時翻訳数
+        default: "2"
 concurrency:
   group: enrich
   cancel-in-progress: false
@@ -21,7 +21,7 @@ env:
   LLAMA_CPP: b12413
   PLAMO_GGUF: plamo-3-translate-0.8b-Q4_0.gguf
   EMBED_CACHE_KEY: bekko-embedding-v1-a8m-fp32
-  TRANSLATE_CONCURRENCY: "2"
+  TRANSLATE_CONCURRENCY: ${{ inputs.translate_concurrency || '2' }}
   HF_CACHE_DIR: /home/runner/hf-cache
   WRANGLER_SEND_METRICS: "false"
 jobs:
@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 50
     env:
-      E2E: ${{ github.event_name == 'push' || inputs.mode == 'e2e' }}
+      E2E: ${{ inputs.mode == 'e2e' }}
     steps:
       - name: Check for pending entries
         env:
