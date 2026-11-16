@@ -34,6 +34,12 @@ export async function pollDueFeeds(
   const count = (key: keyof PollSummary) => {
     summary[key] = (summary[key] ?? 0) + 1
   }
+  let writes = Promise.resolve()
+  const serialized = (write: () => Promise<void>) => {
+    const next = writes.then(write)
+    writes = next.catch(() => {})
+    return next
+  }
   await Promise.all(
     [...groupByHost(feeds).values()].map(async hostFeeds => {
       for (const feed of hostFeeds) {
@@ -43,7 +49,7 @@ export async function pollDueFeeds(
           now,
         )
         try {
-          await save(db, feed, outcome, now())
+          await serialized(() => save(db, feed, outcome, now()))
           count(outcome.kind)
         } catch (e) {
           console.error('save failed', feed.url, e)
