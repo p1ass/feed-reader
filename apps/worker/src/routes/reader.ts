@@ -20,11 +20,11 @@ import { z } from 'zod'
 type Env = { Bindings: { DB: D1Database } }
 
 const asBool = { read: z.coerce.boolean(), starred: z.coerce.boolean() }
-const SummaryRow = EntrySummary.extend(asBool)
+export const SummaryRow = EntrySummary.extend(asBool)
 const DetailRow = EntryDetail.extend(asBool)
 const StateRow = EntryState.extend(asBool)
 
-function viewFilter(view: View): { sql: string; params: unknown[] } {
+export function viewFilter(view: View): { sql: string; params: unknown[] } {
   switch (view.kind) {
     case 'all':
       return { sql: '1', params: [] }
@@ -37,14 +37,14 @@ function viewFilter(view: View): { sql: string; params: unknown[] } {
   }
 }
 
-const summaryColumns = `e.id, e.feed_id, f.title AS feed_title, e.url, e.title, e.title_ja,
+export const summaryColumns = `e.id, e.feed_id, f.title AS feed_title, e.url, e.title, e.title_ja,
   coalesce(e.published_at, e.created_at) AS sort_at,
   s.read_at IS NOT NULL AS read, s.starred_at IS NOT NULL AS starred`
 
-const fromEntries = `FROM entries e JOIN feeds f ON f.id = e.feed_id
+export const fromEntries = `FROM entries e JOIN feeds f ON f.id = e.feed_id
   LEFT JOIN entry_states s ON s.entry_id = e.id`
 
-function parseOr400<T extends z.ZodType>(
+export function parseOr400<T extends z.ZodType>(
   c: Context,
   schema: T,
   input: unknown,
@@ -55,7 +55,7 @@ function parseOr400<T extends z.ZodType>(
     : c.json({ error: z.prettifyError(result.error) }, 400)
 }
 
-async function jsonBody(c: Context) {
+export async function jsonBody(c: Context) {
   try {
     return JSON.parse(await c.req.text())
   } catch {
