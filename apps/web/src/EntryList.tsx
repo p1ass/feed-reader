@@ -3,7 +3,14 @@ import {
   type EntrySummary,
   type View,
 } from '@feed-reader/shared/reader'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { FeedIcon } from './FeedIcon.tsx'
 import { Link } from './Link.tsx'
 import { markPassedRead } from './queries.ts'
@@ -76,11 +83,49 @@ function useMarkReadOnScroll(
   }, [list, enabled, count])
 }
 
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+
+function useReorderMotion(
+  list: RefObject<HTMLUListElement | null>,
+  order: string,
+  enabled: boolean,
+) {
+  const tops = useRef(new Map<string, number>())
+  useLayoutEffect(() => {
+    const root = list.current
+    if (!root || !order) return
+    const previous = tops.current
+    tops.current = new Map()
+    for (const row of root.querySelectorAll<HTMLElement>('[data-entry-id]')) {
+      const id = row.dataset.entryId ?? ''
+      tops.current.set(id, row.offsetTop)
+      if (!enabled || previous.size === 0 || reducedMotion.matches) continue
+      const before = previous.get(id)
+      if (before === undefined) {
+        row.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 220,
+          easing: 'ease-out',
+        })
+      } else if (before !== row.offsetTop) {
+        row.animate(
+          [
+            { translate: `0 ${before - row.offsetTop}px` },
+            { translate: '0 0' },
+          ],
+          { duration: 320, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+        )
+      }
+    }
+  }, [list, order, enabled])
+}
+
 export function EntryList({
   view,
   title,
   route,
   entries,
+  search,
+  searchStatus,
   status,
   hasNextPage,
   fetchNextPage,
@@ -90,7 +135,9 @@ export function EntryList({
   view: View
   title: string
   route: Route
-  entries: EntrySummary[]
+  entries: (EntrySummary & { snippet_html?: string })[]
+  search: ReactNode
+  searchStatus: string | null
   status: 'pending' | 'error' | 'success'
   hasNextPage: boolean
   fetchNextPage: () => void
@@ -102,7 +149,9 @@ export function EntryList({
   const selected = useRef<HTMLAnchorElement>(null)
   const scroller = useRef<HTMLUListElement>(null)
   const [markOnScroll, toggleMarkOnScroll] = useMarkOnScrollSetting()
-  useMarkReadOnScroll(scroller, entries, markOnScroll)
+  const searching = searchStatus !== null
+  useMarkReadOnScroll(scroller, entries, markOnScroll && !searching)
+  useReorderMotion(scroller, entries.map(e => e.id).join(), searching)
 
   useEffect(() => {
     const el = sentinel.current
@@ -131,59 +180,66 @@ export function EntryList({
           ←
         </Link>
         <h2 className="pane-title">{title}</h2>
-        <div className="toolbar">
-          <Link
-            to={{
-              ...route,
-              view,
-              entryId: null,
-              unread: !route.unread,
-              original: false,
-            }}
-            className="tool"
-            aria-current={route.unread ? 'true' : undefined}
-            title="未読のみ表示"
-          >
-            未読のみ
-          </Link>
-          <fieldset className="segmented">
-            <legend className="visually-hidden">並び順</legend>
-            {sortOrders.map(([sort, label]) => (
-              <Link
-                key={sort}
-                to={{ ...route, view, entryId: null, sort, original: false }}
-                aria-current={route.sort === sort ? 'true' : undefined}
-              >
-                {label}
-              </Link>
-            ))}
-          </fieldset>
-          <button
-            type="button"
-            className="tool"
-            aria-pressed={markOnScroll}
-            onClick={toggleMarkOnScroll}
-            title="スクロールで通り過ぎた記事を既読にする"
-          >
-            スクロールで既読
-          </button>
-          <button
-            type="button"
-            className="tool"
-            onClick={onRefresh}
-            title="更新"
-          >
-            更新
-          </button>
-          <button
-            type="button"
-            className="tool"
-            onClick={onMarkAllRead}
-            title="すべて既読 (Shift+A)"
-          >
-            すべて既読
-          </button>
-        </div>
+        {search}
+        {searching ? (
+          <p className="search-status" aria-live="polite">
+            {searchStatus}
+          </p>
+        ) : (
+          <div className="toolbar">
+            <Link
+              to={{
+                ...route,
+                view,
+                entryId: null,
+                unread: !route.unread,
+                original: false,
+              }}
+              className="tool"
+              aria-current={route.unread ? 'true' : undefined}
+              title="未読のみ表示"
+            >
+              未読のみ
+            </Link>
+            <fieldset className="segmented">
+              <legend className="visually-hidden">並び順</legend>
+              {sortOrders.map(([sort, label]) => (
+                <Link
+                  key={sort}
+                  to={{ ...route, view, entryId: null, sort, original: false }}
+                  aria-current={route.sort === sort ? 'true' : undefined}
+                >
+                  {label}
+                </Link>
+              ))}
+            </fieldset>
+            <button
+              type="button"
+              className="tool"
+              aria-pressed={markOnScroll}
+              onClick={toggleMarkOnScroll}
+              title="スクロールで通り過ぎた記事を既読にする"
+            >
+              スクロールで既読
+            </button>
+            <button
+              type="button"
+              className="tool"
+              onClick={onRefresh}
+              title="更新"
+            >
+              更新
+            </button>
+            <button
+              type="button"
+              className="tool"
+              onClick={onMarkAllRead}
+              title="すべて既読 (Shift+A)"
+            >
+              すべて既読
+            </button>
+          </div>
+        )}
       </header>
       <ul className="pane-scroll entries" ref={scroller}>
         {status === 'pending' && <li className="placeholder">読み込み中</li>}
@@ -191,7 +247,9 @@ export function EntryList({
           <li className="placeholder">読み込めませんでした</li>
         )}
         {status === 'success' && entries.length === 0 && (
-          <li className="placeholder">記事はありません</li>
+          <li className="placeholder">
+            {searching ? '見つかりませんでした' : '記事はありません'}
+          </li>
         )}
         {entries.map(entry => {
           const isSelected = entry.id === route.entryId
@@ -228,6 +286,13 @@ export function EntryList({
                 >
                   {displayTitle(entry) || '(無題)'}
                 </span>
+                {entry.snippet_html && (
+                  <span
+                    className="entry-snippet"
+                    // biome-ignore lint/security/noDangerouslySetInnerHtml: the server escapes the snippet and adds only <mark>
+                    dangerouslySetInnerHTML={{ __html: entry.snippet_html }}
+                  />
+                )}
               </Link>
             </li>
           )

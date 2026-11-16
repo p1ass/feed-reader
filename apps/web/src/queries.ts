@@ -11,15 +11,18 @@ import {
   type View,
   viewPath,
 } from '@feed-reader/shared/reader'
+import type { SearchResult } from '@feed-reader/shared/search'
 import {
   type InfiniteData,
   infiniteQueryOptions,
+  keepPreviousData,
   QueryClient,
   queryOptions,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query'
 import { api } from './api.ts'
+import { embedQuery } from './embedder.ts'
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000 } },
@@ -47,6 +50,29 @@ export const entryQuery = (id: EntryId) =>
     staleTime: 5 * 60_000,
   })
 
+export const similarQuery = (id: EntryId) =>
+  queryOptions({
+    queryKey: ['similar', id],
+    queryFn: () => api.similar(id),
+    staleTime: 5 * 60_000,
+  })
+
+export const keywordSearchQuery = (q: string, view: View) =>
+  queryOptions({
+    queryKey: ['search', 'keyword', viewPath(view), q],
+    queryFn: () => api.search(q, view),
+    enabled: q !== '',
+    placeholderData: keepPreviousData,
+  })
+
+export const hybridSearchQuery = (q: string, view: View, ready: boolean) =>
+  queryOptions({
+    queryKey: ['search', 'hybrid', viewPath(view), q],
+    queryFn: async () => api.semanticSearch(q, await embedQuery(q), view),
+    enabled: q !== '' && ready,
+    staleTime: 5 * 60_000,
+  })
+
 function applyState(
   client: QueryClient,
   id: EntryId,
@@ -63,6 +89,13 @@ function applyState(
             e.id === id ? { ...e, ...state } : e,
           ),
         })),
+      },
+  )
+  client.setQueriesData<SearchResult>(
+    { queryKey: ['search'] },
+    data =>
+      data && {
+        hits: data.hits.map(h => (h.id === id ? { ...h, ...state } : h)),
       },
   )
   client.setQueryData<EntryDetail>(

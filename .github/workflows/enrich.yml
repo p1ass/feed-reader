@@ -46,11 +46,16 @@ jobs:
             echo "RUN=true" >> "$GITHUB_ENV"
             exit 0
           fi
-          count=$(curl -sSf --max-time 30 \
+          status=$(curl -sS --max-time 30 -o response.json -w '%{http_code}' \
             -H "Authorization: Bearer $ENRICH_TOKEN" \
             -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
             -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
-            "$WORKER_URL/api/enrich/pending-count" | jq -r .count)
+            "$WORKER_URL/api/enrich/pending-count")
+          if [ "$status" != 200 ]; then
+            echo "::error::pending-count returned HTTP $status: $(head -c 200 response.json)"
+            exit 1
+          fi
+          count=$(jq -r .count response.json)
           echo "pending entries: $count"
           [[ "$count" =~ ^[0-9]+$ ]]
           if [ "$count" != 0 ]; then echo "RUN=true" >> "$GITHUB_ENV"; fi

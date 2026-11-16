@@ -27,7 +27,7 @@ export function Sidebar({
     const active = viewPath(view) === viewPath(current)
     return (
       <Link
-        to={{ ...route, view, entryId: null, original: false }}
+        to={{ ...route, view, entryId: null, original: false, q: '' }}
         className="nav-item"
         aria-current={active ? 'page' : undefined}
       >

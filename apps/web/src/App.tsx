@@ -7,15 +7,24 @@ import {
 import { useEffect, useEffectEvent } from 'react'
 import { Article } from './Article.tsx'
 import { EntryList } from './EntryList.tsx'
+import { startEmbedder, useEmbedder } from './embedder.ts'
 import {
   entriesQuery,
   entryQuery,
+  hybridSearchQuery,
+  keywordSearchQuery,
   treeQuery,
   useMarkViewRead,
   useSetEntryState,
 } from './queries.ts'
 import { trackClick } from './reading.ts'
 import { navigate, paneOf, useRoute } from './route.ts'
+import {
+  pickResults,
+  SEARCH_INPUT_ID,
+  SearchField,
+  searchStatus,
+} from './Search.tsx'
 import { Sidebar, viewTitle } from './Sidebar.tsx'
 
 const allView: View = { kind: 'all' }
@@ -34,7 +43,16 @@ export function App() {
   const client = useQueryClient()
   const { data: tree } = useQuery(treeQuery)
   const list = useInfiniteQuery(entriesQuery(view, route.unread, route.sort))
-  const entries = list.data?.pages.flatMap(p => p.entries) ?? []
+  const searching = route.q !== ''
+  const embedder = useEmbedder()
+  const keyword = useQuery(keywordSearchQuery(route.q, view))
+  const hybrid = useQuery(
+    hybridSearchQuery(route.q, view, embedder.kind === 'ready'),
+  )
+  const results = pickResults(keyword, hybrid)
+  const entries = searching
+    ? (results?.data.hits ?? [])
+    : (list.data?.pages.flatMap(p => p.entries) ?? [])
   const asOf = list.data?.pages[0]?.as_of
   const { mutate: setState } = useSetEntryState()
   const markRead = useMarkViewRead()
@@ -51,21 +69,26 @@ export function App() {
   }, [client, route.entryId, nextId])
 
   useEffect(() => {
+    if (searching) startEmbedder()
+  }, [searching])
+
+  useEffect(() => {
     if (
+      !searching &&
       entries.length - index <= 5 &&
       list.hasNextPage &&
       !list.isFetchingNextPage
     ) {
       void list.fetchNextPage()
     }
-  }, [entries.length, index, list])
+  }, [searching, entries.length, index, list])
 
   useEffect(() => {
     document.title = title ? `${title} - Feed Reader` : 'Feed Reader'
   }, [title])
 
   const markAllRead = () => {
-    if (asOf === undefined) return
+    if (asOf === undefined || searching) return
     if (!window.confirm(`「${title}」の記事をすべて既読にしますか?`)) return
     markRead.mutate({ view, olderThan: asOf })
   }
@@ -95,6 +118,7 @@ export function App() {
         window.open(current.url, '_blank', 'noopener,noreferrer')
       },
       A: markAllRead,
+      '/': () => document.getElementById(SEARCH_INPUT_ID)?.focus(),
     }
     const action = actions[e.key]
     if (!action || (e.key === 'A') !== e.shiftKey) return
@@ -117,8 +141,14 @@ export function App() {
         title={title}
         route={route}
         entries={entries}
-        status={list.status}
-        hasNextPage={list.hasNextPage}
+        search={<SearchField route={route} />}
+        searchStatus={
+          searching ? searchStatus(embedder, results, hybrid.isError) : null
+        }
+        status={
+          searching ? (results ? 'success' : keyword.status) : list.status
+        }
+        hasNextPage={!searching && list.hasNextPage}
         fetchNextPage={() => void list.fetchNextPage()}
         onMarkAllRead={markAllRead}
         onRefresh={() => void client.invalidateQueries()}

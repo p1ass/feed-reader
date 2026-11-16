@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./robots": "./src/robots.ts",
     "./enrich": "./src/enrich.ts",
-    "./reader": "./src/reader.ts"
+    "./reader": "./src/reader.ts",
+    "./search": "./src/search.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."
