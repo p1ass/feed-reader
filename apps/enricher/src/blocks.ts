@@ -43,6 +43,7 @@ const MEDIA = new Set([
   'svg',
   'video',
 ])
+const EMPHASIS = new Set(['b', 'em', 'i', 'strong'])
 const SKIP = new Set([
   'button',
   'form',
@@ -56,9 +57,10 @@ const SKIP = new Set([
 ])
 
 export type Block = {
-  element: Element
+  parent: Element
+  nodes: [ChildNode, ...ChildNode[]]
   source: string
-  links: Element[]
+  marks: Element[]
   codes: string[]
   media: Element[]
 }
@@ -83,31 +85,38 @@ export function parseFragment(html: string) {
 
 export function extractBlocks(root: Element): Block[] {
   const blocks: Block[] = []
-  const visit = (el: Element): boolean => {
-    const tag = el.localName
-    if (SKIP.has(tag)) return true
-    if (INLINE.has(tag) || MEDIA.has(tag)) return false
-    let hasBlockChild = false
-    for (const child of Array.from(el.children)) {
-      if (visit(child)) hasBlockChild = true
+  const add = (parent: Element, [first, ...rest]: ChildNode[]) => {
+    if (!first) return
+    const block = serialize(parent, [first, ...rest])
+    if (/\p{L}/u.test(block.source.replace(/`[^`]*`/g, ''))) {
+      blocks.push(block)
     }
-    if (!hasBlockChild && el !== root) {
-      const block = serialize(el)
-      if (/\p{L}/u.test(block.source.replace(/`[^`]*`/g, ''))) {
-        blocks.push(block)
+  }
+  const visit = (el: Element) => {
+    let run: ChildNode[] = []
+    for (const child of Array.from(el.childNodes)) {
+      if (child.nodeType !== 1 || isInline(child as Element)) {
+        run.push(child)
+        continue
       }
+      add(el, run)
+      run = []
+      if (!SKIP.has((child as Element).localName)) visit(child as Element)
     }
-    return true
+    add(el, run)
   }
   visit(root)
   return blocks
 }
 
-function serialize(element: Element): Block {
-  const links: Element[] = []
+const isInline = (el: Element) =>
+  INLINE.has(el.localName) || MEDIA.has(el.localName)
+
+function serialize(parent: Element, nodes: Block['nodes']): Block {
+  const marks: Element[] = []
   const codes: string[] = []
   const media: Element[] = []
-  const walk = (node: Node): string => {
+  const walk = (node: Node, inMark: boolean): string => {
     if (node.nodeType === 3) return node.textContent ?? ''
     if (node.nodeType !== 1) return ''
     const el = node as Element
@@ -122,19 +131,23 @@ function serialize(element: Element): Block {
       codes.push(code)
       return `\`${code}\``
     }
-    const inner = Array.from(el.childNodes).map(walk).join('')
-    if (tag === 'a' && el.getAttribute('href')) {
-      links.push(el)
-      return `[${inner.replace(/[[\]]/g, '')}](${links.length})`
+    const isLink = tag === 'a' && !!el.getAttribute('href')
+    const isEmphasis = EMPHASIS.has(tag) && !inMark
+    const inner = Array.from(el.childNodes)
+      .map(child => walk(child, inMark || isLink || isEmphasis))
+      .join('')
+    if (isLink || (isEmphasis && !/[[`]/.test(inner))) {
+      marks.push(el)
+      return `[${inner.replace(/[[\]]/g, '')}](${marks.length})`
     }
     return inner
   }
-  const source = Array.from(element.childNodes)
-    .map(walk)
+  const source = nodes
+    .map(node => walk(node, false))
     .join('')
     .replace(/\s+/g, ' ')
     .trim()
-  return { element, source, links, codes, media }
+  return { parent, nodes, source, marks, codes, media }
 }
 
 const TOKEN = /\[([^\]]*)\]\((\d+)\)|`([^`]*)`/g
@@ -142,10 +155,11 @@ const TOKEN = /\[([^\]]*)\]\((\d+)\)|`([^`]*)`/g
 export function isValidTranslation(block: Block, output: string): boolean {
   if (!addsJapanese(block.source, output)) return false
   const ids = [...output.matchAll(/\]\((\d+)\)/g)].map(m => Number(m[1]))
-  const expectedIds = block.links.map((_, i) => i + 1)
+  const unique = new Set(ids)
   if (
-    ids.length !== expectedIds.length ||
-    [...ids].sort((a, b) => a - b).some((id, i) => id !== expectedIds[i])
+    unique.size !== ids.length ||
+    ids.some(id => !block.marks[id - 1]) ||
+    block.marks.some((mark, i) => mark.localName === 'a' && !unique.has(i + 1))
   ) {
     return false
   }
@@ -157,7 +171,7 @@ export function isValidTranslation(block: Block, output: string): boolean {
 }
 
 export function applyTranslation(block: Block, output: string) {
-  const doc = block.element.ownerDocument
+  const doc = block.parent.ownerDocument
   const build = (text: string): Node[] => {
     const nodes: Node[] = []
     let last = 0
@@ -165,11 +179,9 @@ export function applyTranslation(block: Block, output: string) {
       if (m.index > last)
         nodes.push(doc.createTextNode(text.slice(last, m.index)))
       if (m[2] !== undefined) {
-        const anchor = block.links[Number(m[2]) - 1]?.cloneNode(
-          false,
-        ) as Element
-        anchor.replaceChildren(...build(m[1] ?? ''))
-        nodes.push(anchor)
+        const mark = block.marks[Number(m[2]) - 1]?.cloneNode(false) as Element
+        mark.replaceChildren(...build(m[1] ?? ''))
+        nodes.push(mark)
       } else {
         const code = doc.createElement('code')
         code.textContent = m[3] ?? ''
@@ -180,7 +192,10 @@ export function applyTranslation(block: Block, output: string) {
     if (last < text.length) nodes.push(doc.createTextNode(text.slice(last)))
     return nodes
   }
-  block.element.replaceChildren(...block.media, ...build(output.trim()))
+  const marker = doc.createTextNode('')
+  block.nodes[0].before(marker)
+  for (const node of block.nodes) node.remove()
+  marker.replaceWith(...block.media, ...build(output.trim()))
 }
 
 export async function translateBlocks(
