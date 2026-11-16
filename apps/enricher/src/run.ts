@@ -2,6 +2,7 @@ import type { CompleteRequest, LeasedEntry } from '@feed-reader/shared/enrich'
 import type { WorkerApi } from './api.ts'
 import { htmlToText, translateHtml } from './blocks.ts'
 import { type FullTextOutcome, pickBody } from './fulltext.ts'
+import { namesToKeep } from './glossary.ts'
 import { addsJapanese, detectLang } from './lang.ts'
 import type { Plamo } from './plamo.ts'
 
@@ -104,11 +105,15 @@ async function enrichOne(
       const t = deps.now()
       const audience = 'Translate for Japanese software engineers.'
       const context = `Blog post "${title}" from ${entry.feed_title}. ${audience}`
+      const names = namesToKeep(title, bodyHtml)
+      const keep = names.length
+        ? ` Keep these names in English: ${names.join(', ')}.`
+        : ''
       const [titleJa, body] = await Promise.all([
         // 文脈に同じタイトルがあるとモデルが英語のまま書き写すことがあるので、再試行では文脈から外す
         translateTitle(deps.plamo, title, [
-          context,
-          `Title of a blog post from ${entry.feed_title}. ${audience}`,
+          context + keep,
+          `Title of a blog post from ${entry.feed_title}. ${audience}${keep}`,
         ]),
         translateHtml(bodyHtml, (source, attempt) =>
           deps.plamo.translate(source, context, attempt),
