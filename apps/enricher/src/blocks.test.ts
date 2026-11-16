@@ -32,7 +32,7 @@ describe('extractBlocks', () => {
 <table><tr><th>Key</th><td>Value</td></tr></table>
 <figure><img src="x.png" alt="diagram"><figcaption>A diagram</figcaption></figure>`),
     ).toEqual([
-      'Getting started',
+      'Getting [started](1)',
       'Read [the docs](1) and run `go test`.',
       'One [a](1)',
       'Two',
@@ -41,6 +41,22 @@ describe('extractBlocks', () => {
       'Value',
       'A diagram',
     ])
+  })
+
+  it('sends text that sits beside nested blocks as its own block', () => {
+    expect(
+      sources(
+        '<ul><li>Parent <a href="/p">item</a><ul><li>Child item</li></ul></li></ul><div>Intro<p>Para</p>Tail</div>',
+      ),
+    ).toEqual(['Parent [item](1)', 'Child item', 'Intro', 'Para', 'Tail'])
+  })
+
+  it('marks emphasis like links, unless it wraps or sits in a link', () => {
+    expect(
+      sources(
+        '<p>A <strong>bold</strong> and <em>new</em> idea.</p><p><b>See <a href="/x">x</a></b></p><p><a href="/y"><i>y</i></a> z</p>',
+      ),
+    ).toEqual(['A [bold](1) and [new](2) idea.', 'See [x](1)', '[y](1) z'])
   })
 
   it('never sends code blocks, scripts, or media', () => {
@@ -149,6 +165,47 @@ describe('translateHtml', () => {
     )
     expect(stats).toEqual({ blocks: 2, translated: 1, keptEnglish: 1 })
     expect(calls).toHaveLength(4)
+  })
+
+  it('translates text beside a nested list without touching the list', async () => {
+    const { translate } = fakeTranslator({
+      'Parent item': '親の項目',
+      'Child item': '子の項目',
+    })
+    const { html, stats } = await translateHtml(
+      '<ul><li>Parent item\n<ul><li>Child item</li></ul></li></ul>',
+      translate,
+    )
+    expect(html).toBe('<ul><li>親の項目<ul><li>子の項目</li></ul></li></ul>')
+    expect(stats).toEqual({ blocks: 2, translated: 2, keptEnglish: 0 })
+  })
+
+  it('restores emphasis around the translated words', async () => {
+    const { translate } = fakeTranslator({
+      'A [bold](1) and [new](2) idea.': '[大胆](1)で[新しい](2)考え。',
+    })
+    const { html } = await translateHtml(
+      '<p>A <strong class="x">bold</strong> and <em>new</em> idea.</p>',
+      translate,
+    )
+    expect(html).toBe(
+      '<p><strong class="x">大胆</strong>で<em>新しい</em>考え。</p>',
+    )
+  })
+
+  it('keeps the translation when the model drops an emphasis but not a link', async () => {
+    const { translate } = fakeTranslator({
+      'A [bold](1) [link](2).': ['大胆な[リンク](2)。', '大胆な[リンク](2)。'],
+      'A [bold](1) end.': ['大胆な終わり。'],
+    })
+    const { html, stats } = await translateHtml(
+      '<p>A <b>bold</b> <a href="/l">link</a>.</p><p>A <b>bold</b> end.</p>',
+      translate,
+    )
+    expect(html).toBe(
+      '<p>大胆な<a href="/l">リンク</a>。</p><p>大胆な終わり。</p>',
+    )
+    expect(stats.translated).toBe(2)
   })
 
   it('escapes markup the model writes as text', async () => {
