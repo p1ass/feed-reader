@@ -11,6 +11,7 @@ import { type MouseEvent, useEffect, useRef } from 'react'
 import { FeedIcon } from './FeedIcon.tsx'
 import { Link } from './Link.tsx'
 import { entryQuery, useSetEntryState } from './queries.ts'
+import { Related } from './Related.tsx'
 import { trackClick, trackOpen, useDwell } from './reading.ts'
 import type { Route } from './route.ts'
 import { sanitizeHtml } from './sanitize.ts'
@@ -177,6 +178,7 @@ export function Article({
         </div>
       </header>
       <Body entry={entry} rendition={rendition} />
+      <Related route={route} entryId={entry.id} />
     </article>
   )
 }

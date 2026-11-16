@@ -14,6 +14,7 @@ export type Route = {
   unread: boolean
   sort: SortOrder
   original: boolean
+  q: string
 }
 
 const sortKey = 'feed-reader:sort'
@@ -51,6 +52,7 @@ export function parseRoute(url: URL): Route {
     sort:
       SortOrder.safeParse(url.searchParams.get('sort')).data ?? storedSort(),
     original: url.searchParams.get('original') === '1',
+    q: view ? (url.searchParams.get('q') ?? '') : '',
   }
 }
 
@@ -59,6 +61,7 @@ export function routeHref(route: Route) {
     ? `/${viewPath(route.view)}${route.entryId === null ? '' : `/entries/${route.entryId}`}`
     : '/'
   const params = new URLSearchParams()
+  if (route.view && route.q) params.set('q', route.q)
   if (route.unread) params.set('unread', '1')
   if (route.view && route.sort === 'oldest') params.set('sort', 'oldest')
   if (route.original && route.entryId !== null) params.set('original', '1')

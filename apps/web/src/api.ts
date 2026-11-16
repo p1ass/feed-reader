@@ -12,6 +12,7 @@ import {
   type View,
   viewPath,
 } from '@feed-reader/shared/reader'
+import { SearchResult, SimilarEntries } from '@feed-reader/shared/search'
 import type { z } from 'zod'
 
 async function request<T extends z.ZodType>(
@@ -42,6 +43,17 @@ export const api = {
     return request(EntryPage, `/entries?${params}`)
   },
   entry: (id: EntryId) => request(EntryDetail, `/entries/${id}`),
+  similar: (id: EntryId) => request(SimilarEntries, `/entries/${id}/similar`),
+  search: (q: string, view: View) =>
+    request(
+      SearchResult,
+      `/search?${new URLSearchParams({ q, view: viewPath(view) })}`,
+    ),
+  semanticSearch: (q: string, vec: number[], view: View) =>
+    request(SearchResult, '/search/semantic', {
+      method: 'POST',
+      body: JSON.stringify({ q, vec, view: viewPath(view) }),
+    }),
   setState: (id: EntryId, patch: EntryStatePatch) =>
     request(EntryState, `/entries/${id}/state`, {
       method: 'PUT',
