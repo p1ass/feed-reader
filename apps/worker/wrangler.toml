@@ -20,5 +20,5 @@ USER_AGENT = "p1ass-feed-reader/0.1 (personal feed reader; +https://blog.p1ass.c
 [[d1_databases]]
 binding = "DB"
 database_name = "feed-reader"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "79f6590f-9e1a-4a26-a6c5-1790d4d36610"
 migrations_dir = "migrations"
