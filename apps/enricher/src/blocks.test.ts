@@ -80,6 +80,31 @@ describe('isValidTranslation', () => {
   ])('rejects output when %s', (_, output) => {
     expect(isValidTranslation(block, output)).toBe(false)
   })
+
+  const only = (html: string) => {
+    const [first] = extractBlocks(parseFragment(html).body)
+    if (!first) throw new Error('no block')
+    return first
+  }
+
+  it.each([
+    ['<h2>Acknowledgements</h2>', '謝辞'],
+    ['<h2>Case study</h2>', '事例紹介'],
+    ['<h1>Go Turns 17</h1>', 'Go 17周年'],
+    [
+      '<p>By <a href="/y">Yongce Li</a>, <a href="/a">Afshine Amidi</a>.</p>',
+      '[Yongce Li](1), [Afshine Amidi](2) 著。',
+    ],
+  ])('accepts Japanese without kana for %s', (html, output) => {
+    expect(isValidTranslation(only(html), output)).toBe(true)
+  })
+
+  it.each([
+    ['Go Turns 17', 'Go Turns 17'],
+    ['Wi-Fi.', 'Wi-Fi。'],
+  ])('rejects an English echo of %s', (source, output) => {
+    expect(isValidTranslation(only(`<p>${source}</p>`), output)).toBe(false)
+  })
 })
 
 describe('translateHtml', () => {
