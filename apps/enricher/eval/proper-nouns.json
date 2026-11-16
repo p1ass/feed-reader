@@ -1,0 +1,148 @@
+[
+  { "entry": 1596, "title": true, "keep": ["Cuttlefish"], "bad": ["イカ"] },
+  {
+    "entry": 1596,
+    "match": "is the Android Open Source Project",
+    "keep": ["Cuttlefish"],
+    "bad": ["イカ"]
+  },
+  {
+    "entry": 1596,
+    "match": "Cuttlefish is only supported on Linux",
+    "keep": ["Cuttlefish", "Goldfish"],
+    "bad": ["イカ", "金魚"]
+  },
+  {
+    "entry": 1596,
+    "match": "single Cuttlefish-based platform",
+    "keep": ["Cuttlefish"],
+    "bad": ["イカ"]
+  },
+  {
+    "entry": 867,
+    "title": true,
+    "keep": ["Go"],
+    "bad": ["囲碁", "碁", "ゴー"]
+  },
+  {
+    "entry": 867,
+    "match": "The Go Blog",
+    "keep": ["Go"],
+    "bad": ["囲碁", "碁", "ゴー"]
+  },
+  {
+    "entry": 868,
+    "title": true,
+    "keep": ["Go"],
+    "bad": ["囲碁", "碁", "ゴー"]
+  },
+  {
+    "entry": 793,
+    "title": true,
+    "keep": ["Detroit"],
+    "ok": ["デトロイト"],
+    "bad": ["図書館"]
+  },
+  {
+    "entry": 793,
+    "match": "Project Detroit paves",
+    "keep": ["Detroit", "CPython"],
+    "ok": ["デトロイト"],
+    "bad": []
+  },
+  {
+    "entry": 1506,
+    "match": "an embedded workflow engine used in production",
+    "keep": ["Skipper"],
+    "bad": ["船長"]
+  },
+  {
+    "entry": 1506,
+    "match": "Why we developed Skipper",
+    "keep": ["Skipper"],
+    "bad": ["船長"]
+  },
+  {
+    "entry": 858,
+    "match": "Our first answer to that problem was",
+    "keep": ["Pensive"],
+    "bad": ["物思い"]
+  },
+  {
+    "entry": 858,
+    "title": true,
+    "keep": ["Pensive"],
+    "bad": ["物思い", "思索"]
+  },
+  {
+    "entry": 1076,
+    "title": true,
+    "keep": ["Token Vault", "Fireworks"],
+    "bad": ["保管庫", "金庫", "花火"]
+  },
+  {
+    "entry": 861,
+    "match": "Most of them run on Titus",
+    "keep": ["Titus"],
+    "bad": []
+  },
+  {
+    "entry": 1601,
+    "match": "With F3 Lightning, comparable",
+    "keep": ["Lightning"],
+    "ok": ["ライトニング"],
+    "bad": ["稲妻", "雷"]
+  },
+  {
+    "entry": 1603,
+    "match": "This post describes the next generation of Meta Andromeda",
+    "keep": ["Andromeda"],
+    "ok": ["アンドロメダ"],
+    "bad": []
+  },
+  {
+    "entry": 790,
+    "title": true,
+    "keep": ["Valhalla", "Ticker"],
+    "ok": ["ティッカー"],
+    "bad": []
+  },
+  {
+    "entry": 1076,
+    "match": "handles login, and",
+    "keep": ["Token Vault", "Fireworks"],
+    "bad": ["金庫", "花火"]
+  },
+  {
+    "entry": 1076,
+    "match": "an app that reads your Fitbit activity",
+    "keep": ["Daily Wellbeing", "Fireworks"],
+    "bad": ["花火"]
+  },
+  {
+    "entry": 3812,
+    "match": "Score, a CNCF Sandbox project",
+    "keep": ["Score"],
+    "bad": ["スコア"]
+  },
+  {
+    "entry": 87,
+    "match": "By October 2026, we had paid over",
+    "keep": ["Global Payouts"],
+    "bad": ["グローバル"]
+  },
+  {
+    "entry": 92,
+    "match": "Data Pipeline already lets businesses",
+    "keep": ["Data Pipeline"],
+    "bad": ["データパイプライン"]
+  },
+  {
+    "entry": 3810,
+    "match": "They’re actually different technologies",
+    "keep": ["Docker Sandbox"],
+    "bad": []
+  },
+  { "entry": 1598, "title": true, "keep": ["Facebook"], "bad": [] },
+  { "entry": 796, "title": true, "keep": ["Java"], "bad": [] }
+]

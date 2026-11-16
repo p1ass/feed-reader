@@ -103,6 +103,22 @@ describe('run', () => {
     expect(h.completed.get(1)?.title_ja).toBe('やく:Go Turns 17')
   })
 
+  it('asks to keep names from the article in English when translating the title', async () => {
+    const contexts: string[] = []
+    const cuttlefish = {
+      ...entry(1, 'Cuttlefish on Mac', 1),
+      content_html: '<p>We ported Cuttlefish to macOS.</p>',
+    }
+    const h = harness([[cuttlefish]], undefined, (source, context) => {
+      if (source === 'Cuttlefish on Mac') contexts.push(context)
+      return `やく:${source}`
+    })
+    await run(h.deps, h.config, () => {})
+    expect(contexts).toEqual([
+      'Blog post "Cuttlefish on Mac" from Blog. Translate for Japanese software engineers. Keep these names in English: Cuttlefish.',
+    ])
+  })
+
   it('reports a failing entry and keeps going', async () => {
     const h = harness(
       [[entry(1, 'Broken', 30), entry(2, 'Fine', 30)]],
