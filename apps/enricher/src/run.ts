@@ -102,9 +102,14 @@ async function enrichOne(
 
     if (lang === 'en' && started - published <= config.translateDays * DAY_MS) {
       const t = deps.now()
-      const context = `Blog post "${title}" from ${entry.feed_title}. Translate for Japanese software engineers.`
+      const audience = 'Translate for Japanese software engineers.'
+      const context = `Blog post "${title}" from ${entry.feed_title}. ${audience}`
       const [titleJa, body] = await Promise.all([
-        translateTitle(deps.plamo, title, context),
+        // 文脈に同じタイトルがあるとモデルが英語のまま書き写すことがあるので、再試行では文脈から外す
+        translateTitle(deps.plamo, title, [
+          context,
+          `Title of a blog post from ${entry.feed_title}. ${audience}`,
+        ]),
         translateHtml(bodyHtml, (source, attempt) =>
           deps.plamo.translate(source, context, attempt),
         ),
@@ -136,10 +141,10 @@ async function enrichOne(
 async function translateTitle(
   plamo: Plamo,
   title: string,
-  context: string,
+  contexts: string[],
 ): Promise<string | null> {
   if (!title) return null
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (const [attempt, context] of contexts.entries()) {
     const out = await plamo.translate(title, context, attempt)
     if (out && addsJapanese(title, out)) return out
   }

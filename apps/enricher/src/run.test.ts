@@ -16,15 +16,21 @@ const entry = (id: number, title: string, ageDays: number): LeasedEntry => ({
   content_html: `<p>${title} body text.</p>`,
 })
 
-function harness(batches: LeasedEntry[][], failEmbedFor?: string) {
+type Translate = (source: string, context: string) => string
+
+function harness(
+  batches: LeasedEntry[][],
+  failEmbedFor?: string,
+  answer: Translate = source => `やく:${source}`,
+) {
   const completed = new Map<number, CompleteRequest>()
   const failed = new Map<number, string>()
   const translated: string[] = []
   const plamo = {
     usage: { requests: 0, predicted: 0, ms: 0 },
-    translate: async (source: string) => {
+    translate: async (source: string, context: string) => {
       translated.push(source)
-      return `やく:${source}`
+      return answer(source, context)
     },
   } as unknown as Plamo
   const deps = {
@@ -84,6 +90,17 @@ describe('run', () => {
     expect(h.completed.get(1)?.embedding).toEqual([
       'やく:Fresh English post\nやく:Fresh English post body text.'.length,
     ])
+  })
+
+  it('retries a title the model echoes back without the title in the context', async () => {
+    const h = harness(
+      [[entry(1, 'Go Turns 17', 1)]],
+      undefined,
+      (source, context) =>
+        context.includes(`"${source}"`) ? source : `やく:${source}`,
+    )
+    await run(h.deps, h.config, () => {})
+    expect(h.completed.get(1)?.title_ja).toBe('やく:Go Turns 17')
   })
 
   it('reports a failing entry and keeps going', async () => {
