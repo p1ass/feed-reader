@@ -18,6 +18,8 @@ export function detectLang(text: string): EnrichLang {
   return 'other'
 }
 
-export function hasKana(text: string): boolean {
-  return /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)
+export function addsJapanese(source: string, output: string): boolean {
+  const japanese = (text: string) =>
+    (text.match(KANA)?.length ?? 0) + (text.match(HAN)?.length ?? 0)
+  return japanese(output) > japanese(source)
 }

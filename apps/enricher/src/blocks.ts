@@ -1,5 +1,5 @@
 import { parseHTML } from 'linkedom'
-import { hasKana } from './lang.ts'
+import { addsJapanese } from './lang.ts'
 
 const INLINE = new Set([
   'a',
@@ -140,7 +140,7 @@ function serialize(element: Element): Block {
 const TOKEN = /\[([^\]]*)\]\((\d+)\)|`([^`]*)`/g
 
 export function isValidTranslation(block: Block, output: string): boolean {
-  if (!hasKana(output)) return false
+  if (!addsJapanese(block.source, output)) return false
   const ids = [...output.matchAll(/\]\((\d+)\)/g)].map(m => Number(m[1]))
   const expectedIds = block.links.map((_, i) => i + 1)
   if (

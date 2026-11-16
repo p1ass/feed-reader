@@ -2,7 +2,7 @@ import type { CompleteRequest, LeasedEntry } from '@feed-reader/shared/enrich'
 import type { WorkerApi } from './api.ts'
 import { htmlToText, translateHtml } from './blocks.ts'
 import { type FullTextOutcome, pickBody } from './fulltext.ts'
-import { detectLang, hasKana } from './lang.ts'
+import { addsJapanese, detectLang } from './lang.ts'
 import type { Plamo } from './plamo.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -141,7 +141,7 @@ async function translateTitle(
   if (!title) return null
   for (let attempt = 0; attempt < 2; attempt++) {
     const out = await plamo.translate(title, context, attempt)
-    if (out && hasKana(out)) return out
+    if (out && addsJapanese(title, out)) return out
   }
   return null
 }
