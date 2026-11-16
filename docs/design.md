@@ -11,7 +11,7 @@ Feedly から移行する個人用のフィードリーダー。常時動く部�
 | `apps/enricher` | GitHub Actions (ubuntu-24.04-arm) | Worker から未処理の記事を借りて、全文抽出・翻訳 (plamo-3-translate-0.8b Q4_0、llama.cpp) ・埋め込みをして返す |
 | `packages/shared` | | Worker と enricher と web が共有する型とスキーマ |
 
-D1 が唯一の正。Vectorize は埋め込みの索引で、D1 から作り直せる。認証は Cloudflare Access で、enricher は service token を使う。
+D1 が唯一の正。埋め込みも D1 に置く。認証は Cloudflare Access で、enricher は service token を使う。
 
 ## 記事の加工
 
@@ -59,7 +59,11 @@ entries_fts(title, body)                      -- FTS5 trigram
 
 ## 検索
 
-全文を日本語にそろえてから埋め込むので、日本語の小さな埋め込みモデルで足りる。モデルは hotchpotch/bekko-embedding-v1-a8m を 256 次元に切り詰めて使う。記事は enricher で、クエリはブラウザで、同じ ONNX ファイルを transformers.js で動かす。しきい値 `sem_min` は 0.35 から始める。キーワード検索 (FTS5) とベクトル検索 (Vectorize) を RRF で統合する。
+全文を日本語にそろえてから埋め込むので、日本語の小さな埋め込みモデルで足りる。モデルは hotchpotch/bekko-embedding-v1-a8m を 256 次元に切り詰めて使う。記事は enricher で、クエリはブラウザで、同じ ONNX ファイルを transformers.js で動かす。しきい値 `sem_min` は 0.35 から始める。キーワード検索 (FTS5 trigram、3 文字未満の語は LIKE) とベクトル検索を RRF (k=60) で統合する。
+
+ベクトル検索は Vectorize を使わず、Worker が entry_embeddings を全件読んで内積を取る。ベクトルは正規化済みなので内積がコサイン類似度になる。D1 は BLOB を数値の配列で返して遅いので、`hex(vec)` で受け取って復号する。手元の wrangler dev で 3 万件に増やしたコピーを測ると、ハイブリッド検索の応答は 290〜610ms だった。1 秒に近づいたら Vectorize か Worker 内のキャッシュを検討する。
+
+検索はキーワードの結果を先に出し、ブラウザでモデルを読み終えたらハイブリッドの結果に差し替える。モデル (約 130MB) は検索欄を開いたときに Web Worker で読み、ブラウザのキャッシュに残す。類似記事はその記事自身のベクトルで上位 5 件を出し、類似度 0.95 以上は「同じ話題」として分けて出す。
 
 ## 作る順番
 
