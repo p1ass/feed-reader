@@ -42,6 +42,9 @@ importers:
       '@feed-reader/shared':
         specifier: workspace:^
         version: link:../../packages/shared
+      '@huggingface/transformers':
+        specifier: ^4.3.2
+        version: 4.3.2(@types/node@24.19.2)
       '@tanstack/react-query':
         specifier: ^5.107.1
         version: 5.107.1(@types/react@19.3.0)(react@19.3.1)
