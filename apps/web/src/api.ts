@@ -1,4 +1,4 @@
-import type { EntryId } from '@feed-reader/shared'
+import type { EntryId, FeedId, FolderId } from '@feed-reader/shared'
 import {
   type Cursor,
   EntryDetail,
@@ -13,7 +13,15 @@ import {
   viewPath,
 } from '@feed-reader/shared/reader'
 import { SearchResult, SimilarEntries } from '@feed-reader/shared/search'
-import type { z } from 'zod'
+import {
+  Discovery,
+  FeedSettings,
+  type FolderChoice,
+  FolderConflict,
+  SubscribeResult,
+  UnsubscribeResult,
+} from '@feed-reader/shared/subscriptions'
+import { z } from 'zod'
 
 async function request<T extends z.ZodType>(
   schema: T,
@@ -28,6 +36,27 @@ async function request<T extends z.ZodType>(
     throw new Error(`${init?.method ?? 'GET'} ${path}: ${res.status}`)
   return schema.parse(await res.json())
 }
+
+async function outcome<T extends z.ZodType>(
+  schema: T,
+  path: string,
+  init: RequestInit,
+): Promise<z.infer<T>> {
+  const res = await fetch(`/api${path}`, {
+    ...init,
+    headers: { 'content-type': 'application/json' },
+  })
+  const parsed = schema.safeParse(await res.json().catch(() => null))
+  if (!parsed.success) throw new Error(`${init.method} ${path}: ${res.status}`)
+  return parsed.data
+}
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  body: JSON.stringify(body),
+})
+
+const folderResult = z.union([z.object({ id: z.number() }), FolderConflict])
 
 export const api = {
   tree: () => request(FolderTree, '/tree'),
@@ -70,6 +99,25 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ view: viewPath(view), older_than: olderThan }),
     }),
+  discover: (url: string) =>
+    request(Discovery, '/subscriptions/discover', json('POST', { url })),
+  subscribe: (url: string, folder: FolderChoice) =>
+    outcome(SubscribeResult, '/feeds', json('POST', { url, folder })),
+  feedSettings: (id: FeedId) => request(FeedSettings, `/feeds/${id}`),
+  moveFeed: (id: FeedId, folder: FolderChoice) =>
+    request(
+      z.object({ folder_id: z.number().nullable() }),
+      `/feeds/${id}`,
+      json('PATCH', { folder }),
+    ),
+  unsubscribe: (id: FeedId) =>
+    request(UnsubscribeResult, `/feeds/${id}`, { method: 'DELETE' }),
+  renameFolder: (id: FolderId, name: string) =>
+    outcome(folderResult, `/folders/${id}`, json('PATCH', { name })),
+  deleteFolder: async (id: FolderId) => {
+    const res = await fetch(`/api/folders/${id}`, { method: 'DELETE' })
+    if (!res.ok) throw new Error(`DELETE /folders/${id}: ${res.status}`)
+  },
 }
 
 export function sendEvents(events: ReadEvent[]) {
