@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { parseFeed } from './parse.ts'
 
-function entriesOf(xml: string) {
-  const result = parseFeed(xml)
-  if (!result.ok) throw new Error(result.message)
-  return result.feed
-}
-
 describe('parseFeed', () => {
   it('reads RSS 2.0 items with content:encoded preferred over description', () => {
-    const feed = entriesOf(`<?xml version="1.0" encoding="UTF-8"?>
+    const result = parseFeed(`<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>ぷらすのブログ</title>
@@ -31,30 +25,36 @@ describe('parseFeed', () => {
     </item>
   </channel>
 </rss>`)
-    expect(feed.title).toBe('ぷらすのブログ')
-    expect(feed.siteUrl).toBe('https://blog.p1ass.com')
-    expect(feed.entries).toEqual([
-      {
-        guid: 'post-a',
-        url: 'https://blog.p1ass.com/posts/a',
-        title: 'Go & TypeScript',
-        author: 'p1ass',
-        publishedAt: Date.UTC(2026, 10, 15, 3, 0, 0),
-        contentHtml: '<p>本文&nbsp;です</p>',
+
+    expect(result).toEqual({
+      ok: true,
+      feed: {
+        title: 'ぷらすのブログ',
+        siteUrl: 'https://blog.p1ass.com',
+        entries: [
+          {
+            guid: 'post-a',
+            url: 'https://blog.p1ass.com/posts/a',
+            title: 'Go & TypeScript',
+            author: 'p1ass',
+            publishedAt: Date.UTC(2026, 10, 15, 3, 0, 0),
+            contentHtml: '<p>本文&nbsp;です</p>',
+          },
+          {
+            guid: 'https://blog.p1ass.com/posts/b',
+            url: 'https://blog.p1ass.com/posts/b',
+            title: 'guid なし',
+            author: null,
+            publishedAt: null,
+            contentHtml: '<p>escaped</p>',
+          },
+        ],
       },
-      {
-        guid: 'https://blog.p1ass.com/posts/b',
-        url: 'https://blog.p1ass.com/posts/b',
-        title: 'guid なし',
-        author: null,
-        publishedAt: null,
-        contentHtml: '<p>escaped</p>',
-      },
-    ])
+    })
   })
 
   it('reads RSS 1.0 (RDF) items with dc:date', () => {
-    const feed = entriesOf(`<?xml version="1.0" encoding="utf-8"?>
+    const result = parseFeed(`<?xml version="1.0" encoding="utf-8"?>
 <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel rdf:about="https://example.blog.jp/index.rdf">
     <title>村越誠の投資資本主義</title>
@@ -68,21 +68,28 @@ describe('parseFeed', () => {
     <dc:date>2026-11-14T09:30:00+09:00</dc:date>
   </item>
 </rdf:RDF>`)
-    expect(feed.title).toBe('村越誠の投資資本主義')
-    expect(feed.entries).toEqual([
-      {
-        guid: 'https://example.blog.jp/archives/1.html',
-        url: 'https://example.blog.jp/archives/1.html',
-        title: '一つ目',
-        author: '村越',
-        publishedAt: Date.UTC(2026, 10, 14, 0, 30, 0),
-        contentHtml: '概要',
+
+    expect(result).toEqual({
+      ok: true,
+      feed: {
+        title: '村越誠の投資資本主義',
+        siteUrl: 'https://example.blog.jp/',
+        entries: [
+          {
+            guid: 'https://example.blog.jp/archives/1.html',
+            url: 'https://example.blog.jp/archives/1.html',
+            title: '一つ目',
+            author: '村越',
+            publishedAt: Date.UTC(2026, 10, 14, 0, 30, 0),
+            contentHtml: '概要',
+          },
+        ],
       },
-    ])
+    })
   })
 
   it('reads Atom entries with alternate links and html content', () => {
-    const feed = entriesOf(`<?xml version="1.0" encoding="utf-8"?>
+    const result = parseFeed(`<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>The Go Blog</title>
   <link rel="self" href="https://go.dev/blog/feed.atom"/>
@@ -110,38 +117,46 @@ describe('parseFeed', () => {
     <summary>1 &lt; 2</summary>
   </entry>
 </feed>`)
-    expect(feed.title).toBe('The Go Blog')
-    expect(feed.siteUrl).toBe('https://go.dev/blog/')
-    expect(feed.entries).toEqual([
-      {
-        guid: 'tag:blog.golang.org,2013:blog.golang.org/go1.30',
-        url: 'https://go.dev/blog/go1.30',
-        title: 'Go 1.30 is released',
-        author: 'Go Team',
-        publishedAt: Date.UTC(2026, 7, 12),
-        contentHtml: '<p>Hello</p>',
+
+    expect(result).toEqual({
+      ok: true,
+      feed: {
+        title: 'The Go Blog',
+        siteUrl: 'https://go.dev/blog/',
+        entries: [
+          {
+            guid: 'tag:blog.golang.org,2013:blog.golang.org/go1.30',
+            url: 'https://go.dev/blog/go1.30',
+            title: 'Go 1.30 is released',
+            author: 'Go Team',
+            publishedAt: Date.UTC(2026, 7, 12),
+            contentHtml: '<p>Hello</p>',
+          },
+          {
+            guid: 'urn:x',
+            url: 'https://example.com/x',
+            title: 'xhtml',
+            author: null,
+            publishedAt: Date.UTC(2026, 7, 1),
+            contentHtml: '<p>inline <b>bold</b></p>',
+          },
+          {
+            guid: 'urn:y',
+            url: null,
+            title: 'plain',
+            author: null,
+            publishedAt: null,
+            contentHtml: '1 &lt; 2',
+          },
+        ],
       },
-      {
-        guid: 'urn:x',
-        url: 'https://example.com/x',
-        title: 'xhtml',
-        author: null,
-        publishedAt: Date.UTC(2026, 7, 1),
-        contentHtml: '<p>inline <b>bold</b></p>',
-      },
-      {
-        guid: 'urn:y',
-        url: null,
-        title: 'plain',
-        author: null,
-        publishedAt: null,
-        contentHtml: '1 &lt; 2',
-      },
-    ])
+    })
   })
 
-  it('rejects documents that are not feeds', () => {
-    expect(parseFeed('<html><body>404</body></html>').ok).toBe(false)
-    expect(parseFeed('').ok).toBe(false)
+  it.each([
+    ['an HTML page', '<html><body>404</body></html>'],
+    ['an empty body', ''],
+  ])('rejects %s', (_, body) => {
+    expect(parseFeed(body)).toMatchObject({ ok: false })
   })
 })
