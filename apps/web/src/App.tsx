@@ -25,7 +25,8 @@ import {
   SearchField,
   searchStatus,
 } from './Search.tsx'
-import { Sidebar, viewTitle } from './Sidebar.tsx'
+import { Sidebar, SidebarGlyph, viewTitle } from './Sidebar.tsx'
+import { useIsWide, useSidebarOpen } from './storage.ts'
 
 const allView: View = { kind: 'all' }
 
@@ -57,6 +58,9 @@ export function App() {
   const { mutate: setState } = useSetEntryState()
   const markRead = useMarkViewRead()
   const title = viewTitle(view, tree)
+  const [storedSidebarOpen, setSidebarOpen] = useSidebarOpen()
+  const wide = useIsWide()
+  const sidebarOpen = storedSidebarOpen || !wide
 
   const index = entries.findIndex(e => e.id === route.entryId)
   const current = index >= 0 ? entries[index] : undefined
@@ -119,6 +123,7 @@ export function App() {
       },
       A: markAllRead,
       '/': () => document.getElementById(SEARCH_INPUT_ID)?.focus(),
+      '[': () => wide && setSidebarOpen(!storedSidebarOpen),
     }
     const action = actions[e.key]
     if (!action || (e.key === 'A') !== e.shiftKey) return
@@ -133,8 +138,18 @@ export function App() {
   }, [])
 
   return (
-    <div className="app" data-pane={paneOf(route)}>
-      <Sidebar tree={tree} route={route} current={view} />
+    <div
+      className="app"
+      data-pane={paneOf(route)}
+      data-sidebar={sidebarOpen ? 'open' : 'closed'}
+    >
+      <Sidebar
+        tree={tree}
+        route={route}
+        current={view}
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
       <EntryList
         key={`${viewPath(view)}:${route.unread}:${route.sort}`}
         view={view}
@@ -142,6 +157,19 @@ export function App() {
         route={route}
         entries={entries}
         search={<SearchField route={route} />}
+        sidebarToggle={
+          sidebarOpen ? null : (
+            <button
+              type="button"
+              className="sidebar-toggle"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="サイドバーを開く"
+              title="サイドバーを開く ( [ )"
+            >
+              <SidebarGlyph />
+            </button>
+          )
+        }
         searchStatus={
           searching ? searchStatus(embedder, results, hybrid.isError) : null
         }

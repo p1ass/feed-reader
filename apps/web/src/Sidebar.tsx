@@ -8,6 +8,7 @@ import {
 import { FeedIcon } from './FeedIcon.tsx'
 import { Link } from './Link.tsx'
 import type { Route } from './route.ts'
+import { useCollapsedFolders } from './storage.ts'
 import { ThemeSwitch } from './Theme.tsx'
 
 function Count({ n }: { n: number }) {
@@ -18,11 +19,16 @@ export function Sidebar({
   tree,
   route,
   current,
+  open,
+  onClose,
 }: {
   tree: FolderTree | undefined
   route: Route
   current: View
+  open: boolean
+  onClose: () => void
 }) {
+  const [collapsed, toggleFolder] = useCollapsedFolders()
   const item = (view: View, label: string, count: number, extra?: FeedNode) => {
     const active = viewPath(view) === viewPath(current)
     return (
@@ -51,27 +57,56 @@ export function Sidebar({
     </li>
   )
   return (
-    <nav className="sidebar" aria-label="フィード">
+    <nav className="sidebar" aria-label="フィード" inert={!open}>
       <header className="pane-header">
         <h1 className="brand">Feed Reader</h1>
+        <button
+          type="button"
+          className="sidebar-toggle"
+          onClick={onClose}
+          aria-label="サイドバーをしまう"
+          title="サイドバーをしまう ( [ )"
+        >
+          <SidebarGlyph />
+        </button>
       </header>
       <div className="pane-scroll">
         <ul className="nav-list">
           <li>{item({ kind: 'all' }, 'すべて', tree?.unread ?? 0)}</li>
           <li>{item({ kind: 'starred' }, 'スター付き', tree?.starred ?? 0)}</li>
         </ul>
-        {tree?.folders.map(folder => (
-          <details key={folder.id} className="folder" open>
-            <summary>
-              {item(
-                { kind: 'folder', id: folder.id },
-                folder.name,
-                folder.unread,
-              )}
-            </summary>
-            <ul className="nav-list">{folder.feeds.map(feedItem)}</ul>
-          </details>
-        ))}
+        {tree?.folders.map(folder => {
+          const expanded = !collapsed.has(folder.id)
+          const listId = `folder-${folder.id}-feeds`
+          return (
+            <section
+              key={folder.id}
+              className="folder"
+              data-expanded={expanded}
+            >
+              <div className="folder-row">
+                <button
+                  type="button"
+                  className="folder-toggle"
+                  onClick={() => toggleFolder(folder.id)}
+                  aria-expanded={expanded}
+                  aria-controls={listId}
+                  aria-label={`${folder.name}を${expanded ? '折りたたむ' : '開く'}`}
+                >
+                  <span className="chevron" aria-hidden="true" />
+                </button>
+                {item(
+                  { kind: 'folder', id: folder.id },
+                  folder.name,
+                  folder.unread,
+                )}
+              </div>
+              <div className="folder-body" id={listId} inert={!expanded}>
+                <ul className="nav-list">{folder.feeds.map(feedItem)}</ul>
+              </div>
+            </section>
+          )
+        })}
         {tree && tree.unfiled.length > 0 && (
           <ul className="nav-list">{tree.unfiled.map(feedItem)}</ul>
         )}
@@ -80,6 +115,24 @@ export function Sidebar({
         <ThemeSwitch />
       </footer>
     </nav>
+  )
+}
+
+export function SidebarGlyph() {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+      <rect
+        x="2.5"
+        y="3.5"
+        width="15"
+        height="13"
+        rx="3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+      <path d="M8 3.5v13" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
   )
 }
 
