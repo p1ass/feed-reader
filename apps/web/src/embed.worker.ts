@@ -1,4 +1,4 @@
-import { EMBEDDING_DIMS } from '@feed-reader/shared/enrich'
+import { truncateAndNormalize } from '@feed-reader/shared/enrich'
 import {
   env,
   type FeatureExtractionPipeline,
@@ -36,12 +36,6 @@ function load() {
     },
   )
   return extractor
-}
-
-function truncateAndNormalize(v: number[]): number[] {
-  const head = v.slice(0, EMBEDDING_DIMS)
-  const norm = Math.hypot(...head)
-  return head.map(x => x / norm)
 }
 
 async function embed(text: string) {
