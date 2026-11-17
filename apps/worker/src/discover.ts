@@ -158,6 +158,13 @@ const NAMED_ENTITIES: Record<string, string> = {
   gt: '>',
   quot: '"',
   apos: "'",
+  nbsp: '\u00a0',
+  laquo: '«',
+  raquo: '»',
+  ndash: '–',
+  mdash: '—',
+  middot: '·',
+  hellip: '…',
 }
 
 function decodeEntities(s: string) {
