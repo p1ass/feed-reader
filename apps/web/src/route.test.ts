@@ -4,7 +4,7 @@ import { navigate, parseRoute, type Route, routeHref } from './route.ts'
 
 const origin = 'https://reader.example'
 
-describe('route URLs', () => {
+describe('URLと画面の対応', () => {
   it.each<[string, Route]>([
     [
       '/',
@@ -50,7 +50,7 @@ describe('route URLs', () => {
         q: 'rust',
       },
     ],
-  ])('%s opens the same screen it was shared from', (href, route) => {
+  ])('%s を開くと共有した元と同じ画面になる', (href, route) => {
     expect(parseRoute(new URL(href, origin))).toEqual(route)
     expect(routeHref(route)).toBe(href)
   })
@@ -111,11 +111,11 @@ describe('route URLs', () => {
         q: '',
       },
     ],
-  ])('a broken link %s falls back to a screen that exists', (href, route) => {
+  ])('壊れたリンク %s は存在する画面にフォールバックする', (href, route) => {
     expect(parseRoute(new URL(href, origin))).toEqual(route)
   })
 
-  it('remembers the chosen sort order for links that do not specify one', () => {
+  it('選んだ並び順を覚え、並び順を指定しないリンクもその並び順で開く', () => {
     navigate({
       view: { kind: 'all' },
       entryId: null,
