@@ -6,11 +6,18 @@ import { enrichRoutes } from './routes/enrich.ts'
 import { iconRoutes } from './routes/icons.ts'
 import { readerRoutes } from './routes/reader.ts'
 import { searchRoutes } from './routes/search.ts'
+import { subscriptionRoutes } from './routes/subscriptions.ts'
 
 type Env = AccessEnv & {
   DB: D1Database
   USER_AGENT: string
   ENRICH_TOKEN?: string
+}
+
+let crawler: ReturnType<typeof createCrawler> | undefined
+const crawlerFor = (userAgent: string) => {
+  crawler ??= createCrawler(userAgent)
+  return crawler
 }
 
 const app = new Hono<{ Bindings: Env }>()
@@ -22,15 +29,13 @@ app.route('/api/enrich', enrichRoutes)
 app.route('/api', readerRoutes())
 app.route('/api', iconRoutes())
 app.route('/api', searchRoutes())
-
-let crawler: ReturnType<typeof createCrawler> | undefined
+app.route('/api', subscriptionRoutes(crawlerFor))
 
 export default {
   fetch: app.fetch,
   async scheduled(_controller, env, ctx) {
-    crawler ??= createCrawler(env.USER_AGENT)
     ctx.waitUntil(
-      pollDueFeeds(env.DB, crawler, Date.now).then(summary =>
+      pollDueFeeds(env.DB, crawlerFor(env.USER_AGENT), Date.now).then(summary =>
         console.log('poll', JSON.stringify(summary)),
       ),
     )
