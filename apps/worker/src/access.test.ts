@@ -3,21 +3,14 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { type AccessEnv, requireAccess } from './access.ts'
 
-const TEAM = 'https://example.cloudflareaccess.com'
-const AUD = 'aud-123'
-
-let sign: (claims: {
-  iss?: string
-  aud?: string
-  exp?: string
-}) => Promise<string>
+let sign: (claims: { iss: string; aud: string; exp: string }) => Promise<string>
 let app: Hono<{ Bindings: AccessEnv }>
 
 beforeAll(async () => {
   const { privateKey, publicKey } = await generateKeyPair('RS256')
   const jwk = { ...(await exportJWK(publicKey)), kid: 'k1', alg: 'RS256' }
   const keys = createLocalJWKSet({ keys: [jwk] })
-  sign = ({ iss = TEAM, aud = AUD, exp = '1h' }) =>
+  sign = ({ iss, aud, exp }) =>
     new SignJWT({ email: 'me@example.com' })
       .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
       .setIssuer(iss)
@@ -35,70 +28,114 @@ beforeAll(async () => {
   app.get('/api/enrich/pending-count', c => c.json({ count: 0 }))
 })
 
-const configured = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD }
-const get = (
-  path: string,
-  env: AccessEnv,
-  headers: Record<string, string> = {},
-) => app.request(path, { headers }, env)
-
 describe('requireAccess', () => {
   it('refuses every reader request until Access is configured', async () => {
-    expect((await get('/api/tree', {})).status).toBe(503)
+    const res = await app.request('/api/tree', {}, {})
+
+    expect(res.status).toBe(503)
   })
 
-  it('rejects requests without a token or with a forged one', async () => {
-    expect((await get('/api/tree', configured)).status).toBe(401)
-    const wrongAud = await sign({ aud: 'other' })
-    expect(
-      (
-        await get('/api/tree', configured, {
-          'Cf-Access-Jwt-Assertion': wrongAud,
-        })
-      ).status,
-    ).toBe(401)
-    const wrongIssuer = await sign({ iss: 'https://evil.cloudflareaccess.com' })
-    expect(
-      (
-        await get('/api/tree', configured, {
-          'Cf-Access-Jwt-Assertion': wrongIssuer,
-        })
-      ).status,
-    ).toBe(401)
-    const expired = await sign({ exp: '-1m' })
-    expect(
-      (
-        await get('/api/tree', configured, {
-          'Cf-Access-Jwt-Assertion': expired,
-        })
-      ).status,
-    ).toBe(401)
-  })
-
-  it('accepts a valid Access token from the header or the cookie', async () => {
-    const token = await sign({})
-    expect(
-      (await get('/api/tree', configured, { 'Cf-Access-Jwt-Assertion': token }))
-        .status,
-    ).toBe(200)
-    expect(
-      (
-        await get('/api/tree', configured, {
-          Cookie: `CF_Authorization=${token}`,
-        })
-      ).status,
-    ).toBe(200)
-  })
-
-  it('lets local development opt out explicitly', async () => {
-    expect((await get('/api/tree', { DEV_SKIP_ACCESS: 'true' })).status).toBe(
-      200,
+  it('rejects a request without a token', async () => {
+    const res = await app.request(
+      '/api/tree',
+      {},
+      {
+        ACCESS_TEAM_DOMAIN: 'https://example.cloudflareaccess.com',
+        ACCESS_AUD: 'aud-123',
+      },
     )
-    expect((await get('/api/tree', { DEV_SKIP_ACCESS: '1' })).status).toBe(503)
+
+    expect(res.status).toBe(401)
   })
 
-  it('leaves health and the bearer-protected enrich API to their own checks', async () => {
-    expect((await get('/api/health', {})).status).toBe(200)
-    expect((await get('/api/enrich/pending-count', {})).status).toBe(200)
+  it.each([
+    [
+      'another audience',
+      { iss: 'https://example.cloudflareaccess.com', aud: 'other', exp: '1h' },
+    ],
+    [
+      'another team',
+      { iss: 'https://evil.cloudflareaccess.com', aud: 'aud-123', exp: '1h' },
+    ],
+    [
+      'an expiry in the past',
+      {
+        iss: 'https://example.cloudflareaccess.com',
+        aud: 'aud-123',
+        exp: '-1m',
+      },
+    ],
+  ])('rejects a token issued for %s', async (_, claims) => {
+    const token = await sign(claims)
+
+    const res = await app.request(
+      '/api/tree',
+      { headers: { 'Cf-Access-Jwt-Assertion': token } },
+      {
+        ACCESS_TEAM_DOMAIN: 'https://example.cloudflareaccess.com',
+        ACCESS_AUD: 'aud-123',
+      },
+    )
+
+    expect(res.status).toBe(401)
   })
+
+  it('accepts a valid Access token from the Cf-Access-Jwt-Assertion header', async () => {
+    const token = await sign({
+      iss: 'https://example.cloudflareaccess.com',
+      aud: 'aud-123',
+      exp: '1h',
+    })
+
+    const res = await app.request(
+      '/api/tree',
+      { headers: { 'Cf-Access-Jwt-Assertion': token } },
+      {
+        ACCESS_TEAM_DOMAIN: 'https://example.cloudflareaccess.com',
+        ACCESS_AUD: 'aud-123',
+      },
+    )
+
+    expect(res.status).toBe(200)
+  })
+
+  it('accepts a valid Access token from the CF_Authorization cookie', async () => {
+    const token = await sign({
+      iss: 'https://example.cloudflareaccess.com',
+      aud: 'aud-123',
+      exp: '1h',
+    })
+
+    const res = await app.request(
+      '/api/tree',
+      { headers: { Cookie: `CF_Authorization=${token}` } },
+      {
+        ACCESS_TEAM_DOMAIN: 'https://example.cloudflareaccess.com',
+        ACCESS_AUD: 'aud-123',
+      },
+    )
+
+    expect(res.status).toBe(200)
+  })
+
+  it('lets local development skip Access with DEV_SKIP_ACCESS=true', async () => {
+    const res = await app.request('/api/tree', {}, { DEV_SKIP_ACCESS: 'true' })
+
+    expect(res.status).toBe(200)
+  })
+
+  it('does not treat a DEV_SKIP_ACCESS value other than true as opting out', async () => {
+    const res = await app.request('/api/tree', {}, { DEV_SKIP_ACCESS: '1' })
+
+    expect(res.status).toBe(503)
+  })
+
+  it.each(['/api/health', '/api/enrich/pending-count'])(
+    'leaves %s to its own checks',
+    async path => {
+      const res = await app.request(path, {}, {})
+
+      expect(res.status).toBe(200)
+    },
+  )
 })
