@@ -1,42 +1,62 @@
 import { describe, expect, it } from 'vitest'
-import type { ParsedEntry } from './feed/parse.ts'
-import { type FetchState, parseRetryAfter, schedule } from './schedule.ts'
+import { type FetchOutcome, parseRetryAfter, schedule } from './schedule.ts'
 
-const now = Date.UTC(2026, 10, 15, 12)
-const minute = 60 * 1000
-const hour = 60 * minute
-const day = 24 * hour
-
-const prev: FetchState = {
-  etag: '"old"',
-  lastModified: 'Fri, 14 Nov 2026 00:00:00 GMT',
-  intervalSec: 3600,
-  errorCount: 0,
-}
-
-function okWithPosts(publishedAt: (number | null)[]) {
-  const entries: ParsedEntry[] = publishedAt.map((t, i) => ({
-    guid: String(i),
-    url: null,
-    title: null,
-    author: null,
-    publishedAt: t,
-    contentHtml: null,
-  }))
+function okWithPostsAt(publishedAt: (number | null)[]): FetchOutcome {
   return {
-    kind: 'ok' as const,
-    feed: { title: null, siteUrl: null, entries },
-    etag: '"new"',
+    kind: 'ok',
+    feed: {
+      title: null,
+      siteUrl: null,
+      entries: publishedAt.map(t => ({
+        guid: String(t),
+        url: null,
+        title: null,
+        author: null,
+        publishedAt: t,
+        contentHtml: null,
+      })),
+    },
+    etag: null,
     lastModified: null,
   }
 }
 
 describe('schedule', () => {
   it('polls a feed that posts every two hours about every two hours', () => {
-    const posts = [2, 4, 6, 8].map(h => now - h * hour)
-    const next = schedule(prev, okWithPosts(posts), now)
-    expect(next.nextFetchAt).toBe(now + 2 * hour)
-    expect(next.intervalSec).toBe(2 * 3600)
+    const next = schedule(
+      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      okWithPostsAt([
+        Date.UTC(2026, 10, 15, 10),
+        Date.UTC(2026, 10, 15, 8),
+        Date.UTC(2026, 10, 15, 6),
+        Date.UTC(2026, 10, 15, 4),
+      ]),
+      Date.UTC(2026, 10, 15, 12),
+    )
+
+    expect(next).toMatchObject({
+      intervalSec: 7200,
+      nextFetchAt: Date.UTC(2026, 10, 15, 14),
+    })
+  })
+
+  it('stores the new validators and clears errors after a successful fetch', () => {
+    const next = schedule(
+      {
+        etag: '"old"',
+        lastModified: 'Fri, 14 Nov 2026 00:00:00 GMT',
+        intervalSec: 3600,
+        errorCount: 3,
+      },
+      {
+        kind: 'ok',
+        feed: { title: null, siteUrl: null, entries: [] },
+        etag: '"new"',
+        lastModified: null,
+      },
+      Date.UTC(2026, 10, 15, 12),
+    )
+
     expect(next).toMatchObject({
       etag: '"new"',
       lastModified: null,
@@ -46,92 +66,150 @@ describe('schedule', () => {
     })
   })
 
-  it('clamps the interval between 15 minutes and 6 hours', () => {
-    const burst = [1, 2, 3].map(m => now - m * minute)
-    expect(schedule(prev, okWithPosts(burst), now).nextFetchAt).toBe(
-      now + 15 * minute,
+  it('polls a bursty feed no sooner than every 15 minutes', () => {
+    const next = schedule(
+      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      okWithPostsAt([
+        Date.UTC(2026, 10, 15, 11, 59),
+        Date.UTC(2026, 10, 15, 11, 58),
+        Date.UTC(2026, 10, 15, 11, 57),
+      ]),
+      Date.UTC(2026, 10, 15, 12),
     )
 
-    const dormant = [now - 300 * day]
-    expect(schedule(prev, okWithPosts(dormant), now).nextFetchAt).toBe(
-      now + 6 * hour,
-    )
+    expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 12, 15))
   })
 
-  it('keeps the previous interval when no entry has a usable date', () => {
-    const next = schedule(prev, okWithPosts([null, now + day]), now)
-    expect(next.nextFetchAt).toBe(now + hour)
+  it('polls a dormant feed at least every 6 hours', () => {
+    const next = schedule(
+      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      okWithPostsAt([Date.UTC(2026, 0, 19, 12)]),
+      Date.UTC(2026, 10, 15, 12),
+    )
+
+    expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 18))
+  })
+
+  it('keeps the previous interval when no entry has a past publish date', () => {
+    const next = schedule(
+      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      okWithPostsAt([null, Date.UTC(2026, 10, 16, 12)]),
+      Date.UTC(2026, 10, 15, 12),
+    )
+
+    expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 13))
   })
 
   it('keeps validators and interval on 304 and clears errors', () => {
     const next = schedule(
-      { ...prev, errorCount: 3 },
+      {
+        etag: '"old"',
+        lastModified: 'Fri, 14 Nov 2026 00:00:00 GMT',
+        intervalSec: 3600,
+        errorCount: 3,
+      },
       { kind: 'not-modified', etag: null, lastModified: null },
-      now,
+      Date.UTC(2026, 10, 15, 12),
     )
+
     expect(next).toEqual({
-      ...prev,
+      etag: '"old"',
+      lastModified: 'Fri, 14 Nov 2026 00:00:00 GMT',
+      intervalSec: 3600,
       errorCount: 0,
       status: 'not-modified',
       lastError: null,
-      nextFetchAt: now + hour,
+      nextFetchAt: Date.UTC(2026, 10, 15, 13),
     })
   })
 
-  it('backs off exponentially on consecutive errors up to 24 hours', () => {
-    let state: FetchState = prev
-    const delays: number[] = []
-    for (let i = 0; i < 9; i++) {
-      const next = schedule(
-        state,
-        { kind: 'network-error', message: 'timeout' },
-        now,
-      )
-      delays.push((next.nextFetchAt - now) / minute)
-      state = next
-    }
-    expect(delays).toEqual([15, 30, 60, 120, 240, 480, 960, 1440, 1440])
-    expect(state).toMatchObject({
-      errorCount: 9,
-      etag: prev.etag,
+  it.each([
+    ['15 minutes after the 1st error', 0, Date.UTC(2026, 10, 15, 12, 15)],
+    ['30 minutes after the 2nd error', 1, Date.UTC(2026, 10, 15, 12, 30)],
+    ['1 hour after the 3rd error', 2, Date.UTC(2026, 10, 15, 13)],
+    ['16 hours after the 7th error', 6, Date.UTC(2026, 10, 16, 4)],
+    ['24 hours after the 8th error', 7, Date.UTC(2026, 10, 16, 12)],
+    ['still 24 hours after the 9th error', 8, Date.UTC(2026, 10, 16, 12)],
+  ])('retries %s', (_, errorCount, nextFetchAt) => {
+    const next = schedule(
+      { etag: null, lastModified: null, intervalSec: 3600, errorCount },
+      { kind: 'network-error', message: 'timeout' },
+      Date.UTC(2026, 10, 15, 12),
+    )
+
+    expect(next.nextFetchAt).toBe(nextFetchAt)
+  })
+
+  it('records the error and keeps the validators when a fetch fails', () => {
+    const next = schedule(
+      { etag: '"old"', lastModified: null, intervalSec: 3600, errorCount: 2 },
+      { kind: 'network-error', message: 'timeout' },
+      Date.UTC(2026, 10, 15, 12),
+    )
+
+    expect(next).toMatchObject({
+      etag: '"old"',
+      errorCount: 3,
       status: 'network-error',
       lastError: 'timeout',
     })
   })
 
-  it('waits at least as long as Retry-After asks', () => {
+  it('records the HTTP status of a failed fetch as the error', () => {
     const next = schedule(
-      prev,
-      { kind: 'http-error', status: 429, retryAfterSec: 7200 },
-      now,
+      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      { kind: 'http-error', status: 429, retryAfterSec: null },
+      Date.UTC(2026, 10, 15, 12),
     )
-    expect(next.nextFetchAt).toBe(now + 2 * hour)
+
     expect(next).toMatchObject({
       status: 'http-error',
       lastError: 'HTTP 429',
       errorCount: 1,
     })
+  })
 
-    const short = schedule(
-      prev,
-      { kind: 'http-error', status: 503, retryAfterSec: 10 },
-      now,
+  it('waits as long as Retry-After asks when that is longer than the backoff', () => {
+    const next = schedule(
+      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      { kind: 'http-error', status: 429, retryAfterSec: 7200 },
+      Date.UTC(2026, 10, 15, 12),
     )
-    expect(short.nextFetchAt).toBe(now + 15 * minute)
+
+    expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 14))
+  })
+
+  it('keeps the backoff when Retry-After asks for less', () => {
+    const next = schedule(
+      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      { kind: 'http-error', status: 503, retryAfterSec: 10 },
+      Date.UTC(2026, 10, 15, 12),
+    )
+
+    expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 12, 15))
   })
 
   it('rechecks a feed blocked by robots.txt once a day', () => {
-    const next = schedule(prev, { kind: 'robots-disallowed' }, now)
-    expect(next.nextFetchAt).toBe(now + day)
-    expect(next.status).toBe('robots-disallowed')
+    const next = schedule(
+      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      { kind: 'robots-disallowed' },
+      Date.UTC(2026, 10, 15, 12),
+    )
+
+    expect(next).toMatchObject({
+      status: 'robots-disallowed',
+      nextFetchAt: Date.UTC(2026, 10, 16, 12),
+    })
   })
 })
 
 describe('parseRetryAfter', () => {
-  it('reads delta seconds and HTTP dates', () => {
-    expect(parseRetryAfter('120', now)).toBe(120)
-    expect(parseRetryAfter(new Date(now + 90_000).toUTCString(), now)).toBe(90)
-    expect(parseRetryAfter('soon', now)).toBeNull()
-    expect(parseRetryAfter(null, now)).toBeNull()
+  it.each([
+    ['delta seconds', '120', 120],
+    ['an HTTP date', 'Sun, 15 Nov 2026 12:01:30 GMT', 90],
+    ['an unparsable value', 'soon', null],
+    ['a missing header', null, null],
+  ])('reads %s', (_, header, seconds) => {
+    expect(parseRetryAfter(header, Date.UTC(2026, 10, 15, 12))).toBe(seconds)
   })
 })
