@@ -67,8 +67,8 @@ function addEntry(
   }
 }
 
-describe('GET /search', () => {
-  it('ranks title matches above body matches', async () => {
+describe('GET /search でキーワード検索する', () => {
+  it('タイトルに一致した記事を本文に一致した記事より上に並べる', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -86,7 +86,7 @@ describe('GET /search', () => {
     expect(hits).toMatchObject([{ id: 2 }, { id: 1 }])
   })
 
-  it('requires every term to match', async () => {
+  it('すべての語に一致した記事だけを返す', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -104,7 +104,7 @@ describe('GET /search', () => {
     expect(hits).toMatchObject([{ id: 1 }])
   })
 
-  it('finds terms shorter than a trigram in titles and bodies', async () => {
+  it('3 文字未満の語もタイトルと本文から見つける', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -124,7 +124,7 @@ describe('GET /search', () => {
     expect(inBody).toMatchObject([{ id: 2 }])
   })
 
-  it('treats LIKE wildcards in short terms literally', async () => {
+  it('短い語に含まれる LIKE のワイルドカードを文字そのものとして扱う', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -138,7 +138,7 @@ describe('GET /search', () => {
     expect(underscore).toEqual([])
   })
 
-  it('restricts results to the view, title matches first then newest', async () => {
+  it('ビュー内の記事だけを、タイトル一致を先にして新しい順に返す', async () => {
     sqlite.exec(`
       INSERT INTO feeds (id, url, title, created_at) VALUES
         (10, 'https://a.example/feed', 'A', 0),
@@ -154,7 +154,7 @@ describe('GET /search', () => {
     expect(hits).toMatchObject([{ id: 1 }, { id: 4 }, { id: 2 }])
   })
 
-  it('shows the body as escaped text with scripts dropped in the snippet', async () => {
+  it('スニペットでは本文をエスケープしたテキストにし、スクリプトを取り除く', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -177,7 +177,7 @@ describe('GET /search', () => {
     ])
   })
 
-  it('highlights the matched term in the body snippet', async () => {
+  it('本文のスニペットで一致した語を強調する', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -200,8 +200,8 @@ describe('GET /search', () => {
   })
 })
 
-describe('POST /search/semantic', () => {
-  it('ranks by cosine and drops hits below the minimum similarity', async () => {
+describe('POST /search/semantic で意味の近さも使って検索する', () => {
+  it('コサイン類似度の高い順に並べ、下限に届かない記事を除く', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -214,7 +214,7 @@ describe('POST /search/semantic', () => {
     expect(hits).toMatchObject([{ id: 1 }, { id: 2 }])
   })
 
-  it('puts an entry found by both keyword and meaning above entries found by only one', async () => {
+  it('キーワードと意味の両方で見つかった記事を、片方だけで見つかった記事より上に並べる', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -227,7 +227,7 @@ describe('POST /search/semantic', () => {
     expect(hits).toMatchObject([{ id: 1 }, { id: 2 }, { id: 3 }])
   })
 
-  it('applies the view to both the keyword and the semantic ranking', async () => {
+  it('ビューの絞り込みをキーワードと意味の両方の順位に効かせる', async () => {
     sqlite.exec(`
       INSERT INTO feeds (id, url, title, created_at) VALUES
         (10, 'https://a.example/feed', 'A', 0),
@@ -242,8 +242,8 @@ describe('POST /search/semantic', () => {
   })
 })
 
-describe('fuseRankings', () => {
-  it('puts items ranked by both lists first', () => {
+describe('fuseRankings で複数の順位を統合する', () => {
+  it('両方の順位に入った項目を先頭に置く', () => {
     expect(
       fuseRankings([
         ['a', 'b', 'c'],
@@ -253,8 +253,8 @@ describe('fuseRankings', () => {
   })
 })
 
-describe('GET /entries/:id/similar', () => {
-  it('lists near-identical entries as duplicates rather than related', async () => {
+describe('GET /entries/:id/similar で似た記事を返す', () => {
+  it('ほぼ同じ記事は関連ではなく重複として返す', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -268,7 +268,7 @@ describe('GET /entries/:id/similar', () => {
     expect(related).toMatchObject([{ id: 3 }])
   })
 
-  it('lists the five closest other entries as related, closest first', async () => {
+  it('自分以外で近い記事を 5 件まで、近い順に関連として返す', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -291,7 +291,7 @@ describe('GET /entries/:id/similar', () => {
     ])
   })
 
-  it('returns nothing for an entry without an embedding', async () => {
+  it('埋め込みのない記事には何も返さない', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )

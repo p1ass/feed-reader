@@ -49,8 +49,8 @@ function addEntry(
     .run(id, feedId, `g${id}`, publishedAt, createdAt)
 }
 
-describe('GET /entries', () => {
-  it('lists entries newest first, falling back to arrival time when unpublished', async () => {
+describe('GET /entries で記事一覧を返す', () => {
+  it('公開日時の新しい順に並べ、公開日時のない記事は到着時刻で並べる', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -68,7 +68,7 @@ describe('GET /entries', () => {
     ])
   })
 
-  it('pages newest first by cursor without repeating or skipping entries that share a time', async () => {
+  it('新しい順のカーソルでページを送ると、同じ時刻の記事も重複や抜けなく返す', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -86,7 +86,7 @@ describe('GET /entries', () => {
     expect(second.next).toBeNull()
   })
 
-  it('pages oldest first by cursor without repeating or skipping entries that share a time', async () => {
+  it('古い順のカーソルでページを送ると、同じ時刻の記事も重複や抜けなく返す', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -107,7 +107,7 @@ describe('GET /entries', () => {
     expect(second.next).toBeNull()
   })
 
-  it('rejects a cursor from the other sort order', async () => {
+  it('もう一方の並び順で発行されたカーソルは 400 で拒否する', async () => {
     const app = readerRoutes(() => 10_000)
 
     const oldestWithNewestCursor = await request(
@@ -123,7 +123,7 @@ describe('GET /entries', () => {
     expect(newestWithOldestCursor.status).toBe(400)
   })
 
-  it('narrows to the feeds of a folder', async () => {
+  it('フォルダを指定するとそのフォルダのフィードの記事だけを返す', async () => {
     sqlite.exec(`
       INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1);
       INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES
@@ -141,7 +141,7 @@ describe('GET /entries', () => {
     expect(entries).toMatchObject([{ id: 2 }, { id: 1 }])
   })
 
-  it('narrows to a single feed', async () => {
+  it('フィードを指定するとそのフィードの記事だけを返す', async () => {
     sqlite.exec(`
       INSERT INTO feeds (id, url, title, created_at) VALUES
         (10, 'https://a.example/feed', 'A', 0),
@@ -156,7 +156,7 @@ describe('GET /entries', () => {
     expect(entries).toMatchObject([{ id: 1 }])
   })
 
-  it('shows only unread entries when asked', async () => {
+  it('未読だけを指定すると既読の記事を除く', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -170,7 +170,7 @@ describe('GET /entries', () => {
     expect(entries).toMatchObject([{ id: 1 }])
   })
 
-  it('rejects an unknown view', async () => {
+  it('知らないビューを指定すると 400 で拒否する', async () => {
     const app = readerRoutes(() => 10_000)
 
     const res = await request(app, '/entries?view=tag/1')
@@ -179,8 +179,8 @@ describe('GET /entries', () => {
   })
 })
 
-describe('PUT /entries/:id/state', () => {
-  it('changes read and star independently of each other', async () => {
+describe('PUT /entries/:id/state で既読とスターを切り替える', () => {
+  it('既読とスターは互いに影響せず別々に切り替わる', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -202,7 +202,7 @@ describe('PUT /entries/:id/state', () => {
     expect(EntryState.parse(read)).toEqual({ read: true, starred: true })
   })
 
-  it('lists an entry in the starred view until it is unstarred', async () => {
+  it('スターを外すまでスター付きのビューに記事が出る', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -219,7 +219,7 @@ describe('PUT /entries/:id/state', () => {
     expect(afterUnstar.entries).toEqual([])
   })
 
-  it('keeps the first read time when marked read twice', async () => {
+  it('二度既読にしても最初に読んだ時刻を保つ', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -236,7 +236,7 @@ describe('PUT /entries/:id/state', () => {
     ])
   })
 
-  it('returns 404 for a missing entry', async () => {
+  it('存在しない記事には 404 を返す', async () => {
     const app = readerRoutes(() => 10_000)
 
     const res = await request(
@@ -249,8 +249,8 @@ describe('PUT /entries/:id/state', () => {
   })
 })
 
-describe('GET /entries/:id', () => {
-  it('returns the original and translated bodies', async () => {
+describe('GET /entries/:id で記事の詳細を返す', () => {
+  it('原文と翻訳のタイトルと本文を返す', async () => {
     sqlite.exec(`
       INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0);
       INSERT INTO entries (id, feed_id, guid, title, title_ja, content_html, content_ja_html, created_at)
@@ -270,7 +270,7 @@ describe('GET /entries/:id', () => {
     })
   })
 
-  it('does not mark the entry read', async () => {
+  it('詳細を開いただけでは既読にならない', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -284,8 +284,8 @@ describe('GET /entries/:id', () => {
   })
 })
 
-describe('POST /mark-read', () => {
-  it('marks only the view entries that arrived before the list was loaded', async () => {
+describe('POST /mark-read でビューの記事をまとめて既読にする', () => {
+  it('一覧を読み込んだ時点より前に届いたビュー内の記事だけを既読にする', async () => {
     sqlite.exec(`
       INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0);
       INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES
@@ -308,7 +308,7 @@ describe('POST /mark-read', () => {
     expect(entries).toMatchObject([{ id: 3 }, { id: 2 }])
   })
 
-  it('marks nothing the second time', async () => {
+  it('同じビューをもう一度既読にすると 0 件と返す', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -330,8 +330,8 @@ describe('POST /mark-read', () => {
   })
 })
 
-describe('POST /entries/read', () => {
-  it('marks the listed entries read, keeping earlier read times and counting only new reads', async () => {
+describe('POST /entries/read で指定した記事を既読にする', () => {
+  it('指定した記事を既読にし、既読だった記事は読んだ時刻を保って件数に数えない', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -367,7 +367,7 @@ describe('POST /entries/read', () => {
     ])
   })
 
-  it('marks nothing the second time', async () => {
+  it('同じ記事をもう一度既読にすると 0 件と返す', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -386,8 +386,8 @@ describe('POST /entries/read', () => {
   })
 })
 
-describe('GET /tree', () => {
-  it('groups feeds into folders with unread counts and fetch status', async () => {
+describe('GET /tree でフォルダとフィードの一覧を返す', () => {
+  it('フィードをフォルダごとにまとめ、未読数と取得状況を添える', async () => {
     sqlite.exec(`
       INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1);
       INSERT INTO feeds (id, folder_id, url, title, last_fetch_status, created_at) VALUES
@@ -433,8 +433,8 @@ describe('GET /tree', () => {
   })
 })
 
-describe('POST /events', () => {
-  it('records open, dwell and click events stamped with server time', async () => {
+describe('POST /events で読書イベントを記録する', () => {
+  it('開いた・滞在した・クリックしたイベントをサーバーの時刻で記録する', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
