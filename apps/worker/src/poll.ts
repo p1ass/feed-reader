@@ -3,7 +3,7 @@ import type { ParsedEntry } from './feed/parse.ts'
 import { type Crawler, fetchFeed } from './fetch-feed.ts'
 import { type FetchOutcome, schedule } from './schedule.ts'
 
-const DueFeed = Feed.pick({
+export const DueFeed = Feed.pick({
   id: true,
   url: true,
   etag: true,
@@ -11,7 +11,7 @@ const DueFeed = Feed.pick({
   interval_sec: true,
   error_count: true,
 })
-type DueFeed = ReturnType<typeof DueFeed.parse>
+export type DueFeed = ReturnType<typeof DueFeed.parse>
 
 export const BATCH_LIMIT = 50
 
@@ -49,7 +49,7 @@ export async function pollDueFeeds(
           now,
         )
         try {
-          await serialized(() => save(db, feed, outcome, now()))
+          await serialized(() => saveOutcome(db, feed, outcome, now()))
           count(outcome.kind)
         } catch (e) {
           console.error('save failed', feed.url, e)
@@ -70,7 +70,7 @@ function groupByHost(feeds: DueFeed[]) {
   return groups
 }
 
-async function save(
+export async function saveOutcome(
   db: D1Database,
   feed: DueFeed,
   outcome: FetchOutcome,

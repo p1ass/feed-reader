@@ -68,6 +68,10 @@
 
   .list,
   .reader,
+  .modal,
+  .field,
+  .candidate,
+  .add-feed,
   .tool,
   .back,
   .nav-item,
@@ -904,6 +908,280 @@ a {
   margin: 0;
   opacity: 0;
   pointer-events: none;
+}
+
+.tool:disabled {
+  opacity: 0.5;
+  cursor: default;
+  scale: 1;
+}
+
+.tool.primary {
+  background: var(--accent);
+  color: light-dark(#fff, #0c0d10);
+  font-weight: 600;
+}
+
+.tool.danger {
+  background: var(--error);
+  color: light-dark(#fff, #0c0d10);
+  font-weight: 600;
+}
+
+.tool.danger-quiet {
+  color: var(--error);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tool.primary:hover:not(:disabled),
+  .tool.danger:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  .tool.primary:hover:not(:disabled) {
+    background: var(--accent);
+  }
+
+  .tool.danger:hover:not(:disabled) {
+    background: var(--error);
+  }
+}
+
+.add-feed {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  inline-size: 100%;
+  min-block-size: 2rem;
+  margin-block-end: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) ease,
+    scale var(--dur-press) var(--ease-out);
+}
+
+.add-feed:active {
+  background: var(--fill);
+  scale: 0.98;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .add-feed:hover {
+    background: var(--bg-hover);
+  }
+}
+
+.modal {
+  inline-size: min(30rem, 100vw - 32px);
+  max-block-size: min(40rem, 100dvh - 32px);
+  padding: 1.25rem;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow:
+    0 0 0 1px var(--separator),
+    0 24px 64px -16px light-dark(rgb(0 0 0 / 0.25), rgb(0 0 0 / 0.7));
+}
+
+.modal:modal {
+  overscroll-behavior: contain;
+}
+
+.modal::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.5));
+}
+
+.modal[open] {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.modal p {
+  margin: 0;
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.modal-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.field {
+  min-block-size: 2.25rem;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.9rem;
+  transition:
+    background-color var(--dur-hover) ease,
+    box-shadow var(--dur-hover) ease;
+}
+
+input.field {
+  inline-size: 100%;
+}
+
+.field:focus {
+  outline: none;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--separator),
+    0 0 0 3px var(--accent-tint);
+}
+
+.modal-row .field {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.field-row > input.field {
+  grid-column: 2;
+}
+
+.field-label {
+  color: var(--fg-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.modal-hint,
+.modal-text,
+.modal-message {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.modal-hint {
+  color: var(--fg-muted);
+}
+
+.modal-message {
+  color: var(--error);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0;
+}
+
+.modal-actions .tool {
+  min-block-size: 2.25rem;
+  padding-inline: 1rem;
+}
+
+.candidates {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.candidates legend {
+  margin-block-end: 0.375rem;
+}
+
+.candidate {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--fill);
+}
+
+label.candidate {
+  cursor: pointer;
+}
+
+label.candidate:has(:checked) {
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.candidate input {
+  margin-block-start: 0.3rem;
+}
+
+.candidate-text {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.candidate-title {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.candidate-url {
+  overflow-wrap: anywhere;
+  color: var(--fg-muted);
+  font-size: 0.78rem;
+}
+
+.candidate-note {
+  color: var(--fg-muted);
+  font-size: 0.8rem;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .modal[open] {
+    transition:
+      opacity 200ms ease,
+      scale 240ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+
+  .modal[open]::backdrop {
+    transition: background-color 200ms ease;
+
+    @starting-style {
+      background: transparent;
+    }
+  }
 }
 
 @media (forced-colors: active) {

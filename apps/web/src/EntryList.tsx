@@ -15,6 +15,7 @@ import { FeedIcon } from './FeedIcon.tsx'
 import { Link } from './Link.tsx'
 import { markPassedRead } from './queries.ts'
 import type { Route } from './route.ts'
+import { ViewActions } from './Subscriptions.tsx'
 import { fullTime, relativeTime, useNow } from './time.ts'
 
 const sortOrders = [
@@ -241,6 +242,7 @@ export function EntryList({
             >
               すべて既読
             </button>
+            <ViewActions view={view} route={route} />
           </div>
         )}
       </header>

@@ -13,6 +13,14 @@ Feedly から移行する個人用のフィードリーダー。常時動く部�
 
 D1 が唯一の正。埋め込みも D1 に置く。認証は Cloudflare Access で、enricher は service token を使う。
 
+## 購読の管理
+
+購読しているフィードとフォルダは D1 の `feeds` と `folders` が正で、UI から追加・購読解除・フォルダの移動・フォルダ名の変更をする。`data/feedly.opml` は Feedly から移ったときの一度きりの取り込み元で、今の購読とは同期しない。
+
+追加はサイトの URL かフィードの URL を受け取る。Worker は巡回と同じ User-Agent と robots.txt の判定で取得し、本文がフィードならそれを使う。HTML なら `<link rel="alternate">` のうち RSS と Atom を探し、1 件ならフィードとして読めるか確かめ、複数ならユーザーに選ばせる。見つからなければ `/feed`、`/rss`、`/atom.xml`、`/index.xml`、`/feed.xml` を順に試す。結果は `feed | candidates | not-found | blocked-by-robots | fetch-error | invalid-url` の判別共用体で返す。購読するときは巡回の `fetchFeed` で一度取得し、フィードとして読めたときだけ行を作り、巡回と同じ `saveOutcome` で記事と次回の取得時刻を入れる。URL が同じフィードは `feeds.url` の UNIQUE で弾き、既存のフィードを返す。
+
+購読解除は `feeds` の行を消す。記事、既読とスター、閲覧イベント、埋め込み、アイコンは外部キーの `ON DELETE CASCADE` で、全文検索の行はトリガーで一緒に消える。フォルダは空になっても残し、空のフォルダだけ削除できる。
+
 ## 記事の加工
 
 enricher は常駐しない。Actions の schedule で 2 時間おきに起動し、借りられる記事がなくなったら終わる。反映は遅れてもよいので、Worker から起動はしない。最初に未処理の件数だけを聞き、0 件ならモデルを用意せずに終える。翻訳前の英語記事は原文のまま一覧に出し、翻訳が届いたら差し替える。
