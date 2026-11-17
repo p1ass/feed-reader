@@ -100,7 +100,7 @@ describe('POST /subscriptions/discover', () => {
       html(`
         <link rel="stylesheet" href="/style.css">
         <link rel="alternate" type="application/rss+xml" title="記事" href="/feed">
-        <link rel="alternate" type="application/rss+xml" title="コメント" href="https://blog.example/comments/feed">
+        <link rel="alternate" type="application/rss+xml" title="Blog &raquo; コメント" href="https://blog.example/comments/feed">
         <link rel="alternate" type="text/html" hreflang="en" href="/en/">`)
 
     expect(await discover('https://blog.example/')).toEqual({
@@ -109,7 +109,7 @@ describe('POST /subscriptions/discover', () => {
         { url: 'https://blog.example/feed', title: '記事', subscribed: null },
         {
           url: 'https://blog.example/comments/feed',
-          title: 'コメント',
+          title: 'Blog » コメント',
           subscribed: 7,
         },
       ],
