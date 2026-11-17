@@ -148,12 +148,12 @@ describe('PUT /entries/:id/state', () => {
       EntryState.parse(
         await json('/entries/3/state', send('PUT', { starred: true })),
       ),
-    ).toEqual({ read: false, starred: true })
+    ).toEqual({ read: false, starred: true, liked: false })
     expect(
       EntryState.parse(
         await json('/entries/3/state', send('PUT', { read: true })),
       ),
-    ).toEqual({ read: true, starred: true })
+    ).toEqual({ read: true, starred: true, liked: false })
     expect((await page('view=starred')).entries).toMatchObject([
       { id: 3, read: true, starred: true },
     ])

@@ -4,16 +4,18 @@ import { EntryId, FeedId, FetchStatus, FolderId } from './index.ts'
 export type View =
   | { kind: 'all' }
   | { kind: 'starred' }
+  | { kind: 'liked' }
   | { kind: 'folder'; id: FolderId }
   | { kind: 'feed'; id: FeedId }
 
-const viewPattern = /^(all|starred)$|^(folder|feed)\/(\d+)$/
+const viewPattern = /^(all|starred|liked)$|^(folder|feed)\/(\d+)$/
 
 export function parseView(path: string): View | null {
   const m = viewPattern.exec(path)
   if (!m) return null
   if (m[1] === 'all') return { kind: 'all' }
   if (m[1] === 'starred') return { kind: 'starred' }
+  if (m[1] === 'liked') return { kind: 'liked' }
   const id = Number(m[3])
   return m[2] === 'folder'
     ? { kind: 'folder', id: FolderId.parse(id) }
@@ -21,9 +23,9 @@ export function parseView(path: string): View | null {
 }
 
 export function viewPath(view: View): string {
-  return view.kind === 'all' || view.kind === 'starred'
-    ? view.kind
-    : `${view.kind}/${view.id}`
+  return view.kind === 'folder' || view.kind === 'feed'
+    ? `${view.kind}/${view.id}`
+    : view.kind
 }
 
 export const ViewParam = z.string().transform((s, ctx) => {
@@ -93,6 +95,7 @@ export const EntrySummary = z.object({
   sort_at: z.number().int(),
   read: z.boolean(),
   starred: z.boolean(),
+  liked: z.boolean(),
 })
 export type EntrySummary = z.infer<typeof EntrySummary>
 
@@ -137,15 +140,22 @@ export function displayBody(entry: EntryDetail, rendition: Rendition) {
 }
 
 export const EntryStatePatch = z
-  .object({ read: z.boolean().optional(), starred: z.boolean().optional() })
-  .refine(p => p.read !== undefined || p.starred !== undefined, {
-    message: 'read or starred is required',
+  .object({
+    read: z.boolean().optional(),
+    starred: z.boolean().optional(),
+    liked: z.boolean().optional(),
   })
+  .refine(
+    p =>
+      p.read !== undefined || p.starred !== undefined || p.liked !== undefined,
+    { message: 'read, starred or liked is required' },
+  )
 export type EntryStatePatch = z.infer<typeof EntryStatePatch>
 
 export const EntryState = z.object({
   read: z.boolean(),
   starred: z.boolean(),
+  liked: z.boolean(),
 })
 export type EntryState = z.infer<typeof EntryState>
 
@@ -194,6 +204,7 @@ export const FolderTree = z.object({
   unfiled: z.array(FeedNode),
   unread: z.number().int(),
   starred: z.number().int(),
+  liked: z.number().int(),
 })
 export type FolderTree = z.infer<typeof FolderTree>
 
