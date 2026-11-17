@@ -924,8 +924,6 @@ a {
 @media (width >= 760px) {
   .app[data-sidebar="closed"] {
     --sidebar-w: 0rem;
-    column-gap: 0;
-    padding-inline-start: var(--gutter);
   }
 
   .app[data-sidebar="closed"] .sidebar {
@@ -1018,10 +1016,7 @@ a {
 
 @media (prefers-reduced-motion: no-preference) {
   .app {
-    transition:
-      grid-template-columns var(--dur-push) var(--ease-drawer),
-      column-gap var(--dur-push) var(--ease-drawer),
-      padding var(--dur-push) var(--ease-drawer);
+    transition: grid-template-columns var(--dur-push) var(--ease-drawer);
   }
 
   .sidebar {
