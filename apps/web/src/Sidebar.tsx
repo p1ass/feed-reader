@@ -8,6 +8,7 @@ import {
 import { FeedIcon } from './FeedIcon.tsx'
 import { Link } from './Link.tsx'
 import type { Route } from './route.ts'
+import { AddFeedButton } from './Subscriptions.tsx'
 import { useCollapsedFolders } from './storage.ts'
 import { ThemeSwitch } from './Theme.tsx'
 
@@ -112,6 +113,7 @@ export function Sidebar({
         )}
       </div>
       <footer className="sidebar-footer">
+        <AddFeedButton route={route} />
         <ThemeSwitch />
       </footer>
     </nav>
