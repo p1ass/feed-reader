@@ -19,7 +19,11 @@ import { z } from 'zod'
 
 type Env = { Bindings: { DB: D1Database } }
 
-const asBool = { read: z.coerce.boolean(), starred: z.coerce.boolean() }
+const asBool = {
+  read: z.coerce.boolean(),
+  starred: z.coerce.boolean(),
+  liked: z.coerce.boolean(),
+}
 export const SummaryRow = EntrySummary.extend(asBool)
 const DetailRow = EntryDetail.extend(asBool)
 const StateRow = EntryState.extend(asBool)
@@ -30,6 +34,8 @@ export function viewFilter(view: View): { sql: string; params: unknown[] } {
       return { sql: '1', params: [] }
     case 'starred':
       return { sql: 's.starred_at IS NOT NULL', params: [] }
+    case 'liked':
+      return { sql: 's.liked_at IS NOT NULL', params: [] }
     case 'folder':
       return { sql: 'f.folder_id = ?', params: [view.id] }
     case 'feed':
@@ -39,7 +45,7 @@ export function viewFilter(view: View): { sql: string; params: unknown[] } {
 
 export const summaryColumns = `e.id, e.feed_id, f.title AS feed_title, e.url, e.title, e.title_ja,
   coalesce(e.published_at, e.created_at) AS sort_at,
-  s.read_at IS NOT NULL AS read, s.starred_at IS NOT NULL AS starred`
+  s.read_at IS NOT NULL AS read, s.starred_at IS NOT NULL AS starred, s.liked_at IS NOT NULL AS liked`
 
 export const fromEntries = `FROM entries e JOIN feeds f ON f.id = e.feed_id
   LEFT JOIN entry_states s ON s.entry_id = e.id`
@@ -68,7 +74,7 @@ export function readerRoutes(now: () => number = Date.now) {
 
   app.get('/tree', async c => {
     const db = c.env.DB
-    const [folders, feeds, starred] = await db.batch([
+    const [folders, feeds, marks] = await db.batch([
       db.prepare(
         'SELECT id, name, position FROM folders ORDER BY position, name',
       ),
@@ -79,7 +85,7 @@ export function readerRoutes(now: () => number = Date.now) {
         FROM feeds f ORDER BY f.title COLLATE NOCASE`,
       ),
       db.prepare(
-        'SELECT count(*) AS n FROM entry_states WHERE starred_at IS NOT NULL',
+        'SELECT count(starred_at) AS starred, count(liked_at) AS liked FROM entry_states',
       ),
     ])
     const feedNodes = FeedNode.array().parse(feeds?.results)
@@ -97,7 +103,9 @@ export function readerRoutes(now: () => number = Date.now) {
         }),
       unfiled: feedNodes.filter(f => f.folder_id === null),
       unread: feedNodes.reduce((n, f) => n + f.unread, 0),
-      starred: z.object({ n: z.number() }).parse(starred?.results[0]).n,
+      ...z
+        .object({ starred: z.number(), liked: z.number() })
+        .parse(marks?.results[0]),
     }
     return c.json(tree)
   })
@@ -158,16 +166,35 @@ export function readerRoutes(now: () => number = Date.now) {
     if (patch instanceof Response) return patch
     const flag = (value: boolean | undefined) =>
       value === undefined ? -1 : Number(value)
-    const row = await c.env.DB.prepare(
-      `INSERT INTO entry_states (entry_id, read_at, starred_at)
-      SELECT id, CASE ?2 WHEN 1 THEN ?4 END, CASE ?3 WHEN 1 THEN ?4 END FROM entries WHERE id = ?1
-      ON CONFLICT (entry_id) DO UPDATE SET
-        read_at = CASE ?2 WHEN 1 THEN coalesce(read_at, ?4) WHEN 0 THEN NULL ELSE read_at END,
-        starred_at = CASE ?3 WHEN 1 THEN coalesce(starred_at, ?4) WHEN 0 THEN NULL ELSE starred_at END
-      RETURNING read_at IS NOT NULL AS read, starred_at IS NOT NULL AS starred`,
-    )
-      .bind(id, flag(patch.read), flag(patch.starred), now())
-      .first()
+    const db = c.env.DB
+    const params = [
+      id,
+      flag(patch.read),
+      flag(patch.starred),
+      flag(patch.liked),
+      now(),
+    ]
+    const [, upserted] = await db.batch([
+      db
+        .prepare(
+          `INSERT INTO read_events (entry_id, kind, value, at)
+          SELECT e.id, 'like', ?4, ?5 FROM entries e LEFT JOIN entry_states s ON s.entry_id = e.id
+          WHERE e.id = ?1 AND ?4 <> -1 AND (s.liked_at IS NOT NULL) <> ?4`,
+        )
+        .bind(...params),
+      db
+        .prepare(
+          `INSERT INTO entry_states (entry_id, read_at, starred_at, liked_at)
+          SELECT id, CASE ?2 WHEN 1 THEN ?5 END, CASE ?3 WHEN 1 THEN ?5 END, CASE ?4 WHEN 1 THEN ?5 END FROM entries WHERE id = ?1
+          ON CONFLICT (entry_id) DO UPDATE SET
+            read_at = CASE ?2 WHEN 1 THEN coalesce(read_at, ?5) WHEN 0 THEN NULL ELSE read_at END,
+            starred_at = CASE ?3 WHEN 1 THEN coalesce(starred_at, ?5) WHEN 0 THEN NULL ELSE starred_at END,
+            liked_at = CASE ?4 WHEN 1 THEN coalesce(liked_at, ?5) WHEN 0 THEN NULL ELSE liked_at END
+          RETURNING read_at IS NOT NULL AS read, starred_at IS NOT NULL AS starred, liked_at IS NOT NULL AS liked`,
+        )
+        .bind(...params),
+    ])
+    const row = upserted?.results[0]
     if (!row) return c.json({ error: 'not found' }, 404)
     return c.json(StateRow.parse(row))
   })

@@ -114,6 +114,9 @@ export function App() {
       s: () =>
         current &&
         setState({ id: current.id, patch: { starred: !current.starred } }),
+      l: () =>
+        current &&
+        setState({ id: current.id, patch: { liked: !current.liked } }),
       m: () =>
         current && setState({ id: current.id, patch: { read: !current.read } }),
       v: () => {

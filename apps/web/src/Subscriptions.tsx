@@ -482,7 +482,7 @@ function UnsubscribeDialog({
         「{title}」の購読を解除します。
         {count === undefined
           ? '記事の件数を確認しています…'
-          : `保存している記事 ${count} 件と、そのスターや既読の記録も削除します。元に戻せません。`}
+          : `記事 ${count} 件と、その保存やいいね、既読の記録も削除します。元に戻せません。`}
       </p>
       {settings.data && <p className="candidate-url">{settings.data.url}</p>}
       {remove.isError && (
@@ -630,6 +630,7 @@ export function ViewActions({ view, route }: { view: View; route: Route }) {
   switch (view.kind) {
     case 'all':
     case 'starred':
+    case 'liked':
       return null
     case 'feed': {
       const feed = [
