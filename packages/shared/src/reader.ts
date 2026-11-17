@@ -15,6 +15,7 @@ export function parseView(path: string): View | null {
   if (m[1] === 'all') return { kind: 'all' }
   if (m[1] === 'starred') return { kind: 'starred' }
   const id = Number(m[3])
+  if (!Number.isSafeInteger(id)) return null
   return m[2] === 'folder'
     ? { kind: 'folder', id: FolderId.parse(id) }
     : { kind: 'feed', id: FeedId.parse(id) }
