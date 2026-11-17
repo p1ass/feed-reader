@@ -52,12 +52,21 @@ async function fetchRobots(
   }
 }
 
-export async function fetchFeed(
-  target: FetchTarget,
+export const FEED_ACCEPT =
+  'application/rss+xml, application/atom+xml, application/rdf+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1'
+
+export const MAX_BODY_BYTES = 10 * 1024 * 1024
+
+export type CrawlResult =
+  | { kind: 'robots-disallowed' }
+  | { kind: 'network-error'; message: string }
+  | { kind: 'response'; res: Response; body: Uint8Array }
+
+export async function crawl(
+  url: URL,
+  headers: Headers,
   crawler: Crawler,
-  now: () => number,
-): Promise<FetchOutcome> {
-  const url = new URL(target.url)
+): Promise<CrawlResult> {
   const robots = await crawler.robots(url.origin)
   if (robots === 'unreachable') {
     return {
@@ -68,26 +77,52 @@ export async function fetchFeed(
   if (!isAllowed(robots, crawler.productToken, url.pathname + url.search)) {
     return { kind: 'robots-disallowed' }
   }
-
-  const headers = new Headers({
-    'User-Agent': crawler.userAgent,
-    Accept:
-      'application/rss+xml, application/atom+xml, application/rdf+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1',
-  })
-  if (target.etag) headers.set('If-None-Match', target.etag)
-  if (target.lastModified) headers.set('If-Modified-Since', target.lastModified)
-
-  let res: Response
-  let body: ArrayBuffer
+  headers.set('User-Agent', crawler.userAgent)
   try {
-    res = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) })
-    body = await res.arrayBuffer()
+    const res = await fetch(url, {
+      headers,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    return { kind: 'response', res, body: await readCapped(res) }
   } catch (e) {
     return {
       kind: 'network-error',
       message: e instanceof Error ? e.message : String(e),
     }
   }
+}
+
+async function readCapped(res: Response): Promise<Uint8Array> {
+  if (!res.body) return new Uint8Array()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for await (const chunk of res.body) {
+    size += chunk.byteLength
+    if (size > MAX_BODY_BYTES) {
+      throw new Error(`response exceeds ${MAX_BODY_BYTES} bytes`)
+    }
+    chunks.push(chunk)
+  }
+  const body = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) {
+    body.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return body
+}
+
+export async function fetchFeed(
+  target: FetchTarget,
+  crawler: Crawler,
+  now: () => number,
+): Promise<FetchOutcome> {
+  const headers = new Headers({ Accept: FEED_ACCEPT })
+  if (target.etag) headers.set('If-None-Match', target.etag)
+  if (target.lastModified) headers.set('If-Modified-Since', target.lastModified)
+  const result = await crawl(new URL(target.url), headers, crawler)
+  if (result.kind !== 'response') return result
+  const { res, body } = result
 
   const validators = {
     etag: res.headers.get('ETag'),
@@ -101,9 +136,7 @@ export async function fetchFeed(
       retryAfterSec: parseRetryAfter(res.headers.get('Retry-After'), now()),
     }
   }
-  const parsed = parseFeed(
-    decodeBody(new Uint8Array(body), res.headers.get('Content-Type')),
-  )
+  const parsed = parseFeed(decodeBody(body, res.headers.get('Content-Type')))
   if (!parsed.ok) return { kind: 'parse-error', message: parsed.message }
   return { kind: 'ok', feed: parsed.feed, ...validators }
 }
