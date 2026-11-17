@@ -68,8 +68,8 @@ function renderApp() {
   )
 }
 
-describe('keyboard shortcuts', () => {
-  it('j opens the first entry and then each next one in the order the list shows', async () => {
+describe('キーボードショートカット', () => {
+  it('j は最初の記事を開き、そのあとは一覧に表示された順に次の記事を開く', async () => {
     stubApi([
       summary(103, 'First post'),
       summary(101, 'Second post'),
@@ -85,7 +85,7 @@ describe('keyboard shortcuts', () => {
     expect(location.pathname).toBe('/all/entries/101')
   })
 
-  it('k opens the entry above the open one', async () => {
+  it('k は開いている記事の一つ上の記事を開く', async () => {
     stubApi([
       summary(101, 'First post'),
       summary(102, 'Second post'),
@@ -101,7 +101,7 @@ describe('keyboard shortcuts', () => {
     expect(location.pathname).toBe('/all/entries/102')
   })
 
-  it('j on the last entry stays on it', async () => {
+  it('最後の記事で j を押しても最後の記事のまま動かない', async () => {
     stubApi([summary(101, 'First post'), summary(102, 'Second post')])
     history.replaceState(null, '', '/all/entries/102')
     renderApp()
@@ -113,7 +113,7 @@ describe('keyboard shortcuts', () => {
     expect(location.pathname).toBe('/all/entries/102')
   })
 
-  it('k on the first entry stays on it', async () => {
+  it('最初の記事で k を押しても最初の記事のまま動かない', async () => {
     stubApi([summary(101, 'First post'), summary(102, 'Second post')])
     history.replaceState(null, '', '/all/entries/101')
     renderApp()
@@ -125,7 +125,7 @@ describe('keyboard shortcuts', () => {
     expect(location.pathname).toBe('/all/entries/101')
   })
 
-  it('Back after moving through articles with j returns to the list', async () => {
+  it('j で記事を移動したあとにブラウザで戻ると一覧に戻る', async () => {
     stubApi([
       summary(101, 'First post'),
       summary(102, 'Second post'),
@@ -142,7 +142,7 @@ describe('keyboard shortcuts', () => {
     await waitFor(() => expect(location.pathname).toBe('/all'))
   })
 
-  it('s stars the open article', async () => {
+  it('s は開いている記事にスターを付ける', async () => {
     const sent = stubApi([summary(101, 'First post')])
     history.replaceState(null, '', '/all/entries/101')
     renderApp()
@@ -160,7 +160,7 @@ describe('keyboard shortcuts', () => {
     )
   })
 
-  it('m marks the article that opening just marked read as unread again', async () => {
+  it('m は開いたときに既読になった記事を未読に戻す', async () => {
     const sent = stubApi([summary(101, 'First post')])
     history.replaceState(null, '', '/all/entries/101')
     renderApp()
@@ -184,7 +184,7 @@ describe('keyboard shortcuts', () => {
     )
   })
 
-  it('Shift+A marks read only what was loaded, not entries that arrived since', async () => {
+  it('Shift+A は一覧を読み込んだ時点までの記事だけを既読にし、そのあとに届いた記事は既読にしない', async () => {
     const sent = stubApi([summary(101, 'First post')], 1_767_225_600_000)
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     history.replaceState(null, '', '/all')
@@ -203,7 +203,7 @@ describe('keyboard shortcuts', () => {
     )
   })
 
-  it('/ focuses the search box without typing a slash into it', async () => {
+  it('/ は検索欄にフォーカスし、スラッシュは入力しない', async () => {
     stubApi([])
     history.replaceState(null, '', '/all')
     renderApp()
@@ -216,7 +216,7 @@ describe('keyboard shortcuts', () => {
     expect(search).toHaveProperty('value', '')
   })
 
-  it('letters typed into the search box are text, not shortcuts', async () => {
+  it('検索欄に打った文字は入力として扱い、ショートカットにしない', async () => {
     stubApi([summary(101, 'First post')])
     history.replaceState(null, '', '/all')
     renderApp()
@@ -231,7 +231,7 @@ describe('keyboard shortcuts', () => {
     ).toHaveProperty('value', 'jk')
   })
 
-  it('[ hides the sidebar on a wide screen and it stays hidden after a reload', async () => {
+  it('広い画面で [ を押すとサイドバーが隠れ、再読み込みしても隠れたまま', async () => {
     stubApi([])
     setViewportWidth(1280)
     history.replaceState(null, '', '/all')
@@ -247,7 +247,7 @@ describe('keyboard shortcuts', () => {
     ).toBeDefined()
   })
 
-  it('[ on a narrow screen does not leave the sidebar hidden once the window is widened', async () => {
+  it('狭い画面で [ を押しても、ウィンドウを広げたときにサイドバーは隠れていない', async () => {
     stubApi([])
     setViewportWidth(500)
     history.replaceState(null, '', '/all')

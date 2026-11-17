@@ -24,8 +24,8 @@ function renderSidebar(tree: FolderTree) {
   )
 }
 
-describe('Sidebar folders', () => {
-  it('a collapsed folder stays collapsed after a reload', async () => {
+describe('サイドバーのフォルダ', () => {
+  it('折りたたんだフォルダは再読み込みしても折りたたまれたまま', async () => {
     const tree: FolderTree = {
       folders: [{ id: 7 as FolderId, name: 'Tech', unread: 0, feeds: [] }],
       unfiled: [],
@@ -46,7 +46,7 @@ describe('Sidebar folders', () => {
     )
   })
 
-  it('a corrupted saved state shows every folder expanded instead of breaking the sidebar', () => {
+  it('保存した状態が壊れていてもサイドバーは壊れず、すべてのフォルダを開いて表示する', () => {
     localStorage.setItem('feed-reader:collapsed-folders', '[7,')
 
     renderSidebar({
