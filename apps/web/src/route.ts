@@ -47,7 +47,7 @@ export function parseRoute(url: URL): Route {
   const view = m?.[1] ? parseView(m[1]) : null
   return {
     view,
-    entryId: view && m?.[2] ? EntryId.parse(Number(m[2])) : null,
+    entryId: view ? (EntryId.safeParse(Number(m?.[2])).data ?? null) : null,
     unread: url.searchParams.get('unread') === '1',
     sort:
       SortOrder.safeParse(url.searchParams.get('sort')).data ?? storedSort(),
