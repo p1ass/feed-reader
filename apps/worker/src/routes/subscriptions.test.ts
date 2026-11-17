@@ -69,8 +69,8 @@ async function subscribe(url: string, folder: unknown = { kind: 'none' }) {
 
 const count = (sql: string) => (sqlite.prepare(sql).get() as { n: number }).n
 
-describe('POST /subscriptions/discover', () => {
-  it('resolves a relative alternate link against the page URL and validates it', async () => {
+describe('URL からのフィード探索 POST /subscriptions/discover', () => {
+  it('ページの相対 alternate リンクをページの URL 基準で解決し、取得できたフィードとして返す', async () => {
     site['https://blog.example/posts/'] = () =>
       html(
         '<link rel="alternate" type="application/atom+xml" title="Blog" href="feed.atom?lang=ja&amp;full=1">',
@@ -88,7 +88,7 @@ describe('POST /subscriptions/discover', () => {
     })
   })
 
-  it('returns every alternate feed for the user to pick, marking ones already subscribed', async () => {
+  it('alternate フィードが複数あるときはすべてを候補として返し、購読済みのものにはフィード ID を付ける', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (7, 'https://blog.example/comments/feed', 'Comments', 0)",
     )
@@ -112,7 +112,7 @@ describe('POST /subscriptions/discover', () => {
     })
   })
 
-  it('falls back to conventional feed paths when the page declares none', async () => {
+  it('ページがフィードを宣言していないときはよくあるフィードのパスを試して見つかったものを返す', async () => {
     site['https://blog.example/about'] = () => html('<title>About</title>')
     site['https://blog.example/index.xml'] = () => atom('Hugo Blog')
 
@@ -122,7 +122,7 @@ describe('POST /subscriptions/discover', () => {
     })
   })
 
-  it('reports not-found when neither the page nor the conventional paths are feeds', async () => {
+  it('ページもよくあるパスもフィードでないときは見つからなかったと返す', async () => {
     site['https://plain.example/'] = () => html('<title>Plain</title>')
 
     expect(await discover('https://plain.example/')).toEqual({
@@ -131,7 +131,7 @@ describe('POST /subscriptions/discover', () => {
     })
   })
 
-  it('honours robots.txt and does not fetch a disallowed page', async () => {
+  it('robots.txt で禁止されたページは取得せず、ブロックされたと返す', async () => {
     site['https://private.example/robots.txt'] = () =>
       new Response('User-agent: *\nDisallow: /')
 
@@ -147,14 +147,14 @@ describe('POST /subscriptions/discover', () => {
     'javascript:alert(1)',
     'ftp://example.com/feed',
     'not a url',
-  ])('rejects %s without fetching anything', async url => {
+  ])('%s は何も取得せずに不正な URL として拒否する', async url => {
     expect(await discover(url)).toMatchObject({ kind: 'invalid-url' })
     expect(requested).toEqual([])
   })
 })
 
-describe('POST /feeds', () => {
-  it('stores the feed in a new folder and saves its entries through the poller', async () => {
+describe('フィードの購読 POST /feeds', () => {
+  it('新しいフォルダを作ってフィードを保存し、取得した記事も保存する', async () => {
     site['https://blog.example/feed.atom'] = () =>
       new Response(
         `<?xml version="1.0" encoding="utf-8"?>
@@ -188,7 +188,7 @@ describe('POST /feeds', () => {
     })
   })
 
-  it('rejects a URL that is already subscribed and points at the existing feed', async () => {
+  it('購読済みの URL は 409 で拒否し、既存のフィードを返す', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (3, 'https://blog.example/feed.atom', 'Existing', 0)",
     )
@@ -200,7 +200,7 @@ describe('POST /feeds', () => {
     expect(count('SELECT count(*) AS n FROM feeds')).toBe(1)
   })
 
-  it('does not store a URL that is not a feed', async () => {
+  it('フィードでない URL ではフィードもフォルダも保存しない', async () => {
     site['https://blog.example/'] = () => html('<title>Blog</title>')
 
     expect(
@@ -214,8 +214,8 @@ describe('POST /feeds', () => {
   })
 })
 
-describe('DELETE /feeds/:id', () => {
-  it('reports how many entries went away with the feed', async () => {
+describe('購読の解除 DELETE /feeds/:id', () => {
+  it('フィードと一緒に消えた記事の件数を返す', async () => {
     sqlite.exec(`
       INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://f1.example/feed', 'F1', 0);
       INSERT INTO entries (id, feed_id, guid, title, created_at) VALUES
@@ -228,7 +228,7 @@ describe('DELETE /feeds/:id', () => {
     expect(await res.json()).toEqual({ removed_entries: 3 })
   })
 
-  it("removes the feed's rows from every dependent table and keeps other feeds' rows", async () => {
+  it('解除したフィードの行を関連するすべてのテーブルから消し、ほかのフィードの行は残す', async () => {
     sqlite.exec(`
       INSERT INTO feeds (id, url, title, created_at) VALUES
         (1, 'https://f1.example/feed', 'F1', 0),
@@ -264,8 +264,8 @@ describe('DELETE /feeds/:id', () => {
   })
 })
 
-describe('PATCH /feeds/:id', () => {
-  it('moves a feed into an existing folder', async () => {
+describe('フィードのフォルダ移動 PATCH /feeds/:id', () => {
+  it('既存のフォルダを指定するとフィードをそのフォルダに移す', async () => {
     sqlite.exec(`
       INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1);
       INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES (5, 1, 'https://a.example/feed', 'A', 0);
@@ -282,7 +282,7 @@ describe('PATCH /feeds/:id', () => {
     ).toEqual({ folder_id: 2 })
   })
 
-  it('moves a feed into a new folder placed after the existing ones', async () => {
+  it('新しいフォルダ名を指定すると既存のフォルダの後ろにフォルダを作ってフィードを移す', async () => {
     sqlite.exec(`
       INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1);
       INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES (5, 1, 'https://a.example/feed', 'A', 0);
@@ -303,7 +303,7 @@ describe('PATCH /feeds/:id', () => {
     ).toEqual({ name: 'Later', position: 2 })
   })
 
-  it('takes a feed out of its folder', async () => {
+  it('フォルダなしを指定するとフィードをフォルダから外す', async () => {
     sqlite.exec(`
       INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0);
       INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES (5, 1, 'https://a.example/feed', 'A', 0);
@@ -320,7 +320,7 @@ describe('PATCH /feeds/:id', () => {
     ).toEqual({ folder_id: null })
   })
 
-  it('answers 404 and leaves the feed where it was when the folder does not exist', async () => {
+  it('存在しないフォルダを指定すると 404 を返し、フィードは元のフォルダに残す', async () => {
     sqlite.exec(`
       INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0);
       INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES (5, 1, 'https://a.example/feed', 'A', 0);
@@ -338,8 +338,8 @@ describe('PATCH /feeds/:id', () => {
   })
 })
 
-describe('PATCH /folders/:id', () => {
-  it('renames a folder', async () => {
+describe('フォルダの改名 PATCH /folders/:id', () => {
+  it('フォルダの名前を変える', async () => {
     sqlite.exec(
       "INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0)",
     )
@@ -355,7 +355,7 @@ describe('PATCH /folders/:id', () => {
     ).toEqual({ name: 'Programming' })
   })
 
-  it('refuses a name another folder already uses and keeps the old name', async () => {
+  it('ほかのフォルダが使っている名前には 409 を返し、元の名前を残す', async () => {
     sqlite.exec(
       "INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1)",
     )
@@ -370,8 +370,8 @@ describe('PATCH /folders/:id', () => {
   })
 })
 
-describe('DELETE /folders/:id', () => {
-  it('deletes an empty folder', async () => {
+describe('フォルダの削除 DELETE /folders/:id', () => {
+  it('空のフォルダを削除する', async () => {
     sqlite.exec(
       "INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1)",
     )
@@ -382,7 +382,7 @@ describe('DELETE /folders/:id', () => {
     expect(sqlite.prepare('SELECT id FROM folders').all()).toEqual([{ id: 1 }])
   })
 
-  it('refuses to delete a folder that still holds a feed', async () => {
+  it('フィードが入っているフォルダは削除せず 409 を返す', async () => {
     sqlite.exec(`
       INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0);
       INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES (5, 1, 'https://a.example/feed', 'A', 0);
