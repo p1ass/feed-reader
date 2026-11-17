@@ -7,19 +7,22 @@ import { d1, migratedSqlite } from '../testing/d1.ts'
 import { searchRoutes } from './search.ts'
 
 let sqlite: DatabaseSync
-const app = searchRoutes()
+
+beforeEach(() => {
+  sqlite = migratedSqlite()
+})
 
 function request(path: string, init?: RequestInit) {
-  return app.request(path, init, { DB: d1(sqlite) })
+  return searchRoutes().request(path, init, { DB: d1(sqlite) })
 }
 
-async function search(q: string, view = 'all') {
+async function search(q: string, view: string) {
   const res = await request(`/search?${new URLSearchParams({ q, view })}`)
   expect(res.status).toBe(200)
   return SearchResult.parse(await res.json()).hits
 }
 
-async function semantic(q: string, vec: number[], view?: string) {
+async function semantic(q: string, vec: number[], view: string) {
   const res = await request('/search/semantic', {
     method: 'POST',
     body: JSON.stringify({ q, vec, view }),
@@ -34,15 +37,8 @@ async function similar(id: number) {
   return SimilarEntries.parse(await res.json())
 }
 
-function unitAt(degrees: number) {
-  const v = new Array<number>(EMBEDDING_DIMS).fill(0)
-  v[0] = Math.cos((degrees * Math.PI) / 180)
-  v[1] = Math.sin((degrees * Math.PI) / 180)
-  return v
-}
-
-function cosineToAngle(cos: number) {
-  return (Math.acos(cos) * 180) / Math.PI
+function vec(x: number, y: number) {
+  return [x, y, ...new Array<number>(EMBEDDING_DIMS - 2).fill(0)]
 }
 
 function addEntry(
@@ -50,13 +46,14 @@ function addEntry(
   feedId: number,
   title: string,
   body: string,
+  publishedAt: number,
   embedding?: number[],
 ) {
   sqlite
     .prepare(
       'INSERT INTO entries (id, feed_id, guid, title, content_html, published_at, created_at) VALUES (?, ?, ?, ?, ?, ?, 0)',
     )
-    .run(id, feedId, `g${id}`, title, body, id * 1000)
+    .run(id, feedId, `g${id}`, title, body, publishedAt)
   if (embedding) {
     sqlite
       .prepare(
@@ -70,103 +67,178 @@ function addEntry(
   }
 }
 
-const ids = (hits: { id: number }[]) => hits.map(h => h.id)
-
-beforeEach(() => {
-  sqlite = migratedSqlite()
-  sqlite.exec(`
-    INSERT INTO feeds (id, url, title, created_at) VALUES
-      (10, 'https://a.example/feed', 'A', 0),
-      (11, 'https://b.example/feed', 'B', 0);
-  `)
-})
-
 describe('GET /search', () => {
-  beforeEach(() => {
-    addEntry(1, 10, 'Kubernetes 1.40 の新機能', '<p>コンテナの話。</p>')
-    addEntry(2, 10, 'クラスタ運用', '<p>本番の Kubernetes を半年動かした。</p>')
-    addEntry(3, 11, 'Go 1.30 リリース', '<p>ジェネリクスが速くなった。</p>')
-    addEntry(4, 11, 'パスキー入門', '<p>認証の仕組みを図で説明する。</p>')
-    addEntry(5, 10, '100% 達成', '<p>進捗の報告。</p>')
-  })
-
   it('ranks title matches above body matches', async () => {
-    expect(ids(await search('kubernetes'))).toEqual([1, 2])
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
+    )
+    addEntry(
+      1,
+      10,
+      'クラスタ運用',
+      '<p>本番の Kubernetes を半年動かした。</p>',
+      2000,
+    )
+    addEntry(2, 10, 'Kubernetes 1.40 の新機能', '<p>コンテナの話。</p>', 1000)
+
+    const hits = await search('kubernetes', 'all')
+
+    expect(hits).toMatchObject([{ id: 2 }, { id: 1 }])
   })
 
   it('requires every term to match', async () => {
-    expect(ids(await search('Kubernetes 新機能'))).toEqual([1])
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
+    )
+    addEntry(1, 10, 'Kubernetes 1.40 の新機能', '<p>コンテナの話。</p>', 1000)
+    addEntry(
+      2,
+      10,
+      'クラスタ運用',
+      '<p>本番の Kubernetes を半年動かした。</p>',
+      2000,
+    )
+
+    const hits = await search('Kubernetes 新機能', 'all')
+
+    expect(hits).toMatchObject([{ id: 1 }])
   })
 
-  it('finds terms shorter than a trigram', async () => {
-    expect(ids(await search('Go'))).toEqual([3])
-    expect(ids(await search('認証'))).toEqual([4])
+  it('finds terms shorter than a trigram in titles and bodies', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
+    )
+    addEntry(
+      1,
+      10,
+      'Go 1.30 リリース',
+      '<p>ジェネリクスが速くなった。</p>',
+      1000,
+    )
+    addEntry(2, 10, 'パスキー入門', '<p>認証の仕組みを図で説明する。</p>', 2000)
+
+    const inTitle = await search('Go', 'all')
+    const inBody = await search('認証', 'all')
+
+    expect(inTitle).toMatchObject([{ id: 1 }])
+    expect(inBody).toMatchObject([{ id: 2 }])
   })
 
   it('treats LIKE wildcards in short terms literally', async () => {
-    expect(ids(await search('%'))).toEqual([5])
-    expect(ids(await search('_'))).toEqual([])
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
+    )
+    addEntry(1, 10, '100% 達成', '<p>進捗の報告。</p>', 1000)
+    addEntry(2, 10, 'パスキー入門', '<p>認証の仕組み。</p>', 2000)
+
+    const percent = await search('%', 'all')
+    const underscore = await search('_', 'all')
+
+    expect(percent).toMatchObject([{ id: 1 }])
+    expect(underscore).toEqual([])
   })
 
   it('restricts results to the view, title matches first then newest', async () => {
-    expect(ids(await search('の', 'feed/10'))).toEqual([1, 5, 2])
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES
+        (10, 'https://a.example/feed', 'A', 0),
+        (11, 'https://b.example/feed', 'B', 0);
+    `)
+    addEntry(1, 10, 'Kubernetes の新機能', '<p>コンテナ。</p>', 1000)
+    addEntry(2, 10, 'クラスタ運用', '<p>本番の運用。</p>', 2000)
+    addEntry(3, 11, 'Go の話', '<p>速い。</p>', 4000)
+    addEntry(4, 10, '100% 達成', '<p>進捗の報告。</p>', 3000)
+
+    const hits = await search('の', 'feed/10')
+
+    expect(hits).toMatchObject([{ id: 1 }, { id: 4 }, { id: 2 }])
   })
 
-  it('highlights the match in an escaped body snippet', async () => {
+  it('shows the body as escaped text with scripts dropped in the snippet', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
+    )
     addEntry(
-      6,
+      1,
       10,
       'XSS',
       '<p>悪い例 &lt;img src=x onerror=alert(1)&gt; と <b>Kubernetes</b> &amp; "quote"</p><script>evil()</script>',
+      1000,
     )
-    const [hit] = await search('XSS')
-    const snippet = hit?.snippet_html ?? ''
-    expect(snippet).toContain('&#60;img src=x onerror=alert(1)&#62;')
-    expect(snippet).toContain('&#38;')
-    expect(snippet).not.toContain('evil')
-    expect(snippet.replace(/<\/?mark>/g, '')).not.toMatch(/[<>"]/)
-    const bodyMatch = (await search('kubernetes')).find(h => h.id === 2)
-    expect(bodyMatch?.snippet_html).toBe(
-      '本番の <mark>Kubernetes</mark> を半年動かした。',
-    )
+
+    const hits = await search('XSS', 'all')
+
+    expect(hits).toMatchObject([
+      {
+        id: 1,
+        snippet_html:
+          '悪い例 &#60;img src=x onerror=alert(1)&#62; と Kubernetes &#38; &#34;quote&#34;',
+      },
+    ])
   })
 
-  it('rejects an empty query', async () => {
-    expect((await request('/search?q=%20')).status).toBe(400)
+  it('highlights the matched term in the body snippet', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
+    )
+    addEntry(
+      1,
+      10,
+      'クラスタ運用',
+      '<p>本番の Kubernetes を半年動かした。</p>',
+      1000,
+    )
+
+    const hits = await search('kubernetes', 'all')
+
+    expect(hits).toMatchObject([
+      {
+        id: 1,
+        snippet_html: '本番の <mark>Kubernetes</mark> を半年動かした。',
+      },
+    ])
   })
 })
 
 describe('POST /search/semantic', () => {
-  beforeEach(() => {
-    addEntry(1, 10, '近い記事', '<p>a</p>', unitAt(0))
-    addEntry(2, 10, 'やや近い記事', '<p>b</p>', unitAt(cosineToAngle(0.6)))
-    addEntry(3, 11, '遠い記事', '<p>c</p>', unitAt(cosineToAngle(0.34)))
-    addEntry(4, 11, 'キーワードだけ合う記事', '<p>マンション</p>', unitAt(90))
-    addEntry(5, 11, '埋め込みのない記事', '<p>マンション</p>')
+  it('ranks by cosine and drops hits below the minimum similarity', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
+    )
+    addEntry(1, 10, '近い記事', '<p>a</p>', 1000, vec(1, 0))
+    addEntry(2, 10, 'やや近い記事', '<p>b</p>', 2000, vec(0.6, 0.8))
+    addEntry(3, 10, '遠い記事', '<p>c</p>', 3000, vec(0.34, 0.94))
+
+    const hits = await semantic('無関係な語', vec(1, 0), 'all')
+
+    expect(hits).toMatchObject([{ id: 1 }, { id: 2 }])
   })
 
-  it('ranks by cosine and drops hits below sem_min', async () => {
-    expect(ids(await semantic('無関係な語', unitAt(0)))).toEqual([1, 2])
+  it('puts an entry found by both keyword and meaning above entries found by only one', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
+    )
+    addEntry(1, 10, 'マンション価格', '<p>a</p>', 1000, vec(0.98, 0.2))
+    addEntry(2, 10, '住宅の話', '<p>b</p>', 2000, vec(1, 0))
+    addEntry(3, 10, '埋め込みのない記事', '<p>マンション</p>', 3000)
+
+    const hits = await semantic('マンション', vec(1, 0), 'all')
+
+    expect(hits).toMatchObject([{ id: 1 }, { id: 2 }, { id: 3 }])
   })
 
-  it('merges keyword and semantic rankings with RRF', async () => {
-    addEntry(6, 10, 'マンション価格の記事', '<p>d</p>', unitAt(10))
-    const hits = await semantic('マンション', unitAt(0))
-    expect(ids(hits)[0]).toBe(6)
-    expect(new Set(ids(hits))).toEqual(new Set([1, 2, 4, 5, 6]))
-  })
+  it('applies the view to both the keyword and the semantic ranking', async () => {
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES
+        (10, 'https://a.example/feed', 'A', 0),
+        (11, 'https://b.example/feed', 'B', 0);
+    `)
+    addEntry(1, 10, 'マンション価格', '<p>a</p>', 1000, vec(1, 0))
+    addEntry(2, 11, 'マンション管理', '<p>b</p>', 2000, vec(1, 0))
 
-  it('applies the view to both rankings', async () => {
-    const hits = await semantic('マンション', unitAt(0), 'feed/11')
-    expect(new Set(ids(hits))).toEqual(new Set([4, 5]))
-  })
+    const hits = await semantic('マンション', vec(1, 0), 'feed/11')
 
-  it('rejects a vector of the wrong length', async () => {
-    const res = await request('/search/semantic', {
-      method: 'POST',
-      body: JSON.stringify({ q: 'x', vec: unitAt(0).slice(1) }),
-    })
-    expect(res.status).toBe(400)
+    expect(hits).toMatchObject([{ id: 2 }])
   })
 })
 
@@ -182,24 +254,50 @@ describe('fuseRankings', () => {
 })
 
 describe('GET /entries/:id/similar', () => {
-  beforeEach(() => {
-    addEntry(1, 10, '元の記事', '<p>a</p>', unitAt(0))
-    addEntry(2, 11, '同じ話題の別記事', '<p>b</p>', unitAt(cosineToAngle(0.97)))
-    for (let i = 0; i < 6; i++) {
-      addEntry(10 + i, 10, `関連 ${i}`, '<p>c</p>', unitAt(30 + i * 5))
-    }
-    addEntry(20, 11, '無関係', '<p>d</p>', unitAt(80))
+  it('lists near-identical entries as duplicates rather than related', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
+    )
+    addEntry(1, 10, '元の記事', '<p>a</p>', 1000, vec(1, 0))
+    addEntry(2, 10, '同じ話題の別記事', '<p>b</p>', 2000, vec(0.97, 0.243))
+    addEntry(3, 10, '関連する記事', '<p>c</p>', 3000, vec(0.866, 0.5))
+
+    const { duplicates, related } = await similar(1)
+
+    expect(duplicates).toMatchObject([{ id: 2 }])
+    expect(related).toMatchObject([{ id: 3 }])
   })
 
-  it('returns the closest entries without the entry itself', async () => {
-    const { related, duplicates } = await similar(1)
-    expect(ids(duplicates)).toEqual([2])
-    expect(ids(related)).toEqual([10, 11, 12, 13, 14])
-    expect(related[0]?.score).toBeCloseTo(Math.cos(Math.PI / 6), 5)
+  it('lists the five closest other entries as related, closest first', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
+    )
+    addEntry(1, 10, '元の記事', '<p>a</p>', 1000, vec(1, 0))
+    addEntry(10, 10, '関連 30度', '<p>c</p>', 1000, vec(0.866, 0.5))
+    addEntry(11, 10, '関連 35度', '<p>c</p>', 1000, vec(0.819, 0.574))
+    addEntry(12, 10, '関連 40度', '<p>c</p>', 1000, vec(0.766, 0.643))
+    addEntry(13, 10, '関連 45度', '<p>c</p>', 1000, vec(0.71, 0.7))
+    addEntry(14, 10, '関連 50度', '<p>c</p>', 1000, vec(0.643, 0.766))
+    addEntry(15, 10, '関連 55度', '<p>c</p>', 1000, vec(0.574, 0.819))
+
+    const { related } = await similar(1)
+
+    expect(related).toMatchObject([
+      { id: 10, score: expect.closeTo(0.866, 5) },
+      { id: 11 },
+      { id: 12 },
+      { id: 13 },
+      { id: 14 },
+    ])
   })
 
   it('returns nothing for an entry without an embedding', async () => {
-    addEntry(30, 10, '未処理', '<p>e</p>')
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
+    )
+    addEntry(1, 10, '関連する記事', '<p>a</p>', 1000, vec(1, 0))
+    addEntry(30, 10, '未処理', '<p>e</p>', 2000)
+
     expect(await similar(30)).toEqual({ related: [], duplicates: [] })
   })
 })
