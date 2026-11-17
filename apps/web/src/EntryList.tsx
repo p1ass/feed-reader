@@ -131,7 +131,9 @@ export function EntryList({
   fetchNextPage,
   onMarkAllRead,
   onRefresh,
+  sidebarToggle,
 }: {
+  sidebarToggle: ReactNode
   view: View
   title: string
   route: Route
@@ -179,6 +181,7 @@ export function EntryList({
         >
           ←
         </Link>
+        {sidebarToggle}
         <h2 className="pane-title">{title}</h2>
         {search}
         {searching ? (

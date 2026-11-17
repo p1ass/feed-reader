@@ -101,8 +101,10 @@ a {
 }
 
 .app {
+  --sidebar-w: 16rem;
+  --list-w: minmax(20rem, 26rem);
   display: grid;
-  grid-template-columns: 16rem minmax(20rem, 26rem) 1fr;
+  grid-template-columns: var(--sidebar-w) var(--list-w) 1fr;
   gap: var(--gutter);
   height: 100dvh;
   padding: var(--gutter) var(--gutter) var(--gutter) 0;
@@ -260,18 +262,119 @@ a {
   transition: background-color var(--dur-hover) ease;
 }
 
-.folder .nav-list .nav-item {
-  padding-inline-start: 1.75rem;
+.sidebar {
+  overflow: hidden;
 }
 
-.folder > summary {
-  list-style: none;
+.sidebar .pane-header {
+  flex-wrap: nowrap;
+}
+
+.sidebar .brand {
+  flex: 1;
+}
+
+.sidebar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease,
+    scale var(--dur-press) var(--ease-out);
+}
+
+.sidebar-toggle:active {
+  background: var(--fill-strong);
+  scale: 0.94;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sidebar-toggle:hover {
+    background: var(--fill);
+    color: var(--fg);
+  }
+}
+
+.folder-row {
+  display: flex;
+  align-items: center;
   padding-inline: var(--row-inset);
   font-weight: 600;
 }
 
-.folder > summary::-webkit-details-marker {
-  display: none;
+.folder-row .nav-item {
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline-start: 0.25rem;
+}
+
+.folder-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .folder-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--fg);
+  }
+}
+
+.chevron {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  rotate: 45deg;
+  translate: 0 -0.1rem;
+}
+
+.folder[data-expanded="false"] .chevron {
+  rotate: -45deg;
+  translate: -0.1rem 0;
+}
+
+.folder-body {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.folder-body > .nav-list {
+  min-block-size: 0;
+  overflow: hidden;
+  padding-block-end: 0;
+}
+
+.folder-body > .nav-list > li:last-child {
+  margin-block-end: 0.25rem;
+}
+
+.folder[data-expanded="false"] .folder-body {
+  grid-template-rows: 0fr;
+}
+
+.folder .nav-list .nav-item {
+  padding-inline-start: 1.75rem;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -694,18 +797,18 @@ a {
   border-inline-start: 1px solid var(--separator);
 }
 
+.article-body thead :is(th, td),
+.article-body th {
+  background: var(--fill);
+  font-weight: 600;
+}
+
 .article-body :is(th, td) code {
   white-space: nowrap;
 }
 
 .article-body tr:last-child > :is(th, td) {
   border-block-end: 0;
-}
-
-.article-body thead :is(th, td),
-.article-body th {
-  background: var(--fill);
-  font-weight: 600;
 }
 
 .article-body thead tr:last-child > :is(th, td) {
@@ -813,11 +916,29 @@ a {
 
 @media (width < 1100px) {
   .app {
-    grid-template-columns: 13rem minmax(18rem, 22rem) 1fr;
+    --sidebar-w: 13rem;
+    --list-w: minmax(18rem, 22rem);
+  }
+}
+
+@media (width >= 760px) {
+  .app[data-sidebar="closed"] {
+    --sidebar-w: 0rem;
+    column-gap: 0;
+    padding-inline-start: var(--gutter);
+  }
+
+  .app[data-sidebar="closed"] .sidebar {
+    visibility: hidden;
+    opacity: 0;
   }
 }
 
 @media (width < 760px) {
+  .sidebar-toggle {
+    display: none;
+  }
+
   .app {
     display: block;
     padding: 0;
@@ -896,6 +1017,35 @@ a {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .app {
+    transition:
+      grid-template-columns var(--dur-push) var(--ease-drawer),
+      column-gap var(--dur-push) var(--ease-drawer),
+      padding var(--dur-push) var(--ease-drawer);
+  }
+
+  .sidebar {
+    transition:
+      opacity 200ms ease,
+      visibility 0s linear 0s;
+  }
+
+  .app[data-sidebar="closed"] .sidebar {
+    transition:
+      opacity 160ms ease,
+      visibility 0s linear var(--dur-push);
+  }
+
+  .chevron {
+    transition:
+      rotate 200ms var(--ease-out),
+      translate 200ms var(--ease-out);
+  }
+
+  .folder-body {
+    transition: grid-template-rows 240ms var(--ease-out);
+  }
+
   html:active-view-transition-type(push, pop) {
     &::view-transition-old(root),
     &::view-transition-new(root) {
