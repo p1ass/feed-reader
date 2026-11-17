@@ -40,6 +40,10 @@ window.IntersectionObserver = class {
 Element.prototype.scrollIntoView = () => {}
 Element.prototype.animate = () => ({}) as Animation
 navigator.sendBeacon = () => true
+window.Worker = class {
+  postMessage() {}
+  terminate() {}
+} as unknown as typeof Worker
 
 beforeEach(() => {
   setViewportWidth(1280)
