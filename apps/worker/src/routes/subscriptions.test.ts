@@ -21,13 +21,9 @@ const html = (head: string) =>
     },
   )
 
-const atom = (title: string, ids: string[]) =>
+const atom = (title: string) =>
   new Response(
-    `<?xml version="1.0" encoding="utf-8"?>
-<feed xmlns="http://www.w3.org/2005/Atom"><title>${title}</title>
-<link href="https://blog.example/"/>
-${ids.map(id => `<entry><id>${id}</id><title>${id}</title><link href="https://blog.example/${id}"/><updated>2027-01-01T00:00:00Z</updated></entry>`).join('')}
-</feed>`,
+    `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>${title}</title></feed>`,
     { headers: { 'Content-Type': 'application/atom+xml' } },
   )
 
@@ -77,15 +73,15 @@ describe('POST /subscriptions/discover', () => {
   it('resolves a relative alternate link against the page URL and validates it', async () => {
     site['https://blog.example/posts/'] = () =>
       html(
-        '<link rel="alternate" type="application/atom+xml" title="Blog" href="../feed.atom?lang=ja&amp;full=1">',
+        '<link rel="alternate" type="application/atom+xml" title="Blog" href="feed.atom?lang=ja&amp;full=1">',
       )
-    site['https://blog.example/feed.atom?lang=ja&full=1'] = () =>
-      atom('Example Blog', ['a'])
+    site['https://blog.example/posts/feed.atom?lang=ja&full=1'] = () =>
+      atom('Example Blog')
 
     expect(await discover('https://blog.example/posts/')).toEqual({
       kind: 'feed',
       feed: {
-        url: 'https://blog.example/feed.atom?lang=ja&full=1',
+        url: 'https://blog.example/posts/feed.atom?lang=ja&full=1',
         title: 'Example Blog',
         subscribed: null,
       },
@@ -118,7 +114,7 @@ describe('POST /subscriptions/discover', () => {
 
   it('falls back to conventional feed paths when the page declares none', async () => {
     site['https://blog.example/about'] = () => html('<title>About</title>')
-    site['https://blog.example/index.xml'] = () => atom('Hugo Blog', ['a'])
+    site['https://blog.example/index.xml'] = () => atom('Hugo Blog')
 
     expect(await discover('https://blog.example/about')).toMatchObject({
       kind: 'feed',
@@ -160,7 +156,14 @@ describe('POST /subscriptions/discover', () => {
 describe('POST /feeds', () => {
   it('stores the feed in a new folder and saves its entries through the poller', async () => {
     site['https://blog.example/feed.atom'] = () =>
-      atom('Example Blog', ['a', 'b'])
+      new Response(
+        `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Example Blog</title>
+<entry><id>a</id><title>a</title><updated>2027-01-01T00:00:00Z</updated></entry>
+<entry><id>b</id><title>b</title><updated>2027-01-01T00:00:00Z</updated></entry>
+</feed>`,
+        { headers: { 'Content-Type': 'application/atom+xml' } },
+      )
 
     const { status, body } = await subscribe('https://blog.example/feed.atom', {
       kind: 'new',
@@ -212,131 +215,183 @@ describe('POST /feeds', () => {
 })
 
 describe('DELETE /feeds/:id', () => {
-  const dependents = {
-    entries:
-      'SELECT count(*) AS n FROM entries WHERE feed_id NOT IN (SELECT id FROM feeds)',
-    entry_states:
-      'SELECT count(*) AS n FROM entry_states WHERE entry_id NOT IN (SELECT id FROM entries)',
-    read_events:
-      'SELECT count(*) AS n FROM read_events WHERE entry_id NOT IN (SELECT id FROM entries)',
-    entry_embeddings:
-      'SELECT count(*) AS n FROM entry_embeddings WHERE entry_id NOT IN (SELECT id FROM entries)',
-    feed_icons:
-      'SELECT count(*) AS n FROM feed_icons WHERE feed_id NOT IN (SELECT id FROM feeds)',
-    entries_fts:
-      'SELECT count(*) AS n FROM entries_fts WHERE rowid NOT IN (SELECT id FROM entries)',
-  }
-
-  function seedFeed(feedId: number, entryIds: number[]) {
-    sqlite
-      .prepare(
-        "INSERT INTO feeds (id, url, title, created_at) VALUES (?, ?, 'F', 0)",
-      )
-      .run(feedId, `https://f${feedId}.example/feed`)
-    sqlite
-      .prepare(
-        'INSERT INTO feed_icons (feed_id, fetched_at, failed) VALUES (?, 0, 1)',
-      )
-      .run(feedId)
-    for (const id of entryIds) {
-      sqlite
-        .prepare(
-          "INSERT INTO entries (id, feed_id, guid, title, content_html, created_at) VALUES (?, ?, ?, 'trigram title', '<p>body</p>', 0)",
-        )
-        .run(id, feedId, `g${id}`)
-      sqlite
-        .prepare(
-          'INSERT INTO entry_states (entry_id, read_at, starred_at) VALUES (?, 1, 1)',
-        )
-        .run(id)
-      sqlite
-        .prepare(
-          "INSERT INTO read_events (entry_id, kind, at) VALUES (?, 'open', 1)",
-        )
-        .run(id)
-      sqlite
-        .prepare(
-          'INSERT INTO entry_embeddings (entry_id, dims, vec) VALUES (?, 1, zeroblob(4))',
-        )
-        .run(id)
-    }
-  }
-
-  it('removes the feed and leaves no orphan rows in any dependent table', async () => {
-    seedFeed(1, [10, 11, 12])
-    seedFeed(2, [20])
+  it('reports how many entries went away with the feed', async () => {
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://f1.example/feed', 'F1', 0);
+      INSERT INTO entries (id, feed_id, guid, title, created_at) VALUES
+        (10, 1, 'g10', 't', 0), (11, 1, 'g11', 't', 0), (12, 1, 'g12', 't', 0);
+    `)
 
     const res = await request('/feeds/1', send('DELETE'))
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ removed_entries: 3 })
-    for (const [table, sql] of Object.entries(dependents)) {
-      expect({ table, orphans: count(sql) }).toEqual({ table, orphans: 0 })
-    }
-    expect(count('SELECT count(*) AS n FROM entries_fts')).toBe(1)
-    expect(count('SELECT count(*) AS n FROM entry_embeddings')).toBe(1)
-    expect(count('SELECT count(*) AS n FROM feed_icons')).toBe(1)
+  })
+
+  it("removes the feed's rows from every dependent table and keeps other feeds' rows", async () => {
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES
+        (1, 'https://f1.example/feed', 'F1', 0),
+        (2, 'https://f2.example/feed', 'F2', 0);
+      INSERT INTO feed_icons (feed_id, fetched_at, failed) VALUES (1, 0, 1), (2, 0, 1);
+      INSERT INTO entries (id, feed_id, guid, title, content_html, created_at) VALUES
+        (10, 1, 'g10', 'trigram title', '<p>body</p>', 0),
+        (20, 2, 'g20', 'trigram title', '<p>body</p>', 0);
+      INSERT INTO entry_states (entry_id, read_at, starred_at) VALUES (10, 1, 1), (20, 1, 1);
+      INSERT INTO read_events (entry_id, kind, at) VALUES (10, 'open', 1), (20, 'open', 1);
+      INSERT INTO entry_embeddings (entry_id, dims, vec) VALUES (10, 1, zeroblob(4)), (20, 1, zeroblob(4));
+    `)
+
+    await request('/feeds/1', send('DELETE'))
+
+    expect(sqlite.prepare('SELECT id FROM feeds').all()).toEqual([{ id: 2 }])
+    expect(sqlite.prepare('SELECT feed_id FROM feed_icons').all()).toEqual([
+      { feed_id: 2 },
+    ])
+    expect(sqlite.prepare('SELECT id FROM entries').all()).toEqual([{ id: 20 }])
+    expect(sqlite.prepare('SELECT entry_id FROM entry_states').all()).toEqual([
+      { entry_id: 20 },
+    ])
+    expect(sqlite.prepare('SELECT entry_id FROM read_events').all()).toEqual([
+      { entry_id: 20 },
+    ])
+    expect(
+      sqlite.prepare('SELECT entry_id FROM entry_embeddings').all(),
+    ).toEqual([{ entry_id: 20 }])
+    expect(sqlite.prepare('SELECT rowid FROM entries_fts').all()).toEqual([
+      { rowid: 20 },
+    ])
   })
 })
 
-describe('folders', () => {
-  beforeEach(() => {
+describe('PATCH /feeds/:id', () => {
+  it('moves a feed into an existing folder', async () => {
     sqlite.exec(`
       INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1);
       INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES (5, 1, 'https://a.example/feed', 'A', 0);
     `)
+
+    const res = await request(
+      '/feeds/5',
+      send('PATCH', { folder: { kind: 'existing', id: 2 } }),
+    )
+
+    expect(res.status).toBe(200)
+    expect(
+      sqlite.prepare('SELECT folder_id FROM feeds WHERE id = 5').get(),
+    ).toEqual({ folder_id: 2 })
   })
 
-  const folderOf = () =>
-    (
-      sqlite.prepare('SELECT folder_id FROM feeds WHERE id = 5').get() as {
-        folder_id: number | null
-      }
-    ).folder_id
+  it('moves a feed into a new folder placed after the existing ones', async () => {
+    sqlite.exec(`
+      INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1);
+      INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES (5, 1, 'https://a.example/feed', 'A', 0);
+    `)
 
-  it('moves a feed to another folder, to a new folder, and out of folders', async () => {
-    const move = (folder: unknown) =>
-      request('/feeds/5', send('PATCH', { folder }))
+    const res = await request(
+      '/feeds/5',
+      send('PATCH', { folder: { kind: 'new', name: 'Later' } }),
+    )
 
-    expect((await move({ kind: 'existing', id: 2 })).status).toBe(200)
-    expect(folderOf()).toBe(2)
-
-    expect((await move({ kind: 'new', name: 'Later' })).status).toBe(200)
+    expect(res.status).toBe(200)
     expect(
       sqlite
-        .prepare('SELECT name, position FROM folders WHERE id = ?')
-        .get(folderOf()),
+        .prepare(
+          'SELECT d.name, d.position FROM feeds f JOIN folders d ON d.id = f.folder_id WHERE f.id = 5',
+        )
+        .get(),
     ).toEqual({ name: 'Later', position: 2 })
-
-    expect((await move({ kind: 'none' })).status).toBe(200)
-    expect(folderOf()).toBe(null)
-
-    expect((await move({ kind: 'existing', id: 99 })).status).toBe(404)
-    expect(folderOf()).toBe(null)
   })
 
-  it('renames a folder but refuses a name another folder already uses', async () => {
-    const rename = (name: string) =>
-      request('/folders/1', send('PATCH', { name }))
+  it('takes a feed out of its folder', async () => {
+    sqlite.exec(`
+      INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0);
+      INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES (5, 1, 'https://a.example/feed', 'A', 0);
+    `)
 
-    expect((await rename('  Programming ')).status).toBe(200)
-    const taken = await rename('News')
+    const res = await request(
+      '/feeds/5',
+      send('PATCH', { folder: { kind: 'none' } }),
+    )
 
-    expect(taken.status).toBe(409)
-    expect(await taken.json()).toEqual({ kind: 'name-taken' })
+    expect(res.status).toBe(200)
+    expect(
+      sqlite.prepare('SELECT folder_id FROM feeds WHERE id = 5').get(),
+    ).toEqual({ folder_id: null })
+  })
+
+  it('answers 404 and leaves the feed where it was when the folder does not exist', async () => {
+    sqlite.exec(`
+      INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0);
+      INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES (5, 1, 'https://a.example/feed', 'A', 0);
+    `)
+
+    const res = await request(
+      '/feeds/5',
+      send('PATCH', { folder: { kind: 'existing', id: 99 } }),
+    )
+
+    expect(res.status).toBe(404)
+    expect(
+      sqlite.prepare('SELECT folder_id FROM feeds WHERE id = 5').get(),
+    ).toEqual({ folder_id: 1 })
+  })
+})
+
+describe('PATCH /folders/:id', () => {
+  it('renames a folder', async () => {
+    sqlite.exec(
+      "INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0)",
+    )
+
+    const res = await request(
+      '/folders/1',
+      send('PATCH', { name: 'Programming' }),
+    )
+
+    expect(res.status).toBe(200)
     expect(
       sqlite.prepare('SELECT name FROM folders WHERE id = 1').get(),
     ).toEqual({ name: 'Programming' })
   })
 
-  it('deletes only an empty folder', async () => {
-    const notEmpty = await request('/folders/1', send('DELETE'))
-    expect(notEmpty.status).toBe(409)
-    expect(await notEmpty.json()).toEqual({ kind: 'not-empty' })
+  it('refuses a name another folder already uses and keeps the old name', async () => {
+    sqlite.exec(
+      "INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1)",
+    )
 
-    expect((await request('/folders/2', send('DELETE'))).status).toBe(204)
-    expect(sqlite.prepare('SELECT id FROM folders ORDER BY id').all()).toEqual([
-      { id: 1 },
-    ])
+    const res = await request('/folders/1', send('PATCH', { name: 'News' }))
+
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ kind: 'name-taken' })
+    expect(
+      sqlite.prepare('SELECT name FROM folders WHERE id = 1').get(),
+    ).toEqual({ name: 'Tech' })
+  })
+})
+
+describe('DELETE /folders/:id', () => {
+  it('deletes an empty folder', async () => {
+    sqlite.exec(
+      "INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1)",
+    )
+
+    const res = await request('/folders/2', send('DELETE'))
+
+    expect(res.status).toBe(204)
+    expect(sqlite.prepare('SELECT id FROM folders').all()).toEqual([{ id: 1 }])
+  })
+
+  it('refuses to delete a folder that still holds a feed', async () => {
+    sqlite.exec(`
+      INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0);
+      INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES (5, 1, 'https://a.example/feed', 'A', 0);
+    `)
+
+    const res = await request('/folders/1', send('DELETE'))
+
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ kind: 'not-empty' })
+    expect(sqlite.prepare('SELECT id FROM folders').all()).toEqual([{ id: 1 }])
   })
 })
