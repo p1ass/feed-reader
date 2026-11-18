@@ -9,6 +9,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { type MouseEvent, useEffect, useRef } from 'react'
 import { FeedIcon } from './FeedIcon.tsx'
+import { useKeys } from './keys.ts'
 import { Link } from './Link.tsx'
 import { entryQuery, useSetEntryState } from './queries.ts'
 import { Related } from './Related.tsx'
@@ -86,6 +87,19 @@ export function Article({
   const starGlyph = usePop(entry?.starred)
   const heartGlyph = usePop(entry?.liked)
   useDwell(entryId)
+
+  useKeys({
+    s: () =>
+      entry && setState({ id: entry.id, patch: { starred: !entry.starred } }),
+    l: () =>
+      entry && setState({ id: entry.id, patch: { liked: !entry.liked } }),
+    m: () => entry && setState({ id: entry.id, patch: { read: !entry.read } }),
+    v: () => {
+      if (!entry?.url) return
+      trackClick(entry.id)
+      window.open(entry.url, '_blank', 'noopener,noreferrer')
+    },
+  })
 
   useEffect(() => {
     if (!entry || entry.id !== entryId || opened.current === entryId) return

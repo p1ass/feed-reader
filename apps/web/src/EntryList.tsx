@@ -1,49 +1,31 @@
+import type { EntryId } from '@feed-reader/shared'
 import {
   displayTitle,
   type EntrySummary,
   type View,
 } from '@feed-reader/shared/reader'
-import {
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { FeedIcon } from './FeedIcon.tsx'
+import { useKeys } from './keys.ts'
 import { Link } from './Link.tsx'
-import { markPassedRead } from './queries.ts'
-import type { Route } from './route.ts'
-import { ViewActions } from './Subscriptions.tsx'
-import { fullTime, relativeTime, useNow } from './time.ts'
+import { entryQuery, markPassedRead, useSetEntryState } from './queries.ts'
+import { trackClick } from './reading.ts'
+import { navigate, type Route } from './route.ts'
+import { useMarkOnScroll } from './storage.ts'
+import {
+  clockTime,
+  dayKey,
+  dayLabel,
+  fullTime,
+  relativeTime,
+  useNow,
+} from './time.ts'
 
-const sortOrders = [
-  ['newest', '新しい順'],
-  ['oldest', '古い順'],
-] as const
-
-const markOnScrollKey = 'feed-reader:mark-read-on-scroll'
-
-function useMarkOnScrollSetting() {
-  const [enabled, setEnabled] = useState(() => {
-    try {
-      return localStorage.getItem(markOnScrollKey) !== 'off'
-    } catch {
-      return true
-    }
-  })
-  const toggle = () => {
-    setEnabled(!enabled)
-    try {
-      localStorage.setItem(markOnScrollKey, enabled ? 'off' : 'on')
-    } catch {}
-  }
-  return [enabled, toggle] as const
-}
+type ListEntry = EntrySummary & { snippet_html?: string }
 
 function useMarkReadOnScroll(
-  list: RefObject<HTMLUListElement | null>,
+  list: RefObject<HTMLElement | null>,
   entries: EntrySummary[],
   enabled: boolean,
 ) {
@@ -87,7 +69,7 @@ function useMarkReadOnScroll(
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
 function useReorderMotion(
-  list: RefObject<HTMLUListElement | null>,
+  list: RefObject<HTMLElement | null>,
   order: string,
   enabled: boolean,
 ) {
@@ -120,201 +102,229 @@ function useReorderMotion(
   }, [list, order, enabled])
 }
 
+type Group = { key: string; label: string; entries: ListEntry[] }
+
+function groupByDay(entries: ListEntry[], now: number): Group[] {
+  const groups: Group[] = []
+  for (const entry of entries) {
+    const key = dayKey(entry.sort_at)
+    const last = groups.at(-1)
+    if (last?.key === key) last.entries.push(entry)
+    else
+      groups.push({
+        key,
+        label: dayLabel(entry.sort_at, now),
+        entries: [entry],
+      })
+  }
+  return groups
+}
+
+function rowFor(root: HTMLElement | null, id: EntryId | null) {
+  if (id === null) return null
+  return (
+    root?.querySelector<HTMLAnchorElement>(
+      `[data-entry-id="${id}"] > .entry`,
+    ) ?? null
+  )
+}
+
+function rowIdOf(element: Element | null) {
+  const row = element?.closest<HTMLElement>('[data-entry-id]')
+  return row ? Number(row.dataset.entryId) : null
+}
+
 export function EntryList({
   view,
-  title,
   route,
   entries,
-  search,
-  searchStatus,
+  searching,
   status,
   hasNextPage,
   fetchNextPage,
-  onMarkAllRead,
-  onRefresh,
-  sidebarToggle,
 }: {
-  sidebarToggle: ReactNode
   view: View
-  title: string
   route: Route
-  entries: (EntrySummary & { snippet_html?: string })[]
-  search: ReactNode
-  searchStatus: string | null
+  entries: ListEntry[]
+  searching: boolean
   status: 'pending' | 'error' | 'success'
   hasNextPage: boolean
   fetchNextPage: () => void
-  onMarkAllRead: () => void
-  onRefresh: () => void
 }) {
   const now = useNow()
-  const sentinel = useRef<HTMLLIElement>(null)
-  const selected = useRef<HTMLAnchorElement>(null)
-  const scroller = useRef<HTMLUListElement>(null)
-  const [markOnScroll, toggleMarkOnScroll] = useMarkOnScrollSetting()
-  const searching = searchStatus !== null
+  const client = useQueryClient()
+  const sentinel = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const focusedId = useRef<number | null>(null)
+  const shownId = useRef<EntryId | null>(route.entryId)
+  const [markOnScroll] = useMarkOnScroll()
+  const { mutate: setState } = useSetEntryState()
   useMarkReadOnScroll(scroller, entries, markOnScroll && !searching)
   useReorderMotion(scroller, entries.map(e => e.id).join(), searching)
+
+  const sheetOpen = route.entryId !== null
+  const openIndex = entries.findIndex(e => e.id === route.entryId)
+  const nextId = entries[openIndex + 1]?.id
 
   useEffect(() => {
     const el = sentinel.current
     if (!el || !hasNextPage) return
     const observer = new IntersectionObserver(
       ([entry]) => entry?.isIntersecting && fetchNextPage(),
-      { rootMargin: '400px' },
+      { root: scroller.current, rootMargin: '400px' },
     )
     observer.observe(el)
     return () => observer.disconnect()
   }, [hasNextPage, fetchNextPage])
 
   useEffect(() => {
-    if (route.entryId !== null)
-      selected.current?.scrollIntoView({ block: 'nearest' })
+    if (openIndex >= 0 && nextId !== undefined)
+      void client.prefetchQuery(entryQuery(nextId))
+  }, [client, openIndex, nextId])
+
+  useEffect(() => {
+    if (openIndex >= 0 && entries.length - openIndex <= 5 && hasNextPage)
+      fetchNextPage()
+  }, [openIndex, entries.length, hasNextPage, fetchNextPage])
+
+  useEffect(() => {
+    const root = scroller.current
+    const previous = shownId.current
+    shownId.current = route.entryId
+    if (route.entryId !== null) {
+      focusedId.current = route.entryId
+      rowFor(root, route.entryId)?.scrollIntoView({ block: 'nearest' })
+    } else if (previous !== null) {
+      rowFor(root, previous)?.focus({ preventScroll: true })
+    }
   }, [route.entryId])
 
+  const focusedEntry = () => {
+    const id = rowIdOf(document.activeElement) ?? focusedId.current
+    return entries.find(e => e.id === id)
+  }
+
+  const moveFocus = (offset: number) => {
+    const current = focusedEntry()
+    const index = current ? entries.indexOf(current) + offset : 0
+    const target = entries[Math.max(0, Math.min(entries.length - 1, index))]
+    if (!target) return
+    focusedId.current = target.id
+    const row = rowFor(scroller.current, target.id)
+    row?.focus({ preventScroll: true })
+    row?.scrollIntoView({ block: 'nearest' })
+    if (index >= entries.length - 5 && hasNextPage) fetchNextPage()
+  }
+
+  const open = (entry: EntrySummary | undefined) => {
+    if (entry) navigate({ ...route, view, entryId: entry.id, original: false })
+  }
+
+  const onFocused = (act: (entry: EntrySummary) => void) => () => {
+    const entry = focusedEntry()
+    if (entry) act(entry)
+  }
+
+  useKeys(
+    {
+      j: () => moveFocus(1),
+      k: () => moveFocus(-1),
+      o: () => open(focusedEntry()),
+      enter: () => open(focusedEntry()),
+      s: onFocused(e => setState({ id: e.id, patch: { starred: !e.starred } })),
+      l: onFocused(e => setState({ id: e.id, patch: { liked: !e.liked } })),
+      m: onFocused(e => setState({ id: e.id, patch: { read: !e.read } })),
+      v: onFocused(e => {
+        if (!e.url) return
+        trackClick(e.id)
+        window.open(e.url, '_blank', 'noopener,noreferrer')
+      }),
+    },
+    !sheetOpen,
+  )
+
+  const groups = searching
+    ? [{ key: 'search', label: '', entries }]
+    : groupByDay(entries, now)
+
+  const row = (entry: ListEntry) => (
+    <li key={entry.id} data-entry-id={entry.id}>
+      <Link
+        to={{ ...route, view, entryId: entry.id, original: false }}
+        className="entry"
+        data-read={entry.read || undefined}
+        aria-current={entry.id === route.entryId ? 'true' : undefined}
+      >
+        <FeedIcon feedId={entry.feed_id} title={entry.feed_title} />
+        <span className="entry-title">{displayTitle(entry) || '(無題)'}</span>
+        <span className="entry-sub">
+          <span className="entry-feed">{entry.feed_title}</span>
+          {entry.snippet_html ? (
+            <span
+              className="entry-excerpt"
+              // biome-ignore lint/security/noDangerouslySetInnerHtml: the server escapes the snippet and adds only <mark>
+              dangerouslySetInnerHTML={{ __html: entry.snippet_html }}
+            />
+          ) : (
+            entry.excerpt && (
+              <span className="entry-excerpt">{entry.excerpt}</span>
+            )
+          )}
+        </span>
+        <span className="entry-side">
+          <time
+            dateTime={new Date(entry.sort_at).toISOString()}
+            title={fullTime(entry.sort_at)}
+          >
+            {searching
+              ? relativeTime(entry.sort_at, now)
+              : clockTime(entry.sort_at)}
+          </time>
+          {entry.starred && (
+            <span className="star-mark" role="img" aria-label="保存済み">
+              ★
+            </span>
+          )}
+          {entry.liked && (
+            <span className="like-mark" role="img" aria-label="いいね">
+              ♥
+            </span>
+          )}
+        </span>
+      </Link>
+    </li>
+  )
+
   return (
-    <section className="list" aria-label="記事一覧">
-      <header className="pane-header">
-        <Link
-          to={{ ...route, view: null, entryId: null, original: false }}
-          className="back"
-          aria-label="フィード一覧に戻る"
-        >
-          ←
-        </Link>
-        {sidebarToggle}
-        <h2 className="pane-title">{title}</h2>
-        {search}
-        {searching ? (
-          <p className="search-status" aria-live="polite">
-            {searchStatus}
-          </p>
-        ) : (
-          <div className="toolbar">
-            <Link
-              to={{
-                ...route,
-                view,
-                entryId: null,
-                unread: !route.unread,
-                original: false,
-              }}
-              className="tool"
-              aria-current={route.unread ? 'true' : undefined}
-              title="未読のみ表示"
-            >
-              未読のみ
-            </Link>
-            <fieldset className="segmented">
-              <legend className="visually-hidden">並び順</legend>
-              {sortOrders.map(([sort, label]) => (
-                <Link
-                  key={sort}
-                  to={{ ...route, view, entryId: null, sort, original: false }}
-                  aria-current={route.sort === sort ? 'true' : undefined}
-                >
-                  {label}
-                </Link>
-              ))}
-            </fieldset>
-            <button
-              type="button"
-              className="tool"
-              aria-pressed={markOnScroll}
-              onClick={toggleMarkOnScroll}
-              title="スクロールで通り過ぎた記事を既読にする"
-            >
-              スクロールで既読
-            </button>
-            <button
-              type="button"
-              className="tool"
-              onClick={onRefresh}
-              title="更新"
-            >
-              更新
-            </button>
-            <button
-              type="button"
-              className="tool"
-              onClick={onMarkAllRead}
-              title="すべて既読 (Shift+A)"
-            >
-              すべて既読
-            </button>
-            <ViewActions view={view} route={route} />
-          </div>
-        )}
-      </header>
-      <ul className="pane-scroll entries" ref={scroller}>
-        {status === 'pending' && <li className="placeholder">読み込み中</li>}
+    <div className="list-scroll" ref={scroller}>
+      <div className="list-column">
+        {status === 'pending' && <p className="placeholder">読み込み中</p>}
         {status === 'error' && (
-          <li className="placeholder">読み込めませんでした</li>
+          <p className="placeholder">読み込めませんでした</p>
         )}
         {status === 'success' && entries.length === 0 && (
-          <li className="placeholder">
+          <p className="placeholder">
             {searching ? '見つかりませんでした' : '記事はありません'}
-          </li>
+          </p>
         )}
-        {entries.map(entry => {
-          const isSelected = entry.id === route.entryId
-          return (
-            <li key={entry.id} data-entry-id={entry.id}>
-              <Link
-                to={{ ...route, view, entryId: entry.id, original: false }}
-                replace={route.entryId !== null}
-                className="entry"
-                aria-current={isSelected ? 'true' : undefined}
-                ref={isSelected ? selected : undefined}
-              >
-                <span className="entry-meta">
-                  <FeedIcon feedId={entry.feed_id} title={entry.feed_title} />
-                  <span className="entry-feed">{entry.feed_title}</span>
-                  {entry.starred && (
-                    <span
-                      className="star-mark"
-                      role="img"
-                      aria-label="保存済み"
-                    >
-                      ★
-                    </span>
-                  )}
-                  {entry.liked && (
-                    <span className="like-mark" role="img" aria-label="いいね">
-                      ♥
-                    </span>
-                  )}
-                  <time
-                    dateTime={new Date(entry.sort_at).toISOString()}
-                    title={fullTime(entry.sort_at)}
-                  >
-                    {relativeTime(entry.sort_at, now)}
-                  </time>
-                </span>
-                <span
-                  className={entry.read ? 'entry-title' : 'entry-title unread'}
-                >
-                  {displayTitle(entry) || '(無題)'}
-                </span>
-                {entry.snippet_html && (
-                  <span
-                    className="entry-snippet"
-                    // biome-ignore lint/security/noDangerouslySetInnerHtml: the server escapes the snippet and adds only <mark>
-                    dangerouslySetInnerHTML={{ __html: entry.snippet_html }}
-                  />
-                )}
-              </Link>
-            </li>
-          )
-        })}
+        {groups.map(group => (
+          <section
+            key={group.key}
+            className="day"
+            aria-label={group.label || undefined}
+          >
+            {group.label && <h3 className="day-label">{group.label}</h3>}
+            <ul className="entries">{group.entries.map(row)}</ul>
+          </section>
+        ))}
         {hasNextPage && (
-          <li ref={sentinel} className="placeholder">
+          <div ref={sentinel} className="placeholder">
             <button type="button" className="tool" onClick={fetchNextPage}>
               さらに読み込む
             </button>
-          </li>
+          </div>
         )}
-      </ul>
-    </section>
+      </div>
+    </div>
   )
 }

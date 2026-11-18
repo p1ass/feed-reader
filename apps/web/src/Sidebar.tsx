@@ -9,7 +9,7 @@ import { FeedIcon } from './FeedIcon.tsx'
 import { Link } from './Link.tsx'
 import type { Route } from './route.ts'
 import { AddFeedButton } from './Subscriptions.tsx'
-import { useCollapsedFolders } from './storage.ts'
+import { useCollapsedFolders, useMarkOnScroll } from './storage.ts'
 import { ThemeSwitch } from './Theme.tsx'
 
 function Count({ n }: { n: number }) {
@@ -115,9 +115,29 @@ export function Sidebar({
       </div>
       <footer className="sidebar-footer">
         <AddFeedButton route={route} />
-        <ThemeSwitch />
+        <div className="settings">
+          <MarkOnScrollSetting />
+          <ThemeSwitch />
+        </div>
       </footer>
     </nav>
+  )
+}
+
+function MarkOnScrollSetting() {
+  const [enabled, setEnabled] = useMarkOnScroll()
+  return (
+    <label className="setting" title="スクロールで通り過ぎた記事を既読にする">
+      <span>スクロールで既読</span>
+      <input
+        type="checkbox"
+        role="switch"
+        className="switch"
+        checked={enabled}
+        aria-checked={enabled}
+        onChange={() => setEnabled(!enabled)}
+      />
+    </label>
   )
 }
 

@@ -72,7 +72,7 @@ function renderApp() {
 }
 
 describe('キーボードショートカット', () => {
-  it('j は最初の記事を開き、そのあとは一覧に表示された順に次の記事を開く', async () => {
+  it('j はフォーカスを移すだけで記事を開かず、o でフォーカス中の記事を開く', async () => {
     stubApi([
       summary(103, 'First post'),
       summary(101, 'Second post'),
@@ -84,7 +84,9 @@ describe('キーボードショートカット', () => {
     const user = userEvent.setup()
 
     await user.keyboard('jj')
+    expect(location.pathname).toBe('/all')
 
+    await user.keyboard('o')
     expect(location.pathname).toBe('/all/entries/101')
   })
 
@@ -128,7 +130,7 @@ describe('キーボードショートカット', () => {
     expect(location.pathname).toBe('/all/entries/101')
   })
 
-  it('j で記事を移動したあとにブラウザで戻ると一覧に戻る', async () => {
+  it('シートの中で j で記事を移動したあとにブラウザで戻ると一覧に戻る', async () => {
     stubApi([
       summary(101, 'First post'),
       summary(102, 'Second post'),
@@ -138,7 +140,9 @@ describe('キーボードショートカット', () => {
     renderApp()
     await screen.findByText('Third post')
     const user = userEvent.setup()
-    await user.keyboard('jjj')
+    await user.keyboard('jo')
+    await user.keyboard('jj')
+    expect(location.pathname).toBe('/all/entries/103')
 
     history.back()
 

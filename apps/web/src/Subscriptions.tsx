@@ -618,73 +618,89 @@ function DeleteFolderDialog({
 
 type ActionDialog = 'move' | 'unsubscribe' | 'rename' | 'delete-folder'
 
-export function ViewActions({ view, route }: { view: View; route: Route }) {
+export type ViewAction = {
+  label: string
+  danger?: boolean
+  run: () => void
+}
+
+export function useViewActions(view: View, route: Route) {
   const { data: tree } = useQuery(treeQuery)
   const [dialog, setDialog] = useState<ActionDialog | null>(null)
   const close = () => setDialog(null)
-  const action = (kind: ActionDialog, label: string, className = 'tool') => (
-    <button type="button" className={className} onClick={() => setDialog(kind)}>
-      {label}
-    </button>
-  )
+  const action = (kind: ActionDialog, label: string, danger = false) => ({
+    label,
+    danger,
+    run: () => setDialog(kind),
+  })
+  const none = { items: [] as ViewAction[], dialog: null }
   switch (view.kind) {
     case 'all':
     case 'starred':
     case 'liked':
-      return null
+      return none
     case 'feed': {
       const feed = [
         ...(tree?.folders.flatMap(f => f.feeds) ?? []),
         ...(tree?.unfiled ?? []),
       ].find(f => f.id === view.id)
-      if (!feed) return null
-      return (
-        <>
-          {action('move', 'フォルダを移動')}
-          {action('unsubscribe', '購読解除', 'tool danger-quiet')}
-          {dialog === 'move' && (
-            <MoveFeedDialog
-              feedId={feed.id}
-              folderId={feed.folder_id}
-              onClose={close}
-            />
-          )}
-          {dialog === 'unsubscribe' && (
-            <UnsubscribeDialog
-              feedId={feed.id}
-              title={feed.title}
-              route={route}
-              onClose={close}
-            />
-          )}
-        </>
-      )
+      if (!feed) return none
+      return {
+        items: [
+          action('move', 'フォルダを移動'),
+          action('unsubscribe', '購読解除', true),
+        ],
+        dialog: (
+          <>
+            {dialog === 'move' && (
+              <MoveFeedDialog
+                feedId={feed.id}
+                folderId={feed.folder_id}
+                onClose={close}
+              />
+            )}
+            {dialog === 'unsubscribe' && (
+              <UnsubscribeDialog
+                feedId={feed.id}
+                title={feed.title}
+                route={route}
+                onClose={close}
+              />
+            )}
+          </>
+        ),
+      }
     }
     case 'folder': {
       const folder = tree?.folders.find(f => f.id === view.id)
-      if (!folder) return null
-      return (
-        <>
-          {action('rename', '名前を変更')}
-          {folder.feeds.length === 0 &&
-            action('delete-folder', 'フォルダを削除', 'tool danger-quiet')}
-          {dialog === 'rename' && (
-            <RenameFolderDialog
-              folderId={folder.id}
-              name={folder.name}
-              onClose={close}
-            />
-          )}
-          {dialog === 'delete-folder' && (
-            <DeleteFolderDialog
-              folderId={folder.id}
-              name={folder.name}
-              route={route}
-              onClose={close}
-            />
-          )}
-        </>
-      )
+      if (!folder) return none
+      return {
+        items: [
+          action('rename', '名前を変更'),
+          ...(folder.feeds.length === 0
+            ? [action('delete-folder', 'フォルダを削除', true)]
+            : []),
+        ],
+        dialog: (
+          <>
+            {dialog === 'rename' && (
+              <RenameFolderDialog
+                folderId={folder.id}
+                name={folder.name}
+                onClose={close}
+              />
+            )}
+            {dialog === 'delete-folder' && (
+              <DeleteFolderDialog
+                folderId={folder.id}
+                name={folder.name}
+                route={route}
+                onClose={close}
+              />
+            )}
+          </>
+        ),
+      }
     }
   }
 }
