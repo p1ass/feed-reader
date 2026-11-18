@@ -1,6 +1,7 @@
 import { Feed, type FetchStatus } from '@feed-reader/shared'
 import type { ParsedEntry } from './feed/parse.ts'
 import { type Crawler, fetchFeed } from './fetch-feed.ts'
+import { derivePreview, PREVIEW_VERSION } from './preview.ts'
 import { type FetchOutcome, schedule } from './schedule.ts'
 
 export const DueFeed = Feed.pick({
@@ -90,7 +91,7 @@ export async function saveOutcome(
   const siteUrl = outcome.kind === 'ok' ? outcome.feed.siteUrl : null
   await db.batch([
     ...entries.map(entry => {
-      const upsert = entryUpsert(feed.id, entry, now)
+      const upsert = entryUpsert(feed.id, entry, siteUrl, now)
       return db.prepare(upsert.sql).bind(...upsert.params)
     }),
     db
@@ -112,11 +113,22 @@ export async function saveOutcome(
   ])
 }
 
-export function entryUpsert(feedId: number, entry: ParsedEntry, now: number) {
+const feedBodyShown = 'content_ja_html IS NULL AND fulltext_html IS NULL'
+
+export function entryUpsert(
+  feedId: number,
+  entry: ParsedEntry,
+  siteUrl: string | null,
+  now: number,
+) {
+  const preview = derivePreview(entry.contentHtml, entry.url ?? siteUrl)
   return {
-    sql: `INSERT INTO entries (feed_id, guid, url, title, author, published_at, content_html, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (feed_id, guid) DO UPDATE SET url = excluded.url, title = excluded.title, author = excluded.author, published_at = excluded.published_at, content_html = excluded.content_html
+    sql: `INSERT INTO entries (feed_id, guid, url, title, author, published_at, content_html, excerpt, thumbnail_url, preview_version, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (feed_id, guid) DO UPDATE SET url = excluded.url, title = excluded.title, author = excluded.author, published_at = excluded.published_at, content_html = excluded.content_html,
+  excerpt = CASE WHEN ${feedBodyShown} THEN excluded.excerpt ELSE excerpt END,
+  thumbnail_url = CASE WHEN ${feedBodyShown} THEN excluded.thumbnail_url ELSE thumbnail_url END,
+  preview_version = CASE WHEN ${feedBodyShown} THEN excluded.preview_version ELSE preview_version END
 WHERE (url, title, author, published_at, content_html) IS NOT (excluded.url, excluded.title, excluded.author, excluded.published_at, excluded.content_html)`,
     params: [
       feedId,
@@ -126,6 +138,9 @@ WHERE (url, title, author, published_at, content_html) IS NOT (excluded.url, exc
       entry.author,
       entry.publishedAt,
       entry.contentHtml,
+      preview.excerpt,
+      preview.thumbnail_url,
+      PREVIEW_VERSION,
       now,
     ],
   }

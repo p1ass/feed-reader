@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { type AccessEnv, requireAccess } from './access.ts'
 import { createCrawler } from './fetch-feed.ts'
 import { pollDueFeeds } from './poll.ts'
+import { BACKFILL_LIMIT, backfillPreviews } from './preview.ts'
 import { enrichRoutes } from './routes/enrich.ts'
 import { iconRoutes } from './routes/icons.ts'
 import { readerRoutes } from './routes/reader.ts'
@@ -35,9 +36,16 @@ export default {
   fetch: app.fetch,
   async scheduled(_controller, env, ctx) {
     ctx.waitUntil(
-      pollDueFeeds(env.DB, crawlerFor(env.USER_AGENT), Date.now).then(summary =>
-        console.log('poll', JSON.stringify(summary)),
-      ),
+      (async () => {
+        const polled = await pollDueFeeds(
+          env.DB,
+          crawlerFor(env.USER_AGENT),
+          Date.now,
+        )
+        console.log('poll', JSON.stringify(polled))
+        const backfilled = await backfillPreviews(env.DB, BACKFILL_LIMIT)
+        console.log('preview backfill', JSON.stringify(backfilled))
+      })(),
     )
   },
 } satisfies ExportedHandler<Env>
