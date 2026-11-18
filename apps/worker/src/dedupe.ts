@@ -126,7 +126,7 @@ async function holdersOf(db: D1Database, canonicals: string[]) {
   const { results } = await db
     .prepare(
       `SELECT e.id, e.feed_id, f.is_aggregator, e.canonical_url
-FROM entries e JOIN feeds f ON f.id = e.feed_id
+FROM entries e INDEXED BY entries_canonical_url JOIN feeds f ON f.id = e.feed_id
 WHERE e.canonical_url IN (SELECT value FROM json_each(?)) AND e.canonical_version = ?`,
     )
     .bind(JSON.stringify(canonicals), CANONICAL_URL_VERSION)
@@ -143,7 +143,7 @@ export async function backfillCanonicalUrls(db: D1Database, limit: number) {
     .prepare(
       `SELECT e.id, e.feed_id, e.url, f.is_aggregator
 FROM entries e JOIN feeds f ON f.id = e.feed_id
-WHERE e.canonical_version < ? ORDER BY e.id LIMIT ?`,
+WHERE e.canonical_version < ? ORDER BY e.canonical_version, e.id LIMIT ?`,
     )
     .bind(CANONICAL_URL_VERSION, limit)
     .all()
