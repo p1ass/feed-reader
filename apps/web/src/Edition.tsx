@@ -12,6 +12,7 @@ import { Deck } from './Deck.tsx'
 import { FrontPage, frontLayouts } from './FrontPage.tsx'
 import { useKeys } from './keys.ts'
 import { markPassedRead, useSetEntryState } from './queries.ts'
+import type { Route } from './route.ts'
 import {
   type DecisionKind,
   decide,
@@ -138,11 +139,13 @@ function EndScreen({
 function FrontPages({
   session,
   active,
-  onOpen,
+  route,
+  view,
 }: {
   session: Session
   active: boolean
-  onOpen: (id: EntryId) => void
+  route: Route
+  view: View
 }) {
   const wide = useIsWide()
   const layout = wide ? frontLayouts.wide : frontLayouts.narrow
@@ -180,10 +183,11 @@ function FrontPages({
     <FrontPage
       edition={{ ...edition.data, stories }}
       active={active}
+      route={route}
+      view={view}
       number={session.page + 1}
       headlines={layout.headlines}
       canGoBack={session.page > 0}
-      onOpen={story => onOpen(story.id)}
       onNext={next}
       onBack={() => editionSessions.back(session.view)}
     />
@@ -192,10 +196,12 @@ function FrontPages({
 
 export function EditionView({
   view,
+  route,
   active,
   onOpen,
 }: {
   view: View
+  route: Route
   active: boolean
   onOpen: (id: EntryId) => void
 }) {
@@ -308,7 +314,12 @@ export function EditionView({
             onOpen={() => onOpen(card.id)}
           />
         ) : (
-          <FrontPages session={session} active={active} onOpen={onOpen} />
+          <FrontPages
+            session={session}
+            active={active}
+            route={route}
+            view={view}
+          />
         )}
       </div>
     </div>

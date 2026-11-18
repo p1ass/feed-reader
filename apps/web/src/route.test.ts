@@ -124,6 +124,33 @@ describe('URLと画面の対応', () => {
     expect(parseRoute(new URL(href, origin))).toEqual(route)
   })
 
+  it('今日の号の URL を開くと同じモードの画面になり、同じ URL に戻せる', () => {
+    const route = parseRoute(new URL('/folder/5?mode=edition', origin))
+
+    expect(route.mode).toBe('edition')
+    expect(routeHref(route)).toBe('/folder/5?mode=edition')
+  })
+
+  it('モードを指定しないビューの URL は、最後に今日の号を選んでいても一覧で開く', () => {
+    localStorage.setItem('feed-reader:mode', 'edition')
+
+    expect(parseRoute(new URL('/all', origin)).mode).toBe('list')
+  })
+
+  it('トップの URL は最後に選択したモードで開く', () => {
+    navigate({
+      view: { kind: 'all' },
+      entryId: null,
+      mode: 'edition',
+      unread: false,
+      sort: 'newest',
+      original: false,
+      q: '',
+    })
+
+    expect(parseRoute(new URL('/', origin)).mode).toBe('edition')
+  })
+
   it('選択した並び順を記憶し、並び順を指定しないリンクもその並び順で開く', () => {
     navigate({
       view: { kind: 'all' },

@@ -1,8 +1,10 @@
 import type { Edition, EditionStory } from '@feed-reader/shared/edition'
-import { displayTitle } from '@feed-reader/shared/reader'
+import { displayTitle, type View } from '@feed-reader/shared/reader'
 import type { CSSProperties } from 'react'
 import { FeedIcon } from './FeedIcon.tsx'
 import { useKeys } from './keys.ts'
+import { Link } from './Link.tsx'
+import type { Route } from './route.ts'
 import { clockTime, dayLabel, useNow } from './time.ts'
 
 export type FrontLayout = { size: number; headlines: number }
@@ -18,11 +20,11 @@ type Tier = (typeof tiers)[number]
 function Story({
   story,
   tier,
-  onOpen,
+  to,
 }: {
   story: EditionStory
   tier: Tier
-  onOpen: () => void
+  to: Route
 }) {
   const now = useNow()
   const title = displayTitle(story) || '(無題)'
@@ -44,9 +46,9 @@ function Story({
         </div>
       )}
       <h3 className="story-title">
-        <button type="button" className="story-open" onClick={onOpen}>
+        <Link to={to} className="story-open">
           {title}
-        </button>
+        </Link>
       </h3>
       <p className="story-by">
         <FeedIcon feedId={story.feed_id} title={story.feed_title} />
@@ -71,19 +73,21 @@ function basisLabel(edition: Edition) {
 export function FrontPage({
   edition,
   active,
+  route,
+  view,
   number,
   headlines,
   canGoBack,
-  onOpen,
   onNext,
   onBack,
 }: {
   edition: Edition
   active: boolean
+  route: Route
+  view: View
   number: number
   headlines: number
   canGoBack: boolean
-  onOpen: (story: EditionStory) => void
   onNext: () => void
   onBack: () => void
 }) {
@@ -96,6 +100,12 @@ export function FrontPage({
     },
     active,
   )
+  const to = (story: EditionStory): Route => ({
+    ...route,
+    view,
+    entryId: story.id,
+    original: false,
+  })
   const [lead, ...rest] = edition.stories
   const second = rest.slice(0, headlines - 1)
   const small = rest.slice(headlines - 1)
@@ -107,26 +117,16 @@ export function FrontPage({
         <span className="front-basis">{basisLabel(edition)}</span>
       </header>
       <div className="front-top">
-        {lead && <Story story={lead} tier="lead" onOpen={() => onOpen(lead)} />}
+        {lead && <Story story={lead} tier="lead" to={to(lead)} />}
         <div className="front-second">
           {second.map(story => (
-            <Story
-              key={story.id}
-              story={story}
-              tier="second"
-              onOpen={() => onOpen(story)}
-            />
+            <Story key={story.id} story={story} tier="second" to={to(story)} />
           ))}
         </div>
       </div>
       <div className="front-small">
         {small.map(story => (
-          <Story
-            key={story.id}
-            story={story}
-            tier="small"
-            onOpen={() => onOpen(story)}
-          />
+          <Story key={story.id} story={story} tier="small" to={to(story)} />
         ))}
       </div>
       <footer className="front-foot">

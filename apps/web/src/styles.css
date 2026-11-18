@@ -1450,6 +1450,8 @@ label.candidate:has(:checked) {
 
 .entry > .feed-icon {
   grid-area: icon;
+  align-self: start;
+  margin-block-start: 0.2rem;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1793,7 +1795,8 @@ label.candidate:has(:checked) {
 .deck {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  justify-content: center;
+  gap: 1rem;
   flex: 1;
   min-block-size: 0;
 }
@@ -1802,9 +1805,8 @@ label.candidate:has(:checked) {
   position: relative;
   display: grid;
   place-items: center;
-  flex: 1;
+  flex: 0 1 auto;
   min-block-size: 0;
-  container-type: size;
 }
 
 .deck-card,
@@ -2019,16 +2021,17 @@ label.candidate:has(:checked) {
 
 .story {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  align-content: start;
   gap: 0.35rem;
   min-block-size: 0;
   overflow: hidden;
 }
 
 .story-open {
-  all: unset;
-  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
 }
 
 .story-open::after {
@@ -2086,10 +2089,9 @@ label.candidate:has(:checked) {
 }
 
 .story-excerpt {
-  display: -webkit-box;
+  max-block-size: round(down, 100%, 1lh);
   margin: 0;
   overflow: hidden;
-  -webkit-box-orient: vertical;
   color: light-dark(#3a3a40, #c8c8cf);
   font-size: 0.85rem;
   line-height: 1.7;
@@ -2139,8 +2141,6 @@ label.candidate:has(:checked) {
 }
 
 .story.lead .story-excerpt {
-  -webkit-line-clamp: 5;
-  line-clamp: 5;
   font-size: 0.9rem;
 }
 
@@ -2160,8 +2160,6 @@ label.candidate:has(:checked) {
 }
 
 .story.second .story-excerpt {
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
   font-size: 0.8rem;
 }
 
@@ -2179,8 +2177,8 @@ label.candidate:has(:checked) {
 }
 
 .story.small .story-title {
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   font-size: calc(0.88rem + 0.12rem * var(--score));
 }
 
@@ -2377,7 +2375,7 @@ label.candidate:has(:checked) {
   }
 
   .entry-feed {
-    display: none;
+    max-inline-size: 42%;
   }
 
   .list-column {
@@ -2411,16 +2409,12 @@ label.candidate:has(:checked) {
     inline-size: 100%;
     block-size: auto;
     aspect-ratio: 16 / 9;
-    max-block-size: 34cqh;
+    max-block-size: 28dvh;
+    order: -1;
   }
 
   .deck-title {
     font-size: 1.3rem;
-  }
-
-  .deck-excerpt {
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
   }
 
   .deck-actions {
@@ -2440,12 +2434,13 @@ label.candidate:has(:checked) {
   }
 
   .front {
+    grid-template-rows: auto minmax(0, 1.2fr) minmax(0, 1fr) auto;
     padding: 0.75rem 0.85rem 0.5rem;
   }
 
   .front-top {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr);
   }
 
   .story.lead {
@@ -2460,9 +2455,8 @@ label.candidate:has(:checked) {
     font-size: calc(1.3rem + 0.3rem * var(--score));
   }
 
-  .story.lead .story-excerpt {
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+  .story:not(.lead) .story-by time {
+    display: none;
   }
 
   .front-second {
