@@ -1438,6 +1438,15 @@ label.candidate:has(:checked) {
   cursor: pointer;
 }
 
+.settings-link {
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+}
+
+.settings-link > span {
+  color: var(--fg-muted);
+}
+
 .theme-switch {
   display: grid;
   gap: 0.35rem;
@@ -1680,6 +1689,88 @@ label.candidate:has(:checked) {
 .icon-button:active {
   scale: 0.96;
   background: var(--fill-strong);
+}
+
+.folder-order[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.folder-order-list {
+  display: grid;
+  flex: 0 1 auto;
+  gap: 2px;
+  min-block-size: 0;
+  margin: 0 -0.5rem;
+  padding: 0.25rem 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.folder-order-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-block-size: 2.75rem;
+  padding-inline-end: 0.25rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  scroll-margin-block: 0.25rem;
+}
+
+.folder-order-list[data-dragging] .folder-order-row {
+  transition: translate 180ms var(--ease-out);
+}
+
+.folder-order-list[data-dragging] .folder-order-row[data-lifted] {
+  z-index: 1;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--separator),
+    0 8px 24px -8px light-dark(rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.7));
+  transition: box-shadow var(--dur-hover) ease;
+}
+
+.folder-order-handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  color: var(--fg-muted);
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:root[data-folder-dragging],
+:root[data-folder-dragging] * {
+  cursor: grabbing;
+}
+
+.folder-order-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-order-row .icon-button {
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+
+.folder-order-row .icon-button[aria-disabled="true"] {
+  opacity: 0.3;
+  cursor: default;
 }
 
 .sheet-steps {

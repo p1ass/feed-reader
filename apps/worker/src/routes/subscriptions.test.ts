@@ -3,6 +3,7 @@ import { Discovery, SubscribeResult } from '@feed-reader/shared/subscriptions'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createCrawler } from '../fetch-feed.ts'
 import { d1, migratedSqlite } from '../testing/d1.ts'
+import { readerRoutes } from './reader.ts'
 import { subscriptionRoutes } from './subscriptions.ts'
 
 const UA = 'test-reader/1.0 (+https://example.test)'
@@ -393,5 +394,87 @@ describe('フォルダの削除 DELETE /folders/:id', () => {
     expect(res.status).toBe(409)
     expect(await res.json()).toEqual({ kind: 'not-empty' })
     expect(sqlite.prepare('SELECT id FROM folders').all()).toEqual([{ id: 1 }])
+  })
+})
+
+describe('フォルダの並び替え PUT /folders/order', () => {
+  async function treeFolderNames() {
+    const res = await readerRoutes().request('/tree', undefined, {
+      DB: d1(sqlite),
+    })
+    const tree = (await res.json()) as { folders: { name: string }[] }
+    return tree.folders.map(folder => folder.name)
+  }
+
+  it('指定した順序を保存し、ツリーのフォルダがその順序で返る', async () => {
+    sqlite.exec(`
+      INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1), (3, 'Blog', 2);
+    `)
+
+    const res = await request('/folders/order', send('PUT', { ids: [3, 1, 2] }))
+
+    expect(res.status).toBe(204)
+    expect(await treeFolderNames()).toEqual(['Blog', 'Tech', 'News'])
+  })
+
+  it('同じ順序を 2 回送っても結果は変わらない', async () => {
+    sqlite.exec(`
+      INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1);
+    `)
+
+    await request('/folders/order', send('PUT', { ids: [2, 1] }))
+    const res = await request('/folders/order', send('PUT', { ids: [2, 1] }))
+
+    expect(res.status).toBe(204)
+    expect(await treeFolderNames()).toEqual(['News', 'Tech'])
+  })
+
+  it('既存のフォルダが欠けた一覧は拒否し、順序を変更しない', async () => {
+    sqlite.exec(`
+      INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1), (3, 'Blog', 2);
+    `)
+
+    const res = await request('/folders/order', send('PUT', { ids: [3, 1] }))
+
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ kind: 'folders-changed' })
+    expect(await treeFolderNames()).toEqual(['Tech', 'News', 'Blog'])
+  })
+
+  it('存在しないフォルダを含む一覧は件数が合っていても拒否し、順序を変更しない', async () => {
+    sqlite.exec(`
+      INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1);
+    `)
+
+    const res = await request('/folders/order', send('PUT', { ids: [2, 99] }))
+
+    expect(res.status).toBe(409)
+    expect(await treeFolderNames()).toEqual(['Tech', 'News'])
+  })
+
+  it('重複を含む一覧は件数が合っていても拒否し、順序を変更しない', async () => {
+    sqlite.exec(`
+      INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1), (3, 'Blog', 2);
+    `)
+
+    const res = await request('/folders/order', send('PUT', { ids: [3, 3, 1] }))
+
+    expect(res.status).toBe(409)
+    expect(await treeFolderNames()).toEqual(['Tech', 'News', 'Blog'])
+  })
+
+  it('並び替えた後に作成したフォルダは末尾に並ぶ', async () => {
+    sqlite.exec(`
+      INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1);
+      INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES (5, 1, 'https://a.example/feed', 'A', 0);
+    `)
+    await request('/folders/order', send('PUT', { ids: [2, 1] }))
+
+    await request(
+      '/feeds/5',
+      send('PATCH', { folder: { kind: 'new', name: 'Later' } }),
+    )
+
+    expect(await treeFolderNames()).toEqual(['News', 'Tech', 'Later'])
   })
 })

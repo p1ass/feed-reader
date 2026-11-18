@@ -115,7 +115,7 @@ export function Sidebar({
       </div>
       <footer className="sidebar-footer">
         <AddFeedButton route={route} />
-        <SettingsButton />
+        <SettingsButton canReorderFolders={(tree?.folders.length ?? 0) > 1} />
       </footer>
     </nav>
   )
