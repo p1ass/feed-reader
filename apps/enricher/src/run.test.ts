@@ -33,8 +33,8 @@ const noFullText: RunDeps['fullText'] = async () => ({
   reason: 'test',
 })
 
-describe('run', () => {
-  it('translates the title and body of an English entry published within the translation window', async () => {
+describe('補完の実行 run', () => {
+  it('翻訳の対象期間内に公開された英語の記事はタイトルと本文を翻訳する', async () => {
     const worker = fakeWorker([
       [
         {
@@ -73,7 +73,7 @@ describe('run', () => {
     })
   })
 
-  it('leaves an English entry older than the translation window untranslated', async () => {
+  it('翻訳の対象期間より古い英語の記事は翻訳しない', async () => {
     const worker = fakeWorker([
       [
         {
@@ -112,7 +112,7 @@ describe('run', () => {
     })
   })
 
-  it('leaves a Japanese entry untranslated', async () => {
+  it('日本語の記事は翻訳しない', async () => {
     const worker = fakeWorker([
       [
         {
@@ -151,7 +151,7 @@ describe('run', () => {
     })
   })
 
-  it('embeds the Japanese translation of a translated entry', async () => {
+  it('翻訳した記事は日本語の訳文を埋め込みにする', async () => {
     const embedded: string[] = []
     const worker = fakeWorker([
       [
@@ -192,7 +192,7 @@ describe('run', () => {
     ])
   })
 
-  it('reports how many entries it processed once the queue is drained', async () => {
+  it('待ちの記事がなくなると処理した件数を返す', async () => {
     const worker = fakeWorker([
       [
         {
@@ -235,7 +235,7 @@ describe('run', () => {
     expect(result).toEqual({ processed: 2, reason: 'drained' })
   })
 
-  it('retries a title the model echoes back without the title in the context', async () => {
+  it('モデルがタイトルを英語のまま返したら、文脈からタイトルを外して翻訳し直す', async () => {
     const worker = fakeWorker([
       [
         {
@@ -272,7 +272,7 @@ describe('run', () => {
     expect(worker.completed.get(1)?.title_ja).toBe('やく:Go Turns 17')
   })
 
-  it('asks to keep names from the article in English when translating the title', async () => {
+  it('タイトルを翻訳するとき、記事中の名前は英語のまま残すよう頼む', async () => {
     const requests: { source: string; context: string }[] = []
     const worker = fakeWorker([
       [
@@ -315,7 +315,7 @@ describe('run', () => {
     })
   })
 
-  it('reports a failing entry to the worker and still completes the next one', async () => {
+  it('失敗した記事は Worker に失敗を報告し、次の記事は完了させる', async () => {
     const worker = fakeWorker([
       [
         {
@@ -362,7 +362,7 @@ describe('run', () => {
     expect([...worker.completed.keys()]).toEqual([2])
   })
 
-  it('stops leasing once the entry cap is reached', async () => {
+  it('処理件数の上限に達すると記事を借りるのをやめる', async () => {
     const worker = fakeWorker([
       [
         {
