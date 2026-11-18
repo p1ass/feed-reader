@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useEffect } from 'react'
+import { EditionView } from './Edition.tsx'
 import { EntryList } from './EntryList.tsx'
 import { startEmbedder, useEmbedder } from './embedder.ts'
 import { MainHeader } from './Header.tsx'
@@ -55,7 +56,7 @@ export function App() {
   const view = route.view ?? allView
   const { data: tree } = useQuery(treeQuery)
   const searching = route.q !== ''
-  const listing = true
+  const listing = route.mode === 'list' || searching
   const list = useInfiniteQuery({
     ...entriesQuery(view, route.unread, route.sort),
     enabled: listing && !searching,
@@ -150,20 +151,29 @@ export function App() {
             }
             onMarkAllRead={markAllRead}
           />
-          <EntryList
-            key={`${viewPath(view)}:${route.unread}:${route.sort}`}
-            view={view}
-            route={route}
-            entries={entries}
-            searching={searching}
-            status={
-              searching ? (results ? 'success' : keyword.status) : list.status
-            }
-            hasNextPage={!searching && list.hasNextPage}
-            fetchNextPage={() => {
-              if (!list.isFetchingNextPage) void list.fetchNextPage()
-            }}
-          />
+          {listing ? (
+            <EntryList
+              key={`${viewPath(view)}:${route.unread}:${route.sort}`}
+              view={view}
+              route={route}
+              entries={entries}
+              searching={searching}
+              status={
+                searching ? (results ? 'success' : keyword.status) : list.status
+              }
+              hasNextPage={!searching && list.hasNextPage}
+              fetchNextPage={() => {
+                if (!list.isFetchingNextPage) void list.fetchNextPage()
+              }}
+            />
+          ) : (
+            <EditionView
+              key={viewPath(view)}
+              view={view}
+              active={!sheetOpen}
+              onOpen={open}
+            />
+          )}
         </div>
         {route.entryId !== null && (
           <Sheet
