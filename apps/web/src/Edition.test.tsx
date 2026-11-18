@@ -1,5 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
@@ -206,7 +213,10 @@ describe('今日の号のデッキ', () => {
     await screen.findByRole('heading', { name: 'First post' })
     const user = userEvent.setup()
     await user.keyboard('{Enter}')
-    await screen.findByRole('button', { name: /保存/, pressed: false })
+    within(await screen.findByRole('region', { name: '記事の操作' })).getByRole(
+      'button',
+      { name: /保存/, pressed: false },
+    )
     await waitFor(() => expect(statePuts(sent, 1)).toEqual([{ read: true }]))
 
     await user.keyboard('s')
