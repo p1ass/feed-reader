@@ -29,6 +29,33 @@ describe('記事の抜粋とサムネイル derivePreview', () => {
     )
   })
 
+  it('幅か高さの属性が 100 未満の画像を無視して次の画像をサムネイルにする', () => {
+    const preview = derivePreview(
+      '<img src="https://a.example/icon.png" width="30" height="300"><img src="https://a.example/badge.png" width="300" height="99"><img src="https://a.example/photo.jpg" width="100" height="100">',
+      'https://a.example/posts/1',
+    )
+
+    expect(preview.thumbnail_url).toBe('https://a.example/photo.jpg')
+  })
+
+  it('幅が割合で指定された画像はサムネイルに採用する', () => {
+    const preview = derivePreview(
+      '<img src="https://a.example/wide.jpg" width="50%">',
+      'https://a.example/posts/1',
+    )
+
+    expect(preview.thumbnail_url).toBe('https://a.example/wide.jpg')
+  })
+
+  it('サイズの属性がなくてもアバターの配信元の画像はサムネイルにしない', () => {
+    const preview = derivePreview(
+      '<img src="https://secure.gravatar.com/avatar/abc?s=30"><img src="https://cdn.profile-image.st-hatena.com/users/a/profile.png"><img src="https://avatars.githubusercontent.com/u/1"><img src="https://a.example/photo.jpg">',
+      'https://a.example/posts/1',
+    )
+
+    expect(preview.thumbnail_url).toBe('https://a.example/photo.jpg')
+  })
+
   it('相対パスの画像は記事の URL を基準に絶対 URL へ変換する', () => {
     const preview = derivePreview(
       "<p>本文</p><img src='../images/cover.png'>",

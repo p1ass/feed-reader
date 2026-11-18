@@ -25,6 +25,18 @@ function excerptOf(html: string) {
   return `${chars.slice(0, EXCERPT_LENGTH).join('').trimEnd()}…`
 }
 
+const MIN_THUMBNAIL_PX = 100
+const avatarHosts =
+  /(^|\.)(gravatar\.com|avatars\.githubusercontent\.com|profile-image\.st-hatena\.com|favicon\.st-hatena\.com)$/
+
+function isUndersized(value: string | null) {
+  return (
+    value !== null &&
+    /^\d+(px)?$/.test(value.trim()) &&
+    Number.parseInt(value, 10) < MIN_THUMBNAIL_PX
+  )
+}
+
 const imgTag = /<img\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi
 const attribute =
   /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
@@ -49,7 +61,14 @@ function thumbnailOf(html: string, base: string | null) {
       width: attrs.get('width') ?? null,
       height: attrs.get('height') ?? null,
     }
-    if (!isTrackingPixel(size, src)) return src.href
+    if (
+      isTrackingPixel(size, src) ||
+      isUndersized(size.width) ||
+      isUndersized(size.height) ||
+      avatarHosts.test(src.hostname)
+    )
+      continue
+    return src.href
   }
   return null
 }
