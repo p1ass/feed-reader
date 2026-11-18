@@ -198,8 +198,16 @@ describe('PUT /entries/:id/state で既読とスターを切り替える', () =>
       send('PUT', { read: true }),
     )
 
-    expect(EntryState.parse(starred)).toEqual({ read: false, starred: true, liked: false })
-    expect(EntryState.parse(read)).toEqual({ read: true, starred: true, liked: false })
+    expect(EntryState.parse(starred)).toEqual({
+      read: false,
+      starred: true,
+      liked: false,
+    })
+    expect(EntryState.parse(read)).toEqual({
+      read: true,
+      starred: true,
+      liked: false,
+    })
   })
 
   it('スターを外すまでスター付きのビューに記事が出る', async () => {
