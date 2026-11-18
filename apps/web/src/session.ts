@@ -7,7 +7,7 @@ import {
 import { useSyncExternalStore } from 'react'
 import { z } from 'zod'
 
-export const decisionKinds = ['skip', 'save', 'like'] as const
+const decisionKinds = ['skip', 'save', 'like'] as const
 export type DecisionKind = (typeof decisionKinds)[number]
 
 const Decision = z.object({
@@ -34,7 +34,7 @@ const decisionPatch = {
   like: { liked: true, read: true },
 } as const satisfies Record<DecisionKind, EntryStatePatch>
 
-export function decide(entry: EntrySummary, kind: DecisionKind) {
+function decide(entry: EntrySummary, kind: DecisionKind) {
   const patch: Partial<EntryState> = decisionPatch[kind]
   const prior: Partial<EntryState> = {}
   for (const key of ['read', 'starred', 'liked'] as const) {
@@ -106,11 +106,15 @@ export const editionSessions = {
       page: 0,
     })
   },
-  discard(view: string) {
-    save(view, null)
-  },
-  record(view: string, decision: Decision) {
-    update(view, s => ({ ...s, decisions: [...s.decisions, decision] }))
+  decideNext(view: string, kind: DecisionKind) {
+    const session = load(view)
+    if (!session) return null
+    const settled = settledIds(session)
+    const entry = session.entries.find(e => !settled.has(e.id))
+    if (!entry) return null
+    const { patch, decision } = decide(entry, kind)
+    save(view, { ...session, decisions: [...session.decisions, decision] })
+    return { id: entry.id, patch }
   },
   undo(view: string) {
     const last = load(view)?.decisions.at(-1)

@@ -6,6 +6,20 @@ let lastInput: 'key' | 'pointer' = 'pointer'
 document.addEventListener('keydown', () => (lastInput = 'key'), true)
 document.addEventListener('pointerdown', () => (lastInput = 'pointer'), true)
 
+document.addEventListener(
+  'click',
+  ({ target }) => {
+    if (
+      lastInput === 'pointer' &&
+      target instanceof HTMLInputElement &&
+      (target.type === 'radio' || target.type === 'checkbox')
+    )
+      // ラベルのクリックでは click の後にフォーカスが入る
+      setTimeout(() => target.blur())
+  },
+  true,
+)
+
 const openPopovers = new Set<EventTarget>()
 document.addEventListener(
   'toggle',

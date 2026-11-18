@@ -618,7 +618,7 @@ function DeleteFolderDialog({
 
 type ActionDialog = 'move' | 'unsubscribe' | 'rename' | 'delete-folder'
 
-export type ViewAction = {
+type ViewAction = {
   label: string
   danger?: boolean
   run: () => void

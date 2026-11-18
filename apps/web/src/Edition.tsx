@@ -1,10 +1,5 @@
 import type { EntryId } from '@feed-reader/shared'
-import {
-  displayTitle,
-  type EntrySummary,
-  type View,
-  viewPath,
-} from '@feed-reader/shared/reader'
+import { displayTitle, type View, viewPath } from '@feed-reader/shared/reader'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { api } from './api.ts'
@@ -15,7 +10,6 @@ import { markPassedRead, useSetEntryState } from './queries.ts'
 import type { Route } from './route.ts'
 import {
   type DecisionKind,
-  decide,
   editionSessions,
   isDone,
   type Session,
@@ -115,7 +109,9 @@ function EndScreen({
           <ul className="edition-kept" aria-label="保存といいねをした記事">
             {kept.map(e => (
               <li key={e.id}>
-                <span aria-hidden="true">{e.liked ? '♥' : '★'}</span>
+                <span aria-hidden="true" data-liked={e.liked || undefined}>
+                  {e.liked ? '♥' : '★'}
+                </span>
                 {displayTitle(e) || '(無題)'}
               </li>
             ))}
@@ -232,10 +228,9 @@ export function EditionView({
   const card = session.entries.find(e => !settled.has(e.id))
   const lastDecision = session.decisions.at(-1)
 
-  const onDecide = (entry: EntrySummary) => (kind: DecisionKind) => {
-    const { patch, decision } = decide(entry, kind)
-    editionSessions.record(key, decision)
-    setState({ id: entry.id, patch })
+  const onDecide = (kind: DecisionKind) => {
+    const decided = editionSessions.decideNext(key, kind)
+    if (decided) setState(decided)
   }
   const undo = () => {
     const last = editionSessions.undo(key)
@@ -275,7 +270,7 @@ export function EditionView({
                 <input
                   type="radio"
                   name="edition-size"
-                  checked={session.size === n}
+                  checked={size === n}
                   onChange={() => {
                     setSize(n)
                     startSession(n)
@@ -309,7 +304,7 @@ export function EditionView({
             entry={card}
             active={active}
             canUndo={lastDecision !== undefined}
-            onDecide={onDecide(card)}
+            onDecide={onDecide}
             onUndo={undo}
             onOpen={() => onOpen(card.id)}
           />
