@@ -22,6 +22,17 @@ function applyTheme(theme: Theme) {
   document
     .querySelector('meta[name="color-scheme"]')
     ?.setAttribute('content', theme === 'system' ? 'light dark' : theme)
+  for (const meta of document.querySelectorAll<HTMLMetaElement>(
+    'meta[name="theme-color"]',
+  )) {
+    const scheme = meta.dataset.scheme
+    meta.media =
+      theme === 'system'
+        ? `(prefers-color-scheme: ${scheme})`
+        : scheme === theme
+          ? 'all'
+          : 'not all'
+  }
   try {
     if (theme === 'system') localStorage.removeItem(storageKey)
     else localStorage.setItem(storageKey, theme)

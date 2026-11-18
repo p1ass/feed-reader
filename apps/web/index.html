@@ -4,18 +4,21 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)" data-scheme="light" />
+    <meta name="theme-color" content="#0c0d10" media="(prefers-color-scheme: dark)" data-scheme="dark" />
     <script>
       try {
         const theme = localStorage.getItem('feed-reader:theme')
         if (theme === 'light' || theme === 'dark') {
           document.documentElement.dataset.theme = theme
           document.querySelector('meta[name="color-scheme"]').content = theme
+          for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+            meta.media = meta.dataset.scheme === theme ? 'all' : 'not all'
+          }
         }
       } catch {}
     </script>
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0c0d10" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
