@@ -1,3 +1,5 @@
+import { isTrackingPixel } from '@feed-reader/shared/tracking'
+
 const blockedElements = [
   'script',
   'style',
@@ -20,9 +22,6 @@ const foreignElements = [
   { name: 'math', namespace: 'http://www.w3.org/1998/Math/MathML' },
 ]
 const blockedAttributes = ['style', 'class', 'id']
-
-const trackerHosts =
-  /(^|\.)(feedburner\.com|doubleclick\.net|google-analytics\.com|googletagmanager\.com|stats\.wp\.com|pixel\.wp\.com|feedsportal\.com|scorecardresearch\.com|quantserve\.com|analytics\.twitter\.com|facebook\.com|mf\.feeds\.reuters\.com)$/
 
 type NativeSanitizerConfig = {
   removeElements: (string | { name: string; namespace: string })[]
@@ -66,14 +65,6 @@ function absolute(raw: string, base: string | null) {
   }
 }
 
-function isTrackingPixel(img: HTMLImageElement, src: URL) {
-  const tiny = (attr: string) => {
-    const value = img.getAttribute(attr)
-    return value !== null && Number.parseInt(value, 10) <= 1
-  }
-  return tiny('width') || tiny('height') || trackerHosts.test(src.hostname)
-}
-
 function rewrite(doc: Document, base: string | null) {
   for (const a of doc.querySelectorAll('a')) {
     const raw = a.getAttribute('href')
@@ -86,7 +77,16 @@ function rewrite(doc: Document, base: string | null) {
   for (const img of doc.querySelectorAll('img')) {
     const raw = img.getAttribute('src')
     const src = raw ? absolute(raw, base) : null
-    if (!src || isTrackingPixel(img, src)) {
+    if (
+      !src ||
+      isTrackingPixel(
+        {
+          width: img.getAttribute('width'),
+          height: img.getAttribute('height'),
+        },
+        src,
+      )
+    ) {
       img.remove()
       continue
     }
