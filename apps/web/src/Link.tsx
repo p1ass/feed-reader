@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode, Ref } from 'react'
+import type { ComponentProps, MouseEvent } from 'react'
 import { navigate, type Route, routeHref } from './route.ts'
 
 export function Link({
@@ -6,15 +6,10 @@ export function Link({
   replace,
   children,
   ...rest
-}: {
+}: Omit<ComponentProps<'a'>, 'href' | 'onClick'> & {
   to: Route
   replace?: boolean
-  ref?: Ref<HTMLAnchorElement>
-  children: ReactNode
-  className?: string
-  'aria-current'?: 'page' | 'true' | undefined
-  'aria-label'?: string
-  title?: string
+  'data-read'?: boolean
 }) {
   const onClick = (e: MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)

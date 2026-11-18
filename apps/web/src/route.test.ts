@@ -11,6 +11,7 @@ describe('URLと画面の対応', () => {
       {
         view: null,
         entryId: null,
+        mode: 'list',
         unread: false,
         sort: 'newest',
         original: false,
@@ -22,6 +23,7 @@ describe('URLと画面の対応', () => {
       {
         view: { kind: 'starred' },
         entryId: null,
+        mode: 'list',
         unread: false,
         sort: 'newest',
         original: false,
@@ -33,6 +35,7 @@ describe('URLと画面の対応', () => {
       {
         view: { kind: 'folder', id: 5 as FolderId },
         entryId: null,
+        mode: 'list',
         unread: true,
         sort: 'newest',
         original: false,
@@ -44,6 +47,7 @@ describe('URLと画面の対応', () => {
       {
         view: { kind: 'feed', id: 3 as FeedId },
         entryId: 42 as EntryId,
+        mode: 'list',
         unread: true,
         sort: 'oldest',
         original: true,
@@ -61,6 +65,7 @@ describe('URLと画面の対応', () => {
       {
         view: null,
         entryId: null,
+        mode: 'list',
         unread: false,
         sort: 'newest',
         original: false,
@@ -72,6 +77,7 @@ describe('URLと画面の対応', () => {
       {
         view: null,
         entryId: null,
+        mode: 'list',
         unread: false,
         sort: 'newest',
         original: false,
@@ -83,6 +89,7 @@ describe('URLと画面の対応', () => {
       {
         view: null,
         entryId: null,
+        mode: 'list',
         unread: false,
         sort: 'newest',
         original: false,
@@ -94,6 +101,7 @@ describe('URLと画面の対応', () => {
       {
         view: { kind: 'all' },
         entryId: null,
+        mode: 'list',
         unread: false,
         sort: 'newest',
         original: false,
@@ -105,6 +113,7 @@ describe('URLと画面の対応', () => {
       {
         view: { kind: 'all' },
         entryId: null,
+        mode: 'list',
         unread: false,
         sort: 'newest',
         original: false,
@@ -119,6 +128,7 @@ describe('URLと画面の対応', () => {
     navigate({
       view: { kind: 'all' },
       entryId: null,
+      mode: 'list',
       unread: false,
       sort: 'oldest',
       original: false,

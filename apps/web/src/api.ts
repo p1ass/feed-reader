@@ -1,4 +1,5 @@
 import type { EntryId, FeedId, FolderId } from '@feed-reader/shared'
+import { Edition, type EditionRequest } from '@feed-reader/shared/edition'
 import {
   type Cursor,
   EntryDetail,
@@ -65,12 +66,16 @@ export const api = {
     unread: boolean,
     sort: SortOrder,
     cursor: Cursor | null,
+    limit?: number,
   ) => {
     const params = new URLSearchParams({ view: viewPath(view), sort })
     if (unread) params.set('unread', '1')
     if (cursor) params.set('cursor', cursor)
+    if (limit) params.set('limit', String(limit))
     return request(EntryPage, `/entries?${params}`)
   },
+  edition: (req: EditionRequest) =>
+    request(Edition, '/edition', json('POST', req)),
   entry: (id: EntryId) => request(EntryDetail, `/entries/${id}`),
   similar: (id: EntryId) => request(SimilarEntries, `/entries/${id}/similar`),
   search: (q: string, view: View) =>

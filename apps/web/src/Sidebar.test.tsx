@@ -12,6 +12,7 @@ function renderSidebar(tree: FolderTree) {
       route={{
         view: null,
         entryId: null,
+        mode: 'list',
         unread: false,
         sort: 'newest',
         original: false,
