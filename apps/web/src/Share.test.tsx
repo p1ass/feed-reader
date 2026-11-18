@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
@@ -57,24 +57,26 @@ describe('記事の共有', () => {
       titleJa: 'R&D チームの 入門',
     })
 
-    await screen.findByRole('button', { name: '共有' })
+    const actions = within(
+      await screen.findByRole('region', { name: '記事の操作' }),
+    )
 
     expect(
-      screen
+      actions
         .getByRole('link', { name: 'X', hidden: true })
         .getAttribute('href'),
     ).toBe(
       'https://x.com/intent/post?text=R%26D%20%E3%83%81%E3%83%BC%E3%83%A0%E3%81%AE%20%E5%85%A5%E9%96%80&url=https%3A%2F%2Fexample.com%2Fposts%2F1%3Fref%3Dfeed%26lang%3Dja',
     )
     expect(
-      screen
+      actions
         .getByRole('link', { name: 'Bluesky', hidden: true })
         .getAttribute('href'),
     ).toBe(
       'https://bsky.app/intent/compose?text=R%26D%20%E3%83%81%E3%83%BC%E3%83%A0%E3%81%AE%20%E5%85%A5%E9%96%80%20https%3A%2F%2Fexample.com%2Fposts%2F1%3Fref%3Dfeed%26lang%3Dja',
     )
     expect(
-      screen
+      actions
         .getByRole('link', { name: 'はてなブックマーク', hidden: true })
         .getAttribute('href'),
     ).toBe(
@@ -88,19 +90,19 @@ describe('記事の共有', () => {
       titleJa: 'R&D チームの 入門',
     })
     const user = userEvent.setup()
+    const actions = within(
+      await screen.findByRole('region', { name: '記事の操作' }),
+    )
 
     await user.click(
-      await screen.findByRole('button', {
-        name: 'リンクをコピー',
-        hidden: true,
-      }),
+      actions.getByRole('button', { name: 'リンクをコピー', hidden: true }),
     )
 
     expect(await navigator.clipboard.readText()).toBe(
       'https://example.com/posts/1?ref=feed&lang=ja',
     )
     expect(
-      await screen.findByRole('button', {
+      await actions.findByRole('button', {
         name: 'コピーしました',
         hidden: true,
       }),
@@ -123,7 +125,10 @@ describe('記事の共有', () => {
     })
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: '共有' }))
+    const actions = within(
+      await screen.findByRole('region', { name: '記事の操作' }),
+    )
+    await user.click(actions.getByRole('button', { name: '共有' }))
 
     expect(shared).toEqual([
       {

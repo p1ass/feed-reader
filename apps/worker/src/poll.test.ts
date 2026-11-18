@@ -239,3 +239,259 @@ describe('記事の保存 entryUpsert', () => {
     ).toEqual({ content_html: '<p>Edited English</p>', excerpt: '日本語' })
   })
 })
+
+describe('複数のフィードから届く同じ記事の重複排除 entryUpsert', () => {
+  it('まとめフィードが先に届けた記事を自社フィードが届けると、ID と既読と加工結果を保持したまま自社フィードへ移す', () => {
+    const db = migratedSqlite()
+    db.exec(`
+      INSERT INTO feeds (id, url, title, is_aggregator, created_at) VALUES
+        (1, 'https://zenn.dev/feed', 'Zennのトレンド', 1, 0),
+        (2, 'https://zenn.dev/p/ubie_dev/feed', 'Ubie', 0, 0);
+      INSERT INTO entries (id, feed_id, guid, url, canonical_url, canonical_version, title, content_html, content_ja_html, enrich_state, created_at) VALUES
+        (7, 1, 'trend-guid', 'https://zenn.dev/ubie_dev/articles/abc?utm_source=trend', 'https://zenn.dev/ubie_dev/articles/abc', 1, 'トレンドのタイトル', '<p>要約</p>', '<p>訳文</p>', 'done', 5);
+      INSERT INTO entry_states (entry_id, read_at) VALUES (7, 100);
+      INSERT INTO entry_embeddings (entry_id, dims, vec) VALUES (7, 1, x'00');
+    `)
+
+    run(
+      db,
+      entryUpsert(
+        2,
+        {
+          guid: 'own-guid',
+          url: 'https://zenn.dev/ubie_dev/articles/abc',
+          title: '自社フィードのタイトル',
+          author: null,
+          publishedAt: 1000,
+          contentHtml: '<p>本文</p>',
+        },
+        null,
+        99,
+      ),
+    )
+
+    expect(
+      db
+        .prepare(
+          `SELECT e.id, e.feed_id, e.guid, e.url, e.title, e.content_ja_html, e.enrich_state, e.created_at, s.read_at, v.dims
+          FROM entries e JOIN entry_states s ON s.entry_id = e.id JOIN entry_embeddings v ON v.entry_id = e.id`,
+        )
+        .all(),
+    ).toEqual([
+      {
+        id: 7,
+        feed_id: 2,
+        guid: 'own-guid',
+        url: 'https://zenn.dev/ubie_dev/articles/abc',
+        title: '自社フィードのタイトル',
+        content_ja_html: '<p>訳文</p>',
+        enrich_state: 'done',
+        created_at: 5,
+        read_at: 100,
+        dims: 1,
+      },
+    ])
+  })
+
+  it('自社フィードが持つ記事をまとめフィードが届けても追加も更新もしない', () => {
+    const db = migratedSqlite()
+    db.exec(`
+      INSERT INTO feeds (id, url, title, is_aggregator, created_at) VALUES
+        (1, 'https://zenn.dev/feed', 'Zennのトレンド', 1, 0),
+        (2, 'https://zenn.dev/p/ubie_dev/feed', 'Ubie', 0, 0);
+      INSERT INTO entries (id, feed_id, guid, url, canonical_url, canonical_version, title, enrich_state, created_at) VALUES
+        (7, 2, 'own-guid', 'https://zenn.dev/ubie_dev/articles/abc', 'https://zenn.dev/ubie_dev/articles/abc', 1, '自社フィードのタイトル', 'done', 5);
+    `)
+
+    const changes = run(
+      db,
+      entryUpsert(
+        1,
+        {
+          guid: 'trend-guid',
+          url: 'http://zenn.dev/ubie_dev/articles/abc/?utm_source=trend',
+          title: 'トレンドのタイトル',
+          author: null,
+          publishedAt: 1000,
+          contentHtml: '<p>要約</p>',
+        },
+        null,
+        99,
+      ),
+    )
+
+    expect(changes).toBe(0)
+    expect(
+      db.prepare('SELECT id, feed_id, title, enrich_state FROM entries').all(),
+    ).toEqual([
+      {
+        id: 7,
+        feed_id: 2,
+        title: '自社フィードのタイトル',
+        enrich_state: 'done',
+      },
+    ])
+  })
+
+  it('まとめフィードではないフィード同士では最初に届けたフィードが記事を持ち続ける', () => {
+    const db = migratedSqlite()
+    db.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES
+        (1, 'https://a.example/feed', 'A', 0),
+        (2, 'https://b.example/feed', 'B', 0);
+      INSERT INTO entries (id, feed_id, guid, url, canonical_url, canonical_version, title, created_at) VALUES
+        (7, 1, 'a-guid', 'https://a.example/1', 'https://a.example/1', 1, '最初のフィード', 5);
+    `)
+
+    const changes = run(
+      db,
+      entryUpsert(
+        2,
+        {
+          guid: 'b-guid',
+          url: 'https://a.example/1',
+          title: '後のフィード',
+          author: null,
+          publishedAt: 1000,
+          contentHtml: '<p>本文</p>',
+        },
+        null,
+        99,
+      ),
+    )
+
+    expect(changes).toBe(0)
+    expect(db.prepare('SELECT id, feed_id, title FROM entries').all()).toEqual([
+      { id: 7, feed_id: 1, title: '最初のフィード' },
+    ])
+  })
+
+  it('まとめフィード同士では最初に届けたフィードが記事を持ち続ける', () => {
+    const db = migratedSqlite()
+    db.exec(`
+      INSERT INTO feeds (id, url, title, is_aggregator, created_at) VALUES
+        (1, 'https://zenn.dev/feed', 'Zennのトレンド', 1, 0),
+        (2, 'https://b.hatena.ne.jp/hotentry/it.rss', 'はてなブックマーク', 1, 0);
+      INSERT INTO entries (id, feed_id, guid, url, canonical_url, canonical_version, title, created_at) VALUES
+        (7, 1, 'trend-guid', 'https://a.example/1', 'https://a.example/1', 1, '最初のまとめ', 5);
+    `)
+
+    const changes = run(
+      db,
+      entryUpsert(
+        2,
+        {
+          guid: 'hotentry-guid',
+          url: 'https://a.example/1',
+          title: '後のまとめ',
+          author: null,
+          publishedAt: 1000,
+          contentHtml: '<p>本文</p>',
+        },
+        null,
+        99,
+      ),
+    )
+
+    expect(changes).toBe(0)
+    expect(db.prepare('SELECT id, feed_id, title FROM entries').all()).toEqual([
+      { id: 7, feed_id: 1, title: '最初のまとめ' },
+    ])
+  })
+
+  it('同じフィードの guid が異なる記事は URL が同じでも別の記事として保存する', () => {
+    const db = migratedSqlite()
+    db.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0)",
+    )
+    run(
+      db,
+      entryUpsert(
+        1,
+        {
+          guid: 'release-1',
+          url: 'https://a.example/changelog',
+          title: 'v1',
+          author: null,
+          publishedAt: 1000,
+          contentHtml: '<p>一件目</p>',
+        },
+        null,
+        5,
+      ),
+    )
+
+    run(
+      db,
+      entryUpsert(
+        1,
+        {
+          guid: 'release-2',
+          url: 'https://a.example/changelog',
+          title: 'v2',
+          author: null,
+          publishedAt: 2000,
+          contentHtml: '<p>二件目</p>',
+        },
+        null,
+        6,
+      ),
+    )
+
+    expect(
+      db.prepare('SELECT guid, title FROM entries ORDER BY guid').all(),
+    ).toEqual([
+      { guid: 'release-1', title: 'v1' },
+      { guid: 'release-2', title: 'v2' },
+    ])
+  })
+
+  it('URL を正規化できない記事は別のフィードの記事と統合しない', () => {
+    const db = migratedSqlite()
+    db.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES
+        (1, 'https://a.example/feed', 'A', 0),
+        (2, 'https://b.example/feed', 'B', 0);
+    `)
+    run(
+      db,
+      entryUpsert(
+        1,
+        {
+          guid: 'a-guid',
+          url: '/about/',
+          title: 'A の記事',
+          author: null,
+          publishedAt: 1000,
+          contentHtml: '<p>A</p>',
+        },
+        null,
+        5,
+      ),
+    )
+
+    run(
+      db,
+      entryUpsert(
+        2,
+        {
+          guid: 'b-guid',
+          url: '/about/',
+          title: 'B の記事',
+          author: null,
+          publishedAt: 1000,
+          contentHtml: '<p>B</p>',
+        },
+        null,
+        6,
+      ),
+    )
+
+    expect(
+      db.prepare('SELECT feed_id, title FROM entries ORDER BY feed_id').all(),
+    ).toEqual([
+      { feed_id: 1, title: 'A の記事' },
+      { feed_id: 2, title: 'B の記事' },
+    ])
+  })
+})

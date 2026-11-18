@@ -1,4 +1,8 @@
 import { Feed, type FetchStatus } from '@feed-reader/shared'
+import {
+  CANONICAL_URL_VERSION,
+  canonicalUrl,
+} from '@feed-reader/shared/canonical-url'
 import type { ParsedEntry } from './feed/parse.ts'
 import { type Crawler, fetchFeed } from './fetch-feed.ts'
 import { derivePreview, PREVIEW_VERSION } from './preview.ts'
@@ -115,6 +119,11 @@ export async function saveOutcome(
 
 const feedBodyShown = 'content_ja_html IS NULL AND fulltext_html IS NULL'
 
+const applyFeedEdit = `url = excluded.url, title = excluded.title, author = excluded.author, published_at = excluded.published_at, content_html = excluded.content_html,
+  excerpt = CASE WHEN ${feedBodyShown} THEN excluded.excerpt ELSE excerpt END,
+  thumbnail_url = CASE WHEN ${feedBodyShown} THEN excluded.thumbnail_url ELSE thumbnail_url END,
+  preview_version = CASE WHEN ${feedBodyShown} THEN excluded.preview_version ELSE preview_version END`
+
 export function entryUpsert(
   feedId: number,
   entry: ParsedEntry,
@@ -123,17 +132,20 @@ export function entryUpsert(
 ) {
   const preview = derivePreview(entry.contentHtml, entry.url ?? siteUrl)
   return {
-    sql: `INSERT INTO entries (feed_id, guid, url, title, author, published_at, content_html, excerpt, thumbnail_url, preview_version, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (feed_id, guid) DO UPDATE SET url = excluded.url, title = excluded.title, author = excluded.author, published_at = excluded.published_at, content_html = excluded.content_html,
-  excerpt = CASE WHEN ${feedBodyShown} THEN excluded.excerpt ELSE excerpt END,
-  thumbnail_url = CASE WHEN ${feedBodyShown} THEN excluded.thumbnail_url ELSE thumbnail_url END,
-  preview_version = CASE WHEN ${feedBodyShown} THEN excluded.preview_version ELSE preview_version END
-WHERE (url, title, author, published_at, content_html) IS NOT (excluded.url, excluded.title, excluded.author, excluded.published_at, excluded.content_html)`,
+    sql: `INSERT INTO entries (feed_id, guid, url, canonical_url, canonical_version, title, author, published_at, content_html, excerpt, thumbnail_url, preview_version, created_at)
+VALUES (?1, ?2, ?3, CASE WHEN EXISTS (SELECT 1 FROM entries WHERE canonical_url = ?4 AND feed_id = ?1) THEN NULL ELSE ?4 END, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+ON CONFLICT (feed_id, guid) DO UPDATE SET ${applyFeedEdit},
+  canonical_url = CASE WHEN url IS excluded.url THEN canonical_url END,
+  canonical_version = CASE WHEN url IS excluded.url THEN canonical_version ELSE 0 END
+WHERE (url, title, author, published_at, content_html) IS NOT (excluded.url, excluded.title, excluded.author, excluded.published_at, excluded.content_html)
+ON CONFLICT (canonical_url) WHERE canonical_url IS NOT NULL DO UPDATE SET feed_id = excluded.feed_id, guid = excluded.guid, ${applyFeedEdit}
+WHERE (SELECT is_aggregator FROM feeds WHERE id = entries.feed_id) = 1 AND (SELECT is_aggregator FROM feeds WHERE id = excluded.feed_id) = 0`,
     params: [
       feedId,
       entry.guid,
       entry.url,
+      canonicalUrl(entry.url),
+      CANONICAL_URL_VERSION,
       entry.title,
       entry.author,
       entry.publishedAt,

@@ -138,7 +138,21 @@ export async function fetchFeed(
   }
   const parsed = parseFeed(decodeBody(body, res.headers.get('Content-Type')))
   if (!parsed.ok) return { kind: 'parse-error', message: parsed.message }
-  return { kind: 'ok', feed: parsed.feed, ...validators }
+  const base = res.url || target.url
+  const feed = {
+    ...parsed.feed,
+    siteUrl: absoluteUrl(parsed.feed.siteUrl, base),
+    entries: parsed.feed.entries.map(entry => ({
+      ...entry,
+      url: absoluteUrl(entry.url, base),
+    })),
+  }
+  return { kind: 'ok', feed, ...validators }
+}
+
+function absoluteUrl(url: string | null, base: string) {
+  if (url === null || URL.canParse(url)) return url
+  return URL.canParse(url, base) ? new URL(url, base).href : null
 }
 
 export function decodeBody(

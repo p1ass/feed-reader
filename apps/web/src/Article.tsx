@@ -74,6 +74,61 @@ function usePop(on: boolean | undefined) {
   return ref
 }
 
+function SaveButton({ entry }: { entry: EntryDetail }) {
+  const { mutate: setState } = useSetEntryState()
+  const glyph = usePop(entry.starred)
+  return (
+    <button
+      type="button"
+      className="tool star"
+      aria-pressed={entry.starred}
+      onClick={() =>
+        setState({ id: entry.id, patch: { starred: !entry.starred } })
+      }
+      title="あとで読むために保存する (s)"
+    >
+      <span className="star-glyph" ref={glyph} aria-hidden="true">
+        {entry.starred ? '★' : '☆'}
+      </span>
+      {entry.starred ? '保存済み' : '保存'}
+    </button>
+  )
+}
+
+function LikeButton({ entry }: { entry: EntryDetail }) {
+  const { mutate: setState } = useSetEntryState()
+  const glyph = usePop(entry.liked)
+  return (
+    <button
+      type="button"
+      className="tool like"
+      aria-pressed={entry.liked}
+      onClick={() => setState({ id: entry.id, patch: { liked: !entry.liked } })}
+      title="良かった記事にいいねする (l)"
+    >
+      <span className="star-glyph" ref={glyph} aria-hidden="true">
+        {entry.liked ? '♥' : '♡'}
+      </span>
+      いいね
+    </button>
+  )
+}
+
+function OriginalLink({ entry, url }: { entry: EntryDetail; url: string }) {
+  return (
+    <a
+      className="tool"
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={() => trackClick(entry.id)}
+      title="元記事を開く (v)"
+    >
+      元記事 ↗
+    </a>
+  )
+}
+
 export function Article({
   route,
   entryId,
@@ -84,8 +139,6 @@ export function Article({
   const { data: entry, status } = useQuery(entryQuery(entryId))
   const { mutate: setState } = useSetEntryState()
   const opened = useRef<EntryId | null>(null)
-  const starGlyph = usePop(entry?.starred)
-  const heartGlyph = usePop(entry?.liked)
   useDwell(entryId)
 
   useKeys({
@@ -144,35 +197,9 @@ export function Article({
             displayTitle(entry, rendition) || '(無題)'
           )}
         </h1>
-        <div className="toolbar">
-          <button
-            type="button"
-            className="tool star"
-            aria-pressed={entry.starred}
-            onClick={() =>
-              setState({ id: entry.id, patch: { starred: !entry.starred } })
-            }
-            title="あとで読むために保存する (s)"
-          >
-            <span className="star-glyph" ref={starGlyph} aria-hidden="true">
-              {entry.starred ? '★' : '☆'}
-            </span>
-            {entry.starred ? '保存済み' : '保存'}
-          </button>
-          <button
-            type="button"
-            className="tool like"
-            aria-pressed={entry.liked}
-            onClick={() =>
-              setState({ id: entry.id, patch: { liked: !entry.liked } })
-            }
-            title="良かった記事にいいねする (l)"
-          >
-            <span className="star-glyph" ref={heartGlyph} aria-hidden="true">
-              {entry.liked ? '♥' : '♡'}
-            </span>
-            いいね
-          </button>
+        <section className="toolbar" aria-label="記事の操作">
+          <SaveButton entry={entry} />
+          <LikeButton entry={entry} />
           <button
             type="button"
             className="tool"
@@ -193,27 +220,27 @@ export function Article({
               {route.original ? '翻訳を表示' : '原文を表示'}
             </Link>
           )}
-          {entry.url && (
-            <a
-              className="tool"
-              href={entry.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackClick(entry.id)}
-              title="元記事を開く (v)"
-            >
-              元記事 ↗
-            </a>
-          )}
+          {entry.url && <OriginalLink entry={entry} url={entry.url} />}
           {entry.url && (
             <ShareButton
               title={displayTitle(entry, 'translated') || entry.url}
               url={entry.url}
             />
           )}
-        </div>
+        </section>
       </header>
       <Body entry={entry} rendition={rendition} />
+      <section className="article-end" aria-label="読み終えた記事の操作">
+        <SaveButton entry={entry} />
+        <LikeButton entry={entry} />
+        {entry.url && <OriginalLink entry={entry} url={entry.url} />}
+        {entry.url && (
+          <ShareButton
+            title={displayTitle(entry, 'translated') || entry.url}
+            url={entry.url}
+          />
+        )}
+      </section>
       <Related route={route} entryId={entry.id} />
     </article>
   )
