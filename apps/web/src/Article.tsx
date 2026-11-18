@@ -14,6 +14,7 @@ import { entryQuery, useSetEntryState } from './queries.ts'
 import { Related } from './Related.tsx'
 import { trackClick, trackOpen, useDwell } from './reading.ts'
 import type { Route } from './route.ts'
+import { ShareButton } from './Share.tsx'
 import { sanitizeHtml } from './sanitize.ts'
 import { fullTime } from './time.ts'
 
@@ -57,18 +58,18 @@ function Body({
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
-function useStarPop(starred: boolean | undefined) {
+function usePop(on: boolean | undefined) {
   const ref = useRef<HTMLSpanElement>(null)
-  const previous = useRef(starred)
+  const previous = useRef(on)
   useEffect(() => {
-    if (previous.current === false && starred && !reducedMotion.matches) {
+    if (previous.current === false && on && !reducedMotion.matches) {
       ref.current?.animate([{ scale: 0.55 }, { scale: 1 }], {
         duration: 420,
         easing: 'linear(0, 0.45 15%, 1.08 35%, 0.97 55%, 1.01 75%, 1)',
       })
     }
-    previous.current = starred
-  }, [starred])
+    previous.current = on
+  }, [on])
   return ref
 }
 
@@ -82,7 +83,8 @@ export function Article({
   const { data: entry, status } = useQuery(entryQuery(entryId))
   const { mutate: setState } = useSetEntryState()
   const opened = useRef<EntryId | null>(null)
-  const starGlyph = useStarPop(entry?.starred)
+  const starGlyph = usePop(entry?.starred)
+  const heartGlyph = usePop(entry?.liked)
   useDwell(entryId)
 
   useEffect(() => {
@@ -136,12 +138,26 @@ export function Article({
             onClick={() =>
               setState({ id: entry.id, patch: { starred: !entry.starred } })
             }
-            title="スター (s)"
+            title="あとで見返すために保存する (s)"
           >
             <span className="star-glyph" ref={starGlyph} aria-hidden="true">
               {entry.starred ? '★' : '☆'}
             </span>
-            {entry.starred ? 'スター付き' : 'スター'}
+            {entry.starred ? '保存済み' : '保存'}
+          </button>
+          <button
+            type="button"
+            className="tool like"
+            aria-pressed={entry.liked}
+            onClick={() =>
+              setState({ id: entry.id, patch: { liked: !entry.liked } })
+            }
+            title="良かった記事にいいねする (l)"
+          >
+            <span className="star-glyph" ref={heartGlyph} aria-hidden="true">
+              {entry.liked ? '♥' : '♡'}
+            </span>
+            いいね
           </button>
           <button
             type="button"
@@ -174,6 +190,12 @@ export function Article({
             >
               元記事 ↗
             </a>
+          )}
+          {entry.url && (
+            <ShareButton
+              title={displayTitle(entry, 'translated') || entry.url}
+              url={entry.url}
+            />
           )}
         </div>
       </header>

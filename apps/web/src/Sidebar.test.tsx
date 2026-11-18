@@ -31,6 +31,7 @@ describe('サイドバーのフォルダ', () => {
       unfiled: [],
       unread: 0,
       starred: 0,
+      liked: 0,
     }
     const first = renderSidebar(tree)
     await userEvent
@@ -54,6 +55,7 @@ describe('サイドバーのフォルダ', () => {
       unfiled: [],
       unread: 0,
       starred: 0,
+      liked: 0,
     })
 
     expect(

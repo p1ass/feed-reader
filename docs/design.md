@@ -19,7 +19,7 @@ D1 が唯一の正。埋め込みも D1 に置く。認証は Cloudflare Access 
 
 追加はサイトの URL かフィードの URL を受け取る。Worker は巡回と同じ User-Agent と robots.txt の判定で取得し、本文がフィードならそれを使う。HTML なら `<link rel="alternate">` のうち RSS と Atom を探し、1 件ならフィードとして読めるか確かめ、複数ならユーザーに選ばせる。見つからなければ `/feed`、`/rss`、`/atom.xml`、`/index.xml`、`/feed.xml` を順に試す。結果は `feed | candidates | not-found | blocked-by-robots | fetch-error | invalid-url` の判別共用体で返す。購読するときは巡回の `fetchFeed` で一度取得し、フィードとして読めたときだけ行を作り、巡回と同じ `saveOutcome` で記事と次回の取得時刻を入れる。URL が同じフィードは `feeds.url` の UNIQUE で弾き、既存のフィードを返す。
 
-購読解除は `feeds` の行を消す。記事、既読とスター、閲覧イベント、埋め込み、アイコンは外部キーの `ON DELETE CASCADE` で、全文検索の行はトリガーで一緒に消える。フォルダは空になっても残し、空のフォルダだけ削除できる。
+購読解除は `feeds` の行を消す。記事、既読と保存といいね、閲覧イベント、埋め込み、アイコンは外部キーの `ON DELETE CASCADE` で、全文検索の行はトリガーで一緒に消える。フォルダは空になっても残し、空のフォルダだけ削除できる。
 
 ## 記事の加工
 
@@ -58,12 +58,14 @@ entries(id, feed_id, guid, url, title, author, published_at,
         lang, title_ja, content_ja_html,
         enrich_state, enrich_attempts, lease_until, enriched_at, created_at,
         UNIQUE(feed_id, guid))
-entry_states(entry_id PRIMARY KEY, read_at, starred_at)
+entry_states(entry_id PRIMARY KEY, read_at, starred_at, liked_at)
 read_events(id, entry_id, kind, value, at)   -- open / dwell_ms / click / like / dislike
 entries_fts(title, body)                      -- FTS5 trigram
 ```
 
 表示する本文は `content_ja_html ?? fulltext_html ?? content_html` の順に選ぶ。
+
+将来の推薦に使うため、記事への評価を 2 つの独立した印で残す。`starred_at` は画面では「保存」と呼び、あとで見返したい記事に付ける。`liked_at` は「いいね」で、見返す必要はないが良かった記事に付ける。どちらも外すと NULL に戻る。付いている印をもう一度付けても、最初に付けた時刻は変わらない。いいねと取り消しは状態が変わったときだけ `read_events` に `kind = 'like'` で残し、`value` を 1 (いいね) か 0 (取り消し) にする。推薦は現在の印と、この履歴、`open`・`dwell_ms`・`click` を合わせて使う。
 
 ## 検索
 
