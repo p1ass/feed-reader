@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { type AccessEnv, requireAccess } from './access.ts'
+import { backfillCanonicalUrls, CANONICAL_BACKFILL_LIMIT } from './dedupe.ts'
 import { createCrawler } from './fetch-feed.ts'
 import { pollDueFeeds } from './poll.ts'
 import { BACKFILL_LIMIT, backfillPreviews } from './preview.ts'
@@ -45,6 +46,11 @@ export default {
           Date.now,
         )
         console.log('poll', JSON.stringify(polled))
+        const deduped = await backfillCanonicalUrls(
+          env.DB,
+          CANONICAL_BACKFILL_LIMIT,
+        )
+        console.log('canonical backfill', JSON.stringify(deduped))
         const backfilled = await backfillPreviews(env.DB, BACKFILL_LIMIT)
         console.log('preview backfill', JSON.stringify(backfilled))
       })(),

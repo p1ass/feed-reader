@@ -50,9 +50,11 @@ pending --lease--> leased --complete--> done
 
 ```
 folders(id, name UNIQUE, position)
-feeds(id, folder_id, url UNIQUE, title, site_url,
+feeds(id, folder_id, url UNIQUE, title, site_url, is_aggregator,
       etag, last_modified, next_fetch_at, interval_sec, error_count, last_error, created_at)
 entries(id, feed_id, guid, url, title, author, published_at,
+        canonical_url,       -- 重複の判定に使う正規化済みの URL。NULL 以外は一意
+        canonical_version,   -- canonical_url を導出した規則の版
         content_html,        -- フィードに含まれていた本文か要約
         fulltext_html,       -- 元記事から抽出した本文
         lang, title_ja, content_ja_html,
@@ -78,6 +80,66 @@ entries_fts(title, body)                      -- FTS5 trigram
 巡回は新しい記事の保存時に、enricher の完了報告は訳文と全文の保存時に、同じ関数で導出する。翻訳や全文を持つ記事はフィードの本文が更新されても抜粋を上書きしない。
 
 `preview_version` は導出規則の版を表す。既存の記事は cron の末尾で `preview_version` が現行より古い行を新しい順に 500 件ずつ導出する。HTML の解析は SQL では書けないので migration にはせず、認証の経路を増やさないために専用のエンドポイントも設けない。書き込みは `preview_version < 現行` を条件にするので、読み込みの後に巡回や enricher が保存した値を上書きせず、中断しても次の実行で続きから収束する。導出規則を変更したら版を上げれば全件を再計算する。ローカルの 3,889 件は 8 回で完了し、1 回あたり 77〜236ms だった。本番では 5 分おきの cron で約 40 分かかる見込みで、完了前の記事は抜粋なしで表示する。
+
+## 記事の重複排除
+
+同じ記事が複数のフィードから届いても、一覧には 1 件だけ表示する。記事の同一性は `entries.canonical_url` で判定し、NULL を除いて一意にする部分インデックスで保証する。
+
+### URL の正規化
+
+規則は `packages/shared/src/canonical-url.ts` の `canonicalUrl` に集約する。
+
+| 対象 | 規則 | 例 |
+| --- | --- | --- |
+| スキーム | http と https を同一視する | `http://a.example/1` → `https://a.example/1` |
+| ホスト | 小文字にする | `https://A.Example/1` → `https://a.example/1` |
+| ポート | 既定のポートを除去する | `https://a.example:443/1` → `https://a.example/1` |
+| フラグメント | 除去する | `/1#comments` → `/1` |
+| 末尾のスラッシュ | 無視する | `/1/` → `/1` |
+| 追跡用のパラメータ | `utm_*`、`fbclid`、`gclid`、`rss` で始まる値の `source` を除去する | `/1?utm_source=feed` → `/1` |
+| その他のパラメータ | 順序も符号化も変更せず残す | `/?p=66927` → `?p=66927` |
+
+相対 URL と http(s) 以外の URL は `canonical_url` を NULL にし、重複の判定から外す。`www` の有無とパーセント符号化の大文字小文字は区別する。
+
+### どのフィードの記事として残すか
+
+`feeds.is_aggregator` が 1 のフィードはまとめフィードで、自社のフィードより優先度が低い。現在は「Zennのトレンド」(`https://zenn.dev/feed`) だけが該当し、migration で設定する。
+
+| 既存の記事 | 新しく届いたフィード | 結果 |
+| --- | --- | --- |
+| まとめフィード | 自社のフィード | 既存の行を自社のフィードへ移す。ID、既読、加工結果、埋め込みは変わらない |
+| 自社のフィード | まとめフィード | 何も書き込まない |
+| 自社のフィード | 別の自社のフィード | 先に届けたフィードが持ち続け、何も書き込まない |
+| まとめフィード | 別のまとめフィード | 先に届けたフィードが持ち続け、何も書き込まない |
+| 同じフィードの別の guid | 同じフィード | 別の記事として保存し、後の行の `canonical_url` を NULL にする |
+
+同じフィードが guid を分けて同じ URL を配信する場合、更新履歴のように URL を共有する別の記事である可能性が高いので統合しない。
+
+判定は巡回の `INSERT` の `ON CONFLICT` に書く。`(feed_id, guid)` の衝突は従来どおり編集として扱い、`canonical_url` の衝突は上の表に従う。編集で URL が変わった行は `canonical_url` を NULL、`canonical_version` を 0 に戻し、次の cron で判定し直す。
+
+購読解除すると、そのフィードが持つ記事は削除する。別のフィードが同じ記事を配信していても、そのフィードが次に更新されるまで記事は戻らない。
+
+### 既存の記事の統合
+
+URL の正規化は SQL で書けないので、cron の中で `canonical_version` が現行より古い行を古い順に 500 件ずつ処理する。正規化した URL ごとに、すでに確定している行と未処理の行を集め、自社のフィードを優先し、同じ優先度なら ID が小さい行を残す。
+
+統合は 1 グループを 1 回の `db.batch` で実行する。
+
+- 既読、保存、いいねの時刻は、両方にあれば早いほうを採用する。
+- `read_events` と埋め込みを残す行へ付け替える。
+- 残す行が `done` でなく重複の行が `done` なら、翻訳、全文、加工の状態を重複の行から引き継ぐ。それ以外は残す行の値を優先し、欠けている列だけを補う。
+- `created_at` は早いほうを採用し、`preview_version` を 0 に戻して抜粋を導出し直す。
+- 重複の行を削除する。`entry_states`、`entry_embeddings`、`entries_fts` の行は外部キーとトリガーで一緒に削除する。
+
+1 回の統合は 25 グループまでで、失敗したグループは次の実行で再試行する。規則を変更したら `CANONICAL_URL_VERSION` を上げれば全件を判定し直す。
+
+### 導入の順序
+
+一意インデックスは、新しく追加した全行 NULL の列に作成するので、既存の重複があっても migration は失敗しない。一意性は導入の直後から成り立ち、値は巡回が保存した新しい行と cron が確定した既存の行に入る。
+
+deploy は migration を適用してから Worker を更新する。その間に古いコードが保存した行は `canonical_version` が 0 のままなので、次の cron で統合する。バックフィルの完了前に届いた記事は一時的に重複して表示されることがあるが、未処理の行に順番が回った時点で統合する。
+
+2026-11-18 に、ローカルのコピーへ重複を追加した 3,960 件 (62 グループ、余剰 67 件) で計測した。10 回の実行で収束し、1 回あたり 31〜155ms、完了後の実行は 10〜11ms だった。本番の 4,302 件は 500 件ずつ 9 回かかるので、5 分おきの cron で約 45 分かかる見込みである。
 
 ## 読書モード
 
