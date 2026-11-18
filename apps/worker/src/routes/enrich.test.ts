@@ -219,6 +219,34 @@ describe('加工用 API /api/enrich', () => {
     ).toEqual([{ rowid: 2 }])
   })
 
+  it('完了の報告の訳文から作成した抜粋とサムネイルに差し替える', async () => {
+    vi.useFakeTimers({ now: 1_800_000_000_000 })
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0);
+      INSERT INTO entries (id, feed_id, guid, url, title, published_at, content_html, excerpt, preview_version, created_at, enrich_state, lease_until) VALUES
+        (2, 1, 'g2', 'https://a.example/posts/2', 'Post 2', 300, '<p>English body</p>', 'English body', 1, 0, 'leased', 1800001800000);
+    `)
+
+    await call(sqlite, '/2/complete', {
+      lang: 'en',
+      content_ja_html: '<p>日本語の本文</p><img src="img/fig1.png">',
+      embedding: [0.25, ...new Array(255).fill(0)],
+    })
+
+    expect(
+      sqlite
+        .prepare(
+          'SELECT excerpt, thumbnail_url, preview_version FROM entries WHERE id = 2',
+        )
+        .get(),
+    ).toEqual({
+      excerpt: '日本語の本文',
+      thumbnail_url: 'https://a.example/posts/img/fig1.png',
+      preview_version: 1,
+    })
+  })
+
   it('失敗した記事は試行回数を 1 増やしエラーを記録して未処理に戻す', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()

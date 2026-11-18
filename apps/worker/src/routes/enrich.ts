@@ -7,6 +7,7 @@ import {
   type LeaseResponse,
 } from '@feed-reader/shared/enrich'
 import { Hono } from 'hono'
+import { z } from 'zod'
 import {
   type EnrichEvent,
   type EnrichStatus,
@@ -15,6 +16,7 @@ import {
   statusToRow,
   transition,
 } from '../enrich-state.ts'
+import { derivePreview, PREVIEW_VERSION } from '../preview.ts'
 
 export type EnrichEnv = {
   DB: D1Database
@@ -113,7 +115,8 @@ async function applyEvent(
 ) {
   const row = await db
     .prepare(
-      'SELECT enrich_state, enrich_attempts, lease_until, enriched_at FROM entries WHERE id = ?',
+      `SELECT e.enrich_state, e.enrich_attempts, e.lease_until, e.enriched_at, e.content_html, coalesce(e.url, f.site_url) AS base
+FROM entries e JOIN feeds f ON f.id = e.feed_id WHERE e.id = ?`,
     )
     .bind(id)
     .first()
@@ -122,7 +125,13 @@ async function applyEvent(
   const to = transition(from, event)
   if (!to) return Response.json({ state: from.state })
 
-  const update = applyTransition(db, id, from, to, extraColumns(event, body))
+  const update = applyTransition(
+    db,
+    id,
+    from,
+    to,
+    extraColumns(event, body, BodyRow.parse(row)),
+  )
   const [result] = await db.batch(
     'embedding' in body
       ? [update, saveEmbedding(db, id, body.embedding)]
@@ -134,17 +143,32 @@ async function applyEvent(
   return Response.json({ state: to.state })
 }
 
+const BodyRow = z.object({
+  content_html: z.string().nullable(),
+  base: z.string().nullable(),
+})
+
 function extraColumns(
   event: EnrichEvent,
   body: CompleteRequest | FailRequest,
-): Record<string, string | null> {
+  row: z.infer<typeof BodyRow>,
+): Record<string, string | number | null> {
   if (event.kind === 'complete' && 'lang' in body) {
+    const fulltext = body.fulltext_html ?? null
+    const translated = body.content_ja_html ?? null
+    const preview = derivePreview(
+      translated ?? fulltext ?? row.content_html,
+      row.base,
+    )
     return {
-      fulltext_html: body.fulltext_html ?? null,
+      fulltext_html: fulltext,
       lang: body.lang,
       title_ja: body.title_ja ?? null,
-      content_ja_html: body.content_ja_html ?? null,
+      content_ja_html: translated,
       enrich_error: null,
+      excerpt: preview.excerpt,
+      thumbnail_url: preview.thumbnail_url,
+      preview_version: PREVIEW_VERSION,
     }
   }
   if ('error' in body) return { enrich_error: body.error }
@@ -156,7 +180,7 @@ function applyTransition(
   id: EntryId,
   from: EnrichStatus,
   to: EnrichStatus,
-  extra: Record<string, string | null> = {},
+  extra: Record<string, string | number | null> = {},
 ) {
   const set = { ...statusToRow(to), ...extra }
   const before = statusToRow(from)
