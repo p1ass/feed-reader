@@ -28,14 +28,14 @@ beforeAll(async () => {
   app.get('/api/enrich/pending-count', c => c.json({ count: 0 }))
 })
 
-describe('requireAccess', () => {
-  it('refuses every reader request until Access is configured', async () => {
+describe('Cloudflare Access による保護 requireAccess', () => {
+  it('Access の設定がないうちはリーダーへのリクエストをすべて 503 で断る', async () => {
     const res = await app.request('/api/tree', {}, {})
 
     expect(res.status).toBe(503)
   })
 
-  it('rejects a request without a token', async () => {
+  it('トークンのないリクエストは 401 で拒否する', async () => {
     const res = await app.request(
       '/api/tree',
       {},
@@ -50,22 +50,22 @@ describe('requireAccess', () => {
 
   it.each([
     [
-      'another audience',
+      '別の AUD 向けの',
       { iss: 'https://example.cloudflareaccess.com', aud: 'other', exp: '1h' },
     ],
     [
-      'another team',
+      '別のチームが発行した',
       { iss: 'https://evil.cloudflareaccess.com', aud: 'aud-123', exp: '1h' },
     ],
     [
-      'an expiry in the past',
+      '期限が過ぎた',
       {
         iss: 'https://example.cloudflareaccess.com',
         aud: 'aud-123',
         exp: '-1m',
       },
     ],
-  ])('rejects a token issued for %s', async (_, claims) => {
+  ])('%sトークンは 401 で拒否する', async (_, claims) => {
     const token = await sign(claims)
 
     const res = await app.request(
@@ -80,7 +80,7 @@ describe('requireAccess', () => {
     expect(res.status).toBe(401)
   })
 
-  it('accepts a valid Access token from the Cf-Access-Jwt-Assertion header', async () => {
+  it('Cf-Access-Jwt-Assertion ヘッダーの正しいトークンを受け入れる', async () => {
     const token = await sign({
       iss: 'https://example.cloudflareaccess.com',
       aud: 'aud-123',
@@ -99,7 +99,7 @@ describe('requireAccess', () => {
     expect(res.status).toBe(200)
   })
 
-  it('accepts a valid Access token from the CF_Authorization cookie', async () => {
+  it('CF_Authorization クッキーの正しいトークンを受け入れる', async () => {
     const token = await sign({
       iss: 'https://example.cloudflareaccess.com',
       aud: 'aud-123',
@@ -118,20 +118,20 @@ describe('requireAccess', () => {
     expect(res.status).toBe(200)
   })
 
-  it('lets local development skip Access with DEV_SKIP_ACCESS=true', async () => {
+  it('DEV_SKIP_ACCESS=true ならローカル開発のために検証を飛ばす', async () => {
     const res = await app.request('/api/tree', {}, { DEV_SKIP_ACCESS: 'true' })
 
     expect(res.status).toBe(200)
   })
 
-  it('does not treat a DEV_SKIP_ACCESS value other than true as opting out', async () => {
+  it('DEV_SKIP_ACCESS が true 以外の値なら検証を飛ばさない', async () => {
     const res = await app.request('/api/tree', {}, { DEV_SKIP_ACCESS: '1' })
 
     expect(res.status).toBe(503)
   })
 
   it.each(['/api/health', '/api/enrich/pending-count'])(
-    'leaves %s to its own checks',
+    '%s は Access で検証せずルート自身の検証に任せる',
     async path => {
       const res = await app.request(path, {}, {})
 

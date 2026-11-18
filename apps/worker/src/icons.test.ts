@@ -31,8 +31,8 @@ function getIcon(
   )
 }
 
-describe('iconCandidates', () => {
-  it('reads icon links in any attribute order, then touch icons, then /favicon.ico', () => {
+describe('アイコンの候補 iconCandidates', () => {
+  it('属性の順序によらず icon のリンクを読み、次に apple-touch-icon、最後に /favicon.ico を候補にする', () => {
     const page = `<head>
       <link rel="apple-touch-icon" href="/touch.png">
       <LINK href='icons/a.png' REL="shortcut icon">
@@ -49,8 +49,8 @@ describe('iconCandidates', () => {
   })
 })
 
-describe('resolveIcon', () => {
-  it('uses the first declared icon that is an image', async () => {
+describe('アイコンの取得 resolveIcon', () => {
+  it('宣言されたアイコンのうち画像を返した最初のものを使う', async () => {
     const web = fakeWeb({
       'https://a.example/': html(
         '<link rel="icon" href="/broken.png"><link rel="icon" href="/ok.png">',
@@ -67,7 +67,7 @@ describe('resolveIcon', () => {
     })
   })
 
-  it('falls back to /favicon.ico when the page cannot be loaded', async () => {
+  it('ページを読めなければ /favicon.ico を使う', async () => {
     const web = fakeWeb({
       'https://b.example/favicon.ico': image(
         'image/x-icon',
@@ -81,7 +81,7 @@ describe('resolveIcon', () => {
     })
   })
 
-  it('rejects an icon URL that answers with a non-image', async () => {
+  it('画像以外を返すアイコンの URL は使わない', async () => {
     const web = fakeWeb({
       'https://c.example/': html('<link rel="icon" href="/page.html">'),
       'https://c.example/page.html': html('<html></html>'),
@@ -90,7 +90,7 @@ describe('resolveIcon', () => {
     expect(await resolveIcon('https://c.example/', 'ua', web)).toBeNull()
   })
 
-  it('rejects an icon larger than 100 KiB', async () => {
+  it('100 KiB を超えるアイコンは使わない', async () => {
     const web = fakeWeb({
       'https://c.example/favicon.ico': image(
         'image/x-icon',
@@ -102,8 +102,8 @@ describe('resolveIcon', () => {
   })
 })
 
-describe('GET /feeds/:id/icon', () => {
-  it('serves the resolved icon with a 30-day cache header', async () => {
+describe('フィードのアイコン GET /feeds/:id/icon', () => {
+  it('取得したアイコンを 30 日キャッシュさせるヘッダー付きで返す', async () => {
     const sqlite = migratedSqlite()
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, site_url, created_at) VALUES (1, 'https://a.example/feed', 'A', 'https://a.example/', 0)",
@@ -126,7 +126,7 @@ describe('GET /feeds/:id/icon', () => {
     )
   })
 
-  it('keeps serving the stored icon for 29 days even after the site goes away', async () => {
+  it('保存したアイコンは 29 日後にサイトが消えていても返し続ける', async () => {
     const sqlite = migratedSqlite()
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, site_url, created_at) VALUES (1, 'https://a.example/feed', 'A', 'https://a.example/', 0)",
@@ -151,7 +151,7 @@ describe('GET /feeds/:id/icon', () => {
     )
   })
 
-  it('keeps answering 404 for 6 days after a failed lookup even if an icon appears', async () => {
+  it('取得に失敗してから 6 日のあいだは、アイコンが現れても 404 を返す', async () => {
     const sqlite = migratedSqlite()
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (2, 'https://b.example/feed', 'B', 0)",
@@ -173,7 +173,7 @@ describe('GET /feeds/:id/icon', () => {
     expect(res.status).toBe(404)
   })
 
-  it('looks again 8 days after a failed lookup', async () => {
+  it('取得に失敗してから 8 日たつと取得し直す', async () => {
     const sqlite = migratedSqlite()
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (2, 'https://b.example/feed', 'B', 0)",
@@ -195,7 +195,7 @@ describe('GET /feeds/:id/icon', () => {
     expect(res.status).toBe(200)
   })
 
-  it('serves an SVG icon under a locked-down CSP without sniffing', async () => {
+  it('SVG のアイコンは制限した CSP と nosniff を付けて返す', async () => {
     const sqlite = migratedSqlite()
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (2, 'https://b.example/feed', 'B', 0)",

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { parseFeed } from './parse.ts'
 
-describe('parseFeed', () => {
-  it('reads RSS 2.0 items with content:encoded preferred over description', () => {
+describe('フィードの解析 parseFeed', () => {
+  it('RSS 2.0 の item を読み、本文は description より content:encoded を優先する', () => {
     const result = parseFeed(`<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
@@ -53,7 +53,7 @@ describe('parseFeed', () => {
     })
   })
 
-  it('reads RSS 1.0 (RDF) items with dc:date', () => {
+  it('RSS 1.0 (RDF) の item を dc:date の日時付きで読む', () => {
     const result = parseFeed(`<?xml version="1.0" encoding="utf-8"?>
 <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel rdf:about="https://example.blog.jp/index.rdf">
@@ -88,7 +88,7 @@ describe('parseFeed', () => {
     })
   })
 
-  it('reads Atom entries with alternate links and html content', () => {
+  it('Atom の entry を alternate のリンクと HTML の本文付きで読む', () => {
     const result = parseFeed(`<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>The Go Blog</title>
@@ -154,9 +154,9 @@ describe('parseFeed', () => {
   })
 
   it.each([
-    ['an HTML page', '<html><body>404</body></html>'],
-    ['an empty body', ''],
-  ])('rejects %s', (_, body) => {
+    ['HTML のページ', '<html><body>404</body></html>'],
+    ['空の本文', ''],
+  ])('%s はフィードではないので失敗を返す', (_, body) => {
     expect(parseFeed(body)).toMatchObject({ ok: false })
   })
 })

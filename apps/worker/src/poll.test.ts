@@ -10,8 +10,8 @@ function run(
   return db.prepare(sql).run(...params).changes
 }
 
-describe('entryUpsert', () => {
-  it('stores a new entry as pending enrichment stamped with its arrival time', () => {
+describe('記事の保存 entryUpsert', () => {
+  it('新しい記事を補完待ちとして届いた時刻付きで保存する', () => {
     const db = migratedSqlite()
     db.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0)",
@@ -40,7 +40,7 @@ describe('entryUpsert', () => {
     ])
   })
 
-  it('makes a new entry searchable by its title', () => {
+  it('新しい記事をタイトルで検索できるようにする', () => {
     const db = migratedSqlite()
     db.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0)",
@@ -71,7 +71,7 @@ describe('entryUpsert', () => {
     ).toEqual([{ rowid: 1 }])
   })
 
-  it('writes nothing when the same entry arrives again', () => {
+  it('同じ記事がもう一度届いても何も書き込まない', () => {
     const db = migratedSqlite()
     db.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0)",
@@ -94,7 +94,7 @@ describe('entryUpsert', () => {
     ).toEqual([{ id: 1, title: '最初のタイトル', created_at: 5 }])
   })
 
-  it('updates an edited entry in place and keeps its enrichment state', () => {
+  it('編集された記事は同じ行を更新し、補完の状態を保つ', () => {
     const db = migratedSqlite()
     db.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0)",
@@ -128,7 +128,7 @@ describe('entryUpsert', () => {
     ])
   })
 
-  it('makes an edited entry searchable by its new title instead of the old one', () => {
+  it('編集された記事は古いタイトルではなく新しいタイトルで検索できる', () => {
     const db = migratedSqlite()
     db.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0)",
