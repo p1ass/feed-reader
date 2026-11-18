@@ -41,13 +41,12 @@ describe('サイドバーのフォルダ', () => {
 
     renderSidebar(tree)
 
-    expect(screen.getByRole('button', { name: 'Techを開く' })).toHaveProperty(
-      'ariaExpanded',
-      'false',
-    )
+    expect(
+      screen.getByRole('button', { name: 'Techを展開する' }),
+    ).toHaveProperty('ariaExpanded', 'false')
   })
 
-  it('保存した状態が壊れていてもサイドバーは壊れず、すべてのフォルダを開いて表示する', () => {
+  it('保存した状態が壊れていてもサイドバーは壊れず、すべてのフォルダを展開して表示する', () => {
     localStorage.setItem('feed-reader:collapsed-folders', '[7,')
 
     renderSidebar({
