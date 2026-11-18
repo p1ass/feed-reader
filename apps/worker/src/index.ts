@@ -3,6 +3,7 @@ import { type AccessEnv, requireAccess } from './access.ts'
 import { createCrawler } from './fetch-feed.ts'
 import { pollDueFeeds } from './poll.ts'
 import { BACKFILL_LIMIT, backfillPreviews } from './preview.ts'
+import { editionRoutes } from './routes/edition.ts'
 import { enrichRoutes } from './routes/enrich.ts'
 import { iconRoutes } from './routes/icons.ts'
 import { readerRoutes } from './routes/reader.ts'
@@ -30,6 +31,7 @@ app.route('/api/enrich', enrichRoutes)
 app.route('/api', readerRoutes())
 app.route('/api', iconRoutes())
 app.route('/api', searchRoutes())
+app.route('/api', editionRoutes())
 app.route('/api', subscriptionRoutes(crawlerFor))
 
 export default {
