@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
 
-beforeEach(() => {
+function openArticle(article: { url: string; titleJa: string }) {
   vi.stubGlobal('fetch', async (path: string) => {
     if (path === '/api/tree')
       return Response.json({
@@ -23,9 +23,9 @@ beforeEach(() => {
         id: 7,
         feed_id: 10,
         feed_title: 'Example Blog',
-        url: 'https://example.com/posts/1?ref=feed&lang=ja',
-        title: 'R&D team primer',
-        title_ja: 'R&D チームの 入門',
+        url: article.url,
+        title: 'English title',
+        title_ja: article.titleJa,
         sort_at: 1_767_225_600_000,
         read: true,
         starred: false,
@@ -38,11 +38,6 @@ beforeEach(() => {
       })
     throw new Error(`unexpected request ${path}`)
   })
-})
-
-afterEach(() => vi.unstubAllGlobals())
-
-function renderArticle() {
   history.replaceState(null, '', '/all/entries/7')
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -51,9 +46,14 @@ function renderArticle() {
   )
 }
 
+afterEach(() => vi.unstubAllGlobals())
+
 describe('記事の共有', () => {
   it('共有メニューの各サービスへのリンクに、日本語のタイトルと元記事の URL をエンコードして渡す', async () => {
-    renderArticle()
+    openArticle({
+      url: 'https://example.com/posts/1?ref=feed&lang=ja',
+      titleJa: 'R&D チームの 入門',
+    })
 
     await screen.findByRole('button', { name: '共有' })
 
@@ -81,7 +81,10 @@ describe('記事の共有', () => {
   })
 
   it('リンクをコピーすると元記事の URL がクリップボードに入り、コピーしたことを表示する', async () => {
-    renderArticle()
+    openArticle({
+      url: 'https://example.com/posts/1?ref=feed&lang=ja',
+      titleJa: 'R&D チームの 入門',
+    })
     const user = userEvent.setup()
 
     await user.click(
@@ -112,7 +115,10 @@ describe('記事の共有', () => {
         },
       }),
     )
-    renderArticle()
+    openArticle({
+      url: 'https://example.com/posts/1?ref=feed&lang=ja',
+      titleJa: 'R&D チームの 入門',
+    })
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('button', { name: '共有' }))
