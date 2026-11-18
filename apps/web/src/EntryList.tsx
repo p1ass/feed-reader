@@ -274,9 +274,14 @@ export function EntryList({
                     <span
                       className="star-mark"
                       role="img"
-                      aria-label="スター付き"
+                      aria-label="保存済み"
                     >
                       ★
+                    </span>
+                  )}
+                  {entry.liked && (
+                    <span className="like-mark" role="img" aria-label="いいね">
+                      ♥
                     </span>
                   )}
                   <time

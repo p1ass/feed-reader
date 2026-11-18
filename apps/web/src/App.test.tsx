@@ -16,6 +16,7 @@ function summary(id: number, title: string) {
     sort_at: 1_767_225_600_000,
     read: false,
     starred: false,
+    liked: false,
   }
 }
 
@@ -25,11 +26,11 @@ function stubApi(listed: ReturnType<typeof summary>[], asOf = 0) {
   const sent: Sent[] = []
   const respond = (method: string, path: string) => {
     if (path === '/api/tree')
-      return { folders: [], unfiled: [], unread: 0, starred: 0 }
+      return { folders: [], unfiled: [], unread: 0, starred: 0, liked: 0 }
     if (path.startsWith('/api/entries?'))
       return { entries: listed, next: null, as_of: asOf }
     if (method === 'PUT' && /^\/api\/entries\/\d+\/state$/.test(path))
-      return { read: true, starred: false }
+      return { read: true, starred: false, liked: false }
     if (/^\/api\/entries\/\d+\/similar$/.test(path))
       return { related: [], duplicates: [] }
     const detail = /^\/api\/entries\/(\d+)$/.exec(path)

@@ -74,7 +74,8 @@ export function Sidebar({
       <div className="pane-scroll">
         <ul className="nav-list">
           <li>{item({ kind: 'all' }, 'すべて', tree?.unread ?? 0)}</li>
-          <li>{item({ kind: 'starred' }, 'スター付き', tree?.starred ?? 0)}</li>
+          <li>{item({ kind: 'starred' }, '保存済み', tree?.starred ?? 0)}</li>
+          <li>{item({ kind: 'liked' }, 'いいね', tree?.liked ?? 0)}</li>
         </ul>
         {tree?.folders.map(folder => {
           const expanded = !collapsed.has(folder.id)
@@ -143,7 +144,9 @@ export function viewTitle(view: View, tree: FolderTree | undefined) {
     case 'all':
       return 'すべて'
     case 'starred':
-      return 'スター付き'
+      return '保存済み'
+    case 'liked':
+      return 'いいね'
     case 'folder':
       return tree?.folders.find(f => f.id === view.id)?.name ?? ''
     case 'feed':
