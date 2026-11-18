@@ -65,8 +65,8 @@ export function Sidebar({
           type="button"
           className="sidebar-toggle"
           onClick={onClose}
-          aria-label="サイドバーをしまう"
-          title="サイドバーをしまう ( [ )"
+          aria-label="サイドバーを閉じる"
+          title="サイドバーを閉じる ( [ )"
         >
           <SidebarGlyph />
         </button>
@@ -93,7 +93,7 @@ export function Sidebar({
                   onClick={() => toggleFolder(folder.id)}
                   aria-expanded={expanded}
                   aria-controls={listId}
-                  aria-label={`${folder.name}を${expanded ? '折りたたむ' : '開く'}`}
+                  aria-label={`${folder.name}を${expanded ? '折りたたむ' : '展開する'}`}
                 >
                   <span className="chevron" aria-hidden="true" />
                 </button>

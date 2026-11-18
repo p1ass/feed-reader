@@ -138,7 +138,7 @@ export function Article({
             onClick={() =>
               setState({ id: entry.id, patch: { starred: !entry.starred } })
             }
-            title="あとで見返すために保存する (s)"
+            title="あとで読むために保存する (s)"
           >
             <span className="star-glyph" ref={starGlyph} aria-hidden="true">
               {entry.starred ? '★' : '☆'}

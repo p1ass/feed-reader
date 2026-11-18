@@ -106,8 +106,8 @@ function FolderPicker({
       {draft.pick === 'new' && (
         <input
           className="field"
-          aria-label="新しいフォルダの名前"
-          placeholder="フォルダの名前"
+          aria-label="新しいフォルダ名"
+          placeholder="フォルダ名"
           value={draft.name}
           maxLength={100}
           onChange={e => onChange({ ...draft, name: e.target.value })}
@@ -209,7 +209,7 @@ function SubscribeDialog({
           autoFocus
         />
         <button type="submit" className="tool" disabled={discover.isPending}>
-          {discover.isPending ? '探しています…' : '探す'}
+          {discover.isPending ? '検索しています…' : '検索'}
         </button>
       </form>
       <DiscoveryView
@@ -267,14 +267,14 @@ function DiscoveryView({
   if (error) {
     return (
       <p className="modal-message" role="alert">
-        調べられませんでした。もう一度試してください。
+        検索できませんでした。もう一度試してください。
       </p>
     )
   }
   if (!discovery) {
     return (
       <p className="modal-hint">
-        サイトの URL を入れると、ページからフィードを探します。
+        サイトの URL を入力すると、ページ内のフィードを検索します。
       </p>
     )
   }
@@ -533,11 +533,11 @@ function RenameFolderDialog({
     if (draft.trim()) rename.mutate(draft.trim())
   }
   return (
-    <Modal title="フォルダの名前を変更" onClose={onClose}>
+    <Modal title="フォルダ名を変更" onClose={onClose}>
       <form id="rename-folder" onSubmit={submit}>
         <input
           className="field"
-          aria-label="フォルダの名前"
+          aria-label="フォルダ名"
           value={draft}
           maxLength={100}
           onChange={e => setDraft(e.target.value)}

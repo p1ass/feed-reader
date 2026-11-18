@@ -199,7 +199,7 @@ export function App() {
         </header>
         <div className="pane-scroll" key={route.entryId}>
           {route.entryId === null ? (
-            <p className="placeholder">記事を選んでください (j / k で移動)</p>
+            <p className="placeholder">記事を選択してください (j / k で移動)</p>
           ) : (
             <Article
               key={route.entryId}

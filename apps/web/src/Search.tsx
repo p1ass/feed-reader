@@ -85,7 +85,7 @@ export function searchStatus(
       : `${shown.data.hits.length}件 ${shown.kind === 'hybrid' ? 'キーワードと意味で検索' : 'キーワード一致'}`
   const semantic =
     embedder.kind === 'error' || semanticFailed
-      ? '意味検索は使えません'
+      ? '意味検索は利用できません'
       : embedder.kind !== 'ready'
         ? `意味検索を準備中 ${Math.round(embedder.kind === 'loading' ? embedder.progress : 0)}%`
         : shown?.kind !== 'hybrid'
