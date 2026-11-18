@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
@@ -126,6 +126,35 @@ describe('今日の号のデッキ', () => {
     await waitFor(() =>
       expect(statePuts(sent, 1)).toEqual([{ liked: true, read: true }]),
     )
+  })
+
+  it('描画を待たずに連続して → を押しても記事を 1 件ずつ判断する', async () => {
+    const sent = stubApi([summary(1, 'First post'), summary(2, 'Second post')])
+    history.replaceState(null, '', '/all?mode=edition')
+    renderApp()
+    await screen.findByRole('heading', { name: 'First post' })
+
+    act(() => {
+      fireEvent.keyDown(window, { key: 'ArrowRight' })
+      fireEvent.keyDown(window, { key: 'ArrowRight' })
+    })
+
+    await waitFor(() => expect(statePuts(sent, 2)).toEqual([{ read: true }]))
+    expect(statePuts(sent, 1)).toEqual([{ read: true }])
+  })
+
+  it('件数をクリックで切り替えたあともキー操作で判断できる', async () => {
+    const sent = stubApi([summary(1, 'First post'), summary(2, 'Second post')])
+    history.replaceState(null, '', '/all?mode=edition')
+    renderApp()
+    await screen.findByRole('heading', { name: 'First post' })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('radio', { name: '15' }))
+    await screen.findByRole('radio', { name: '15', checked: true })
+
+    await user.keyboard('{ArrowRight}')
+
+    await waitFor(() => expect(statePuts(sent, 1)).toEqual([{ read: true }]))
   })
 
   it('z で取り消すと判断で変更した項目を元に戻し、同じ記事を再度表示する', async () => {

@@ -764,7 +764,7 @@ a {
   padding-inline-start: 1.5em;
 }
 
-.article-body li + li {
+.article-body :where(li + li) {
   margin-block-start: 0.3em;
 }
 
@@ -1785,6 +1785,10 @@ label.candidate:has(:checked) {
   color: var(--star);
 }
 
+.edition-kept span[data-liked] {
+  color: var(--like);
+}
+
 .edition-end-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2020,6 +2024,8 @@ label.candidate:has(:checked) {
 }
 
 .story {
+  --by-line: 2rem;
+  container-type: size;
   position: relative;
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
@@ -2048,7 +2054,7 @@ label.candidate:has(:checked) {
 
 .story-title {
   display: -webkit-box;
-  flex: none;
+  max-block-size: round(down, calc(100cqb - var(--by-line)), 1lh);
   margin: 0;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -2164,6 +2170,9 @@ label.candidate:has(:checked) {
 }
 
 .story.small {
+  --by-line: 1.45rem;
+  grid-template-rows: auto auto;
+  gap: 0.15rem;
   padding: 0.6rem 0.75rem 0.4rem;
   border-block-end: 1px solid var(--rule);
 }
@@ -2434,7 +2443,7 @@ label.candidate:has(:checked) {
   }
 
   .front {
-    grid-template-rows: auto minmax(0, 1.2fr) minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1.1fr) minmax(0, 1fr) auto;
     padding: 0.75rem 0.85rem 0.5rem;
   }
 
@@ -2486,6 +2495,10 @@ label.candidate:has(:checked) {
   .front-small {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(3, minmax(0, 1fr));
+  }
+
+  .story.small {
+    padding-block: 0.35rem 0.2rem;
   }
 
   .story.small:nth-child(4n + 1),

@@ -90,8 +90,7 @@ export function useMarkOnScroll() {
   return [enabled, set] as const
 }
 
-export const editionLayouts = ['deck', 'front'] as const
-export type EditionLayout = (typeof editionLayouts)[number]
+export type EditionLayout = 'deck' | 'front'
 
 export function useEditionLayout() {
   return useStoredState<EditionLayout>(
