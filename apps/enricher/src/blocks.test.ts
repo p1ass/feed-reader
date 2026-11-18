@@ -25,8 +25,8 @@ function fakeTranslator(answers: Record<string, string | string[]>) {
   return translate
 }
 
-describe('extractBlocks', () => {
-  it('sends innermost text blocks with numbered links and backticked code', () => {
+describe('翻訳するブロックの抽出 extractBlocks', () => {
+  it('最も内側のテキストのブロックを、番号付きのリンクとバッククォートのコード付きで送る', () => {
     expect(
       sources(`
 <h2>Getting <em>started</em></h2>
@@ -47,7 +47,7 @@ describe('extractBlocks', () => {
     ])
   })
 
-  it('sends text that sits beside nested blocks as its own block', () => {
+  it('入れ子のブロックの隣にあるテキストは別のブロックとして送る', () => {
     expect(
       sources(
         '<ul><li>Parent <a href="/p">item</a><ul><li>Child item</li></ul></li></ul><div>Intro<p>Para</p>Tail</div>',
@@ -55,7 +55,7 @@ describe('extractBlocks', () => {
     ).toEqual(['Parent [item](1)', 'Child item', 'Intro', 'Para', 'Tail'])
   })
 
-  it('marks emphasis like links, unless it wraps or sits in a link', () => {
+  it('強調はリンクと同じ印を付けるが、リンクを包む強調とリンク内の強調には付けない', () => {
     expect(
       sources(
         '<p>A <strong>bold</strong> and <em>new</em> idea.</p><p><b>See <a href="/x">x</a></b></p><p><a href="/y"><i>y</i></a> z</p>',
@@ -63,7 +63,7 @@ describe('extractBlocks', () => {
     ).toEqual(['A [bold](1) and [new](2) idea.', 'See [x](1)', '[y](1) z'])
   })
 
-  it('never sends code blocks, scripts, or media', () => {
+  it('コードブロック、スクリプト、メディアは送らない', () => {
     expect(
       sources(`
 <pre><code>func main() {}</code></pre>
@@ -77,8 +77,8 @@ describe('extractBlocks', () => {
   })
 })
 
-describe('isValidTranslation', () => {
-  it('accepts Japanese output keeping every link and code span once', () => {
+describe('訳文の検証 isValidTranslation', () => {
+  it('リンクとコードをそれぞれ一度ずつ残した日本語の訳を受け入れる', () => {
     const block = firstBlock(
       '<p>See <a href="/x">x</a>, <a href="/y">y</a> and <code>z()</code>.</p>',
     )
@@ -89,12 +89,12 @@ describe('isValidTranslation', () => {
   })
 
   it.each([
-    ['a link is dropped', '[x](1)と`z()`を参照。'],
-    ['a link is duplicated', '[x](1)と[x](1)と[y](2)と`z()`を参照。'],
-    ['code is lost', '[x](1)と[y](2)を参照。'],
-    ['code is changed', '[x](1)と[y](2)と`z ()`を参照。'],
-    ['output is not Japanese', 'See [x](1), [y](2) and `z()`.'],
-  ])('rejects output when %s', (_, output) => {
+    ['リンクが抜けた', '[x](1)と`z()`を参照。'],
+    ['リンクが重複した', '[x](1)と[x](1)と[y](2)と`z()`を参照。'],
+    ['コードが消えた', '[x](1)と[y](2)を参照。'],
+    ['コードが書き換わった', '[x](1)と[y](2)と`z ()`を参照。'],
+    ['日本語になっていない', 'See [x](1), [y](2) and `z()`.'],
+  ])('%s訳は拒否する', (_, output) => {
     const block = firstBlock(
       '<p>See <a href="/x">x</a>, <a href="/y">y</a> and <code>z()</code>.</p>',
     )
@@ -110,22 +110,22 @@ describe('isValidTranslation', () => {
       '<p>By <a href="/y">Yongce Li</a>, <a href="/a">Afshine Amidi</a>.</p>',
       '[Yongce Li](1), [Afshine Amidi](2) 著。',
     ],
-  ])('accepts Japanese without kana for %s', (html, output) => {
+  ])('%s は仮名がなくても日本語の訳として受け入れる', (html, output) => {
     expect(isValidTranslation(firstBlock(html), output)).toBe(true)
   })
 
   it.each([
     ['Go Turns 17', 'Go Turns 17'],
     ['Wi-Fi.', 'Wi-Fi。'],
-  ])('rejects an English echo of %s', (source, output) => {
+  ])('%s を英語のまま返した訳は拒否する', (source, output) => {
     expect(isValidTranslation(firstBlock(`<p>${source}</p>`), output)).toBe(
       false,
     )
   })
 })
 
-describe('translateHtml', () => {
-  it('restores links with their attributes and code into the original markup', async () => {
+describe('HTML の翻訳 translateHtml', () => {
+  it('リンクを属性ごと、コードもあわせて元のマークアップに戻す', async () => {
     const translate = fakeTranslator({
       'Read [the docs](1) and run `go test`.':
         '[ドキュメント](1)を読み、`go test`を実行する。',
@@ -140,7 +140,7 @@ describe('translateHtml', () => {
     expect(stats).toEqual({ blocks: 1, translated: 1, keptEnglish: 0 })
   })
 
-  it('keeps an image that shares a paragraph with text', async () => {
+  it('テキストと同じ段落にある画像を残す', async () => {
     const translate = fakeTranslator({ 'A cat.': '猫です。' })
     const { html } = await translateHtml(
       '<p><img src="cat.png" alt="cat"> A cat.</p>',
@@ -149,7 +149,7 @@ describe('translateHtml', () => {
     expect(html).toBe('<p><img src="cat.png" alt="cat">猫です。</p>')
   })
 
-  it('retries a broken translation once, then keeps the English block', async () => {
+  it('壊れた訳は一度だけ翻訳し直し、それでも壊れていれば英語のまま残す', async () => {
     const translate = fakeTranslator({
       'Fixed on retry [x](1).': [
         'リンクが消えた。',
@@ -171,7 +171,7 @@ describe('translateHtml', () => {
     expect(stats).toEqual({ blocks: 2, translated: 1, keptEnglish: 1 })
   })
 
-  it('translates text beside a nested list without touching the list', async () => {
+  it('入れ子のリストの隣にあるテキストを、リストを壊さずに翻訳する', async () => {
     const translate = fakeTranslator({
       'Parent item': '親の項目',
       'Child item': '子の項目',
@@ -184,7 +184,7 @@ describe('translateHtml', () => {
     expect(stats).toEqual({ blocks: 2, translated: 2, keptEnglish: 0 })
   })
 
-  it('restores emphasis around the translated words', async () => {
+  it('訳した語のまわりに強調を戻す', async () => {
     const translate = fakeTranslator({
       'A [bold](1) and [new](2) idea.': '[大胆](1)で[新しい](2)考え。',
     })
@@ -197,7 +197,7 @@ describe('translateHtml', () => {
     )
   })
 
-  it('keeps the translation when the model drops an emphasis but not a link', async () => {
+  it('モデルが強調を落としてもリンクが残っていれば訳を使う', async () => {
     const translate = fakeTranslator({
       'A [bold](1) [link](2).': ['大胆な[リンク](2)。', '大胆な[リンク](2)。'],
       'A [bold](1) end.': ['大胆な終わり。'],
@@ -212,13 +212,13 @@ describe('translateHtml', () => {
     expect(stats.translated).toBe(2)
   })
 
-  it('escapes markup the model writes as text', async () => {
+  it('モデルが書いたマークアップは文字としてエスケープする', async () => {
     const translate = fakeTranslator({ Hello: '<b>こんにちは</b>' })
     const { html } = await translateHtml('<p>Hello</p>', translate)
     expect(html).toBe('<p>&lt;b&gt;こんにちは&lt;/b&gt;</p>')
   })
 
-  it('translates a bare text fragment without block markup', async () => {
+  it('ブロックの要素がない素のテキストも翻訳する', async () => {
     const translate = fakeTranslator({ 'Just a summary.': '要約です。' })
     expect((await translateHtml('Just a summary.', translate)).html).toBe(
       '要約です。',
