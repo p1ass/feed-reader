@@ -20,7 +20,7 @@ describe('記事の抜粋とサムネイル derivePreview', () => {
 
   it('トラッキング用の画像を無視して次の画像をサムネイルにする', () => {
     const preview = derivePreview(
-      '<img src="https://feeds.feedburner.com/~r/a/~4/x" width="1" height="1"><p>本文</p><img alt=photo src="https://a.example/photo.jpg?w=640&amp;h=480">',
+      '<img src="https://feeds.feedburner.com/~r/a/~4/x"><p>本文</p><img alt=photo src="https://a.example/photo.jpg?w=640&amp;h=480">',
       'https://a.example/posts/1',
     )
 

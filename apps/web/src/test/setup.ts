@@ -38,7 +38,8 @@ window.IntersectionObserver = class {
   disconnect() {}
 } as unknown as typeof IntersectionObserver
 Element.prototype.scrollIntoView = () => {}
-Element.prototype.animate = () => ({}) as Animation
+Element.prototype.animate = () =>
+  ({ finished: Promise.resolve(), cancel() {} }) as unknown as Animation
 navigator.sendBeacon = () => true
 window.Worker = class {
   postMessage() {}
@@ -48,6 +49,7 @@ window.Worker = class {
 beforeEach(() => {
   setViewportWidth(1280)
   localStorage.clear()
+  sessionStorage.clear()
   history.replaceState(null, '', '/')
 })
 

@@ -71,6 +71,64 @@ function renderApp() {
   )
 }
 
+describe('記事のシート', () => {
+  it('Esc で閉じると URL が一覧に戻り、開いていた記事の行にフォーカスが戻る', async () => {
+    stubApi([summary(101, 'First post'), summary(102, 'Second post')])
+    history.replaceState(null, '', '/all')
+    renderApp()
+    await screen.findByText('Second post')
+    const user = userEvent.setup()
+    await user.keyboard('jjo')
+    await screen.findByRole('heading', { name: 'Second post' })
+
+    await user.keyboard('{Escape}')
+
+    await waitFor(() => expect(location.pathname).toBe('/all'))
+    await waitFor(() =>
+      expect(document.activeElement?.closest('li')?.dataset.entryId).toBe(
+        '102',
+      ),
+    )
+  })
+
+  it('シートの中で j で移動してから閉じると、最後に表示した記事の行にフォーカスが戻る', async () => {
+    stubApi([summary(101, 'First post'), summary(102, 'Second post')])
+    history.replaceState(null, '', '/all')
+    renderApp()
+    await screen.findByText('Second post')
+    const user = userEvent.setup()
+    await user.keyboard('jo')
+    await screen.findByRole('heading', { name: 'First post' })
+    await user.keyboard('j')
+    await screen.findByRole('heading', { name: 'Second post' })
+
+    await user.keyboard('{Escape}')
+
+    await waitFor(() =>
+      expect(document.activeElement?.closest('li')?.dataset.entryId).toBe(
+        '102',
+      ),
+    )
+  })
+
+  it('閉じたあとにブラウザで戻っても、閉じたシートを再度開かない', async () => {
+    stubApi([summary(101, 'First post')])
+    history.replaceState(null, '', '/starred')
+    history.pushState(null, '', '/all')
+    renderApp()
+    await screen.findByText('First post')
+    const user = userEvent.setup()
+    await user.keyboard('jo')
+    await screen.findByRole('heading', { name: 'First post' })
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(location.pathname).toBe('/all'))
+
+    history.back()
+
+    await waitFor(() => expect(location.pathname).toBe('/starred'))
+  })
+})
+
 describe('キーボードショートカット', () => {
   it('j はフォーカスを移すだけで記事を開かず、o でフォーカス中の記事を開く', async () => {
     stubApi([

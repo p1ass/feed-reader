@@ -170,6 +170,7 @@ export function App() {
             <EditionView
               key={viewPath(view)}
               view={view}
+              route={route}
               active={!sheetOpen}
               onOpen={open}
             />
