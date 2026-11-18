@@ -86,7 +86,7 @@ const statePuts = (sent: Sent[], id: number) =>
     .filter(s => s.method === 'PUT' && s.path === `/api/entries/${id}/state`)
     .map(s => s.body)
 
-describe('今日の号のデッキ', () => {
+describe('ダイジェストのデッキ', () => {
   it('→ で記事を既読にして次の記事を表示する', async () => {
     const sent = stubApi([summary(1, 'First post'), summary(2, 'Second post')])
     history.replaceState(null, '', '/all?mode=edition')
@@ -230,7 +230,7 @@ describe('今日の号のデッキ', () => {
     await screen.findByRole('heading', { name: 'Skipped post' })
     await user.keyboard('{ArrowRight}')
 
-    await screen.findByRole('heading', { name: '今日はここまで' })
+    await screen.findByRole('heading', { name: 'すべて確認しました' })
     expect(screen.getByText('保存').nextSibling?.textContent).toBe('1')
     expect(screen.getByText('スキップ').nextSibling?.textContent).toBe('1')
     expect(
@@ -254,8 +254,8 @@ describe('今日の号のデッキ', () => {
   })
 })
 
-describe('今日の号の一面', () => {
-  it('Space で表示中の号を既読にして、残りの記事で次の号を組む', async () => {
+describe('ダイジェストの一面', () => {
+  it('Space で表示中のページを既読にして、残りの記事で次のページを表示する', async () => {
     localStorage.setItem('feed-reader:edition-layout', 'front')
     const sent = stubApi([
       summary(1, 'Post 1'),
@@ -295,7 +295,7 @@ describe('今日の号の一面', () => {
     )
   })
 
-  it('Shift+Space で前の号に戻る', async () => {
+  it('Shift+Space で前のページに戻る', async () => {
     localStorage.setItem('feed-reader:edition-layout', 'front')
     stubApi([
       summary(1, 'Post 1'),
@@ -324,7 +324,7 @@ describe('今日の号の一面', () => {
     await screen.findByRole('heading', { name: 'Post 1' })
   })
 
-  it('最後の号をめくると終了画面を表示する', async () => {
+  it('最後のページを読み進めると終了画面を表示する', async () => {
     localStorage.setItem('feed-reader:edition-layout', 'front')
     stubApi([summary(1, 'Only post')])
     history.replaceState(null, '', '/all?mode=edition')
@@ -333,7 +333,7 @@ describe('今日の号の一面', () => {
 
     await userEvent.setup().keyboard(' ')
 
-    await screen.findByRole('heading', { name: '今日はここまで' })
+    await screen.findByRole('heading', { name: 'すべて確認しました' })
   })
 
   it('デッキで判断した記事は一面に切り替えても掲載しない', async () => {

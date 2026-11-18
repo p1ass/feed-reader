@@ -11,7 +11,7 @@ import { useViewActions } from './Subscriptions.tsx'
 
 const modeLabels = [
   ['list', '一覧'],
-  ['edition', '今日の号'],
+  ['edition', 'ダイジェスト'],
 ] as const satisfies readonly (readonly [Mode, string])[]
 
 const sortOrders = [

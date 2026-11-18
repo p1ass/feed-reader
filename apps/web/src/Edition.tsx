@@ -45,7 +45,7 @@ function Progress({ session }: { session: Session }) {
       <div
         className="edition-bar"
         role="progressbar"
-        aria-label="今日の号の進み具合"
+        aria-label="ダイジェストの進捗"
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={done}
@@ -55,9 +55,7 @@ function Progress({ session }: { session: Session }) {
       <span className="edition-count">
         {done} / {total}件
       </span>
-      <span className="edition-left">
-        {left > 0 ? `あと ${left} 件で今日はおしまい` : ''}
-      </span>
+      <span className="edition-left">{left > 0 ? `残り ${left} 件` : ''}</span>
     </>
   )
 }
@@ -82,7 +80,7 @@ function EndScreen({
   return (
     <div className="edition-end">
       <div className="edition-end-card">
-        <h2>今日はここまで</h2>
+        <h2>すべて確認しました</h2>
         <p>
           {session.entries.length}件を{' '}
           {formatDuration(Date.now() - session.startedAt)}で読み終えました。
@@ -163,8 +161,9 @@ function FrontPages({
   })
   if (!edition.data && candidates.length === 0) return null
   if (edition.isError)
-    return <p className="placeholder">一面を組めませんでした</p>
-  if (!edition.data) return <p className="placeholder">一面を組んでいます</p>
+    return <p className="placeholder">一面を読み込めませんでした</p>
+  if (!edition.data)
+    return <p className="placeholder">一面を読み込んでいます</p>
   if (edition.data.stories.length === 0) return null
   const live = new Map(session.entries.map(e => [e.id, e]))
   const stories = edition.data.stories.map(s => ({ ...s, ...live.get(s.id) }))
@@ -219,7 +218,9 @@ export function EditionView({
   if (!session) {
     return (
       <p className="placeholder">
-        {start.isError ? '読み込めませんでした' : '今日の号を用意しています'}
+        {start.isError
+          ? '読み込めませんでした'
+          : 'ダイジェストを準備しています'}
       </p>
     )
   }
@@ -250,7 +251,7 @@ export function EditionView({
         <Progress session={session} />
         <div className="edition-controls">
           <fieldset className="segmented">
-            <legend className="visually-hidden">今日の号の表示</legend>
+            <legend className="visually-hidden">ダイジェストの表示形式</legend>
             {layoutLabels.map(([value, label]) => (
               <label key={value}>
                 <input
@@ -264,7 +265,7 @@ export function EditionView({
             ))}
           </fieldset>
           <fieldset className="segmented">
-            <legend className="visually-hidden">今日の号の件数</legend>
+            <legend className="visually-hidden">ダイジェストの件数</legend>
             {editionSizes.map(n => (
               <label key={n}>
                 <input
