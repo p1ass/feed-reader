@@ -112,8 +112,7 @@ export function FrontPage({
   return (
     <div className="front">
       <header className="front-mast">
-        <span className="front-number">第{number}号</span>
-        <span className="front-name">Feed Reader 新聞</span>
+        <span className="front-number">{number} ページ目</span>
         <span className="front-basis">{basisLabel(edition)}</span>
       </header>
       <div className="front-top">
@@ -136,13 +135,13 @@ export function FrontPage({
           onClick={onBack}
           disabled={!canGoBack}
         >
-          ← 前の号 <kbd className="deck-kbd">⇧Space</kbd>
+          ← 前へ <kbd className="deck-kbd">⇧Space</kbd>
         </button>
         <span className="front-hint">
-          めくると、この号の{edition.stories.length}本を既読にする
+          次へ進むと、このページの{edition.stories.length}件を既読にします
         </span>
         <button type="button" className="tool primary" onClick={onNext}>
-          次の号 <kbd className="deck-kbd">Space</kbd>
+          次へ <kbd className="deck-kbd">Space</kbd>
         </button>
       </footer>
     </div>

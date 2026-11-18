@@ -180,7 +180,7 @@ export function App() {
           <Sheet
             route={route}
             entryId={route.entryId}
-            backLabel={listing ? '一覧' : '今日の号'}
+            backLabel={listing ? '一覧' : 'ダイジェスト'}
             onClose={() => closeEntry(route)}
             onStep={listing ? step : undefined}
           />
