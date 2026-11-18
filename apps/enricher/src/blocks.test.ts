@@ -10,15 +10,19 @@ import {
 const sources = (html: string) =>
   extractBlocks(parseFragment(html).body).map(b => b.source)
 
+function firstBlock(html: string) {
+  const [block] = extractBlocks(parseFragment(html).body)
+  if (!block) throw new Error(`no block in ${html}`)
+  return block
+}
+
 function fakeTranslator(answers: Record<string, string | string[]>) {
-  const calls: string[] = []
   const translate: Translate = async (source, attempt) => {
-    calls.push(source)
     const answer = answers[source]
     if (answer === undefined) return null
     return Array.isArray(answer) ? (answer[attempt] ?? null) : answer
   }
-  return { translate, calls }
+  return translate
 }
 
 describe('extractBlocks', () => {
@@ -74,14 +78,11 @@ describe('extractBlocks', () => {
 })
 
 describe('isValidTranslation', () => {
-  const [block] = extractBlocks(
-    parseFragment(
-      '<p>See <a href="/x">x</a>, <a href="/y">y</a> and <code>z()</code>.</p>',
-    ).body,
-  )
-  if (!block) throw new Error('no block')
-
   it('accepts Japanese output keeping every link and code span once', () => {
+    const block = firstBlock(
+      '<p>See <a href="/x">x</a>, <a href="/y">y</a> and <code>z()</code>.</p>',
+    )
+
     expect(isValidTranslation(block, '[y](2)と[x](1)と`z()`を参照。')).toBe(
       true,
     )
@@ -94,14 +95,12 @@ describe('isValidTranslation', () => {
     ['code is changed', '[x](1)と[y](2)と`z ()`を参照。'],
     ['output is not Japanese', 'See [x](1), [y](2) and `z()`.'],
   ])('rejects output when %s', (_, output) => {
+    const block = firstBlock(
+      '<p>See <a href="/x">x</a>, <a href="/y">y</a> and <code>z()</code>.</p>',
+    )
+
     expect(isValidTranslation(block, output)).toBe(false)
   })
-
-  const only = (html: string) => {
-    const [first] = extractBlocks(parseFragment(html).body)
-    if (!first) throw new Error('no block')
-    return first
-  }
 
   it.each([
     ['<h2>Acknowledgements</h2>', '謝辞'],
@@ -112,20 +111,22 @@ describe('isValidTranslation', () => {
       '[Yongce Li](1), [Afshine Amidi](2) 著。',
     ],
   ])('accepts Japanese without kana for %s', (html, output) => {
-    expect(isValidTranslation(only(html), output)).toBe(true)
+    expect(isValidTranslation(firstBlock(html), output)).toBe(true)
   })
 
   it.each([
     ['Go Turns 17', 'Go Turns 17'],
     ['Wi-Fi.', 'Wi-Fi。'],
   ])('rejects an English echo of %s', (source, output) => {
-    expect(isValidTranslation(only(`<p>${source}</p>`), output)).toBe(false)
+    expect(isValidTranslation(firstBlock(`<p>${source}</p>`), output)).toBe(
+      false,
+    )
   })
 })
 
 describe('translateHtml', () => {
   it('restores links with their attributes and code into the original markup', async () => {
-    const { translate } = fakeTranslator({
+    const translate = fakeTranslator({
       'Read [the docs](1) and run `go test`.':
         '[ドキュメント](1)を読み、`go test`を実行する。',
     })
@@ -140,7 +141,7 @@ describe('translateHtml', () => {
   })
 
   it('keeps an image that shares a paragraph with text', async () => {
-    const { translate } = fakeTranslator({ 'A cat.': '猫です。' })
+    const translate = fakeTranslator({ 'A cat.': '猫です。' })
     const { html } = await translateHtml(
       '<p><img src="cat.png" alt="cat"> A cat.</p>',
       translate,
@@ -149,12 +150,16 @@ describe('translateHtml', () => {
   })
 
   it('retries a broken translation once, then keeps the English block', async () => {
-    const { translate, calls } = fakeTranslator({
+    const translate = fakeTranslator({
       'Fixed on retry [x](1).': [
         'リンクが消えた。',
         '再試行で[x](1)が直った。',
       ],
-      'Always broken.': ['Always broken.', 'Still English.'],
+      'Always broken.': [
+        'Always broken.',
+        'Still English.',
+        '三度目なら直る。',
+      ],
     })
     const { html, stats } = await translateHtml(
       '<p>Fixed on retry <a href="/x">x</a>.</p><p>Always broken.</p>',
@@ -164,11 +169,10 @@ describe('translateHtml', () => {
       '<p>再試行で<a href="/x">x</a>が直った。</p><p>Always broken.</p>',
     )
     expect(stats).toEqual({ blocks: 2, translated: 1, keptEnglish: 1 })
-    expect(calls).toHaveLength(4)
   })
 
   it('translates text beside a nested list without touching the list', async () => {
-    const { translate } = fakeTranslator({
+    const translate = fakeTranslator({
       'Parent item': '親の項目',
       'Child item': '子の項目',
     })
@@ -181,7 +185,7 @@ describe('translateHtml', () => {
   })
 
   it('restores emphasis around the translated words', async () => {
-    const { translate } = fakeTranslator({
+    const translate = fakeTranslator({
       'A [bold](1) and [new](2) idea.': '[大胆](1)で[新しい](2)考え。',
     })
     const { html } = await translateHtml(
@@ -194,7 +198,7 @@ describe('translateHtml', () => {
   })
 
   it('keeps the translation when the model drops an emphasis but not a link', async () => {
-    const { translate } = fakeTranslator({
+    const translate = fakeTranslator({
       'A [bold](1) [link](2).': ['大胆な[リンク](2)。', '大胆な[リンク](2)。'],
       'A [bold](1) end.': ['大胆な終わり。'],
     })
@@ -209,13 +213,13 @@ describe('translateHtml', () => {
   })
 
   it('escapes markup the model writes as text', async () => {
-    const { translate } = fakeTranslator({ Hello: '<b>こんにちは</b>' })
+    const translate = fakeTranslator({ Hello: '<b>こんにちは</b>' })
     const { html } = await translateHtml('<p>Hello</p>', translate)
     expect(html).toBe('<p>&lt;b&gt;こんにちは&lt;/b&gt;</p>')
   })
 
   it('translates a bare text fragment without block markup', async () => {
-    const { translate } = fakeTranslator({ 'Just a summary.': '要約です。' })
+    const translate = fakeTranslator({ 'Just a summary.': '要約です。' })
     expect((await translateHtml('Just a summary.', translate)).html).toBe(
       '要約です。',
     )
