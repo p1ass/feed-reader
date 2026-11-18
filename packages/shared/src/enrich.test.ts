@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { truncateAndNormalize } from './enrich.ts'
 
-describe('truncateAndNormalize', () => {
-  it('keeps the first 256 dimensions and scales them to unit length, ignoring the dropped tail', () => {
+describe('埋め込みの切り詰めと正規化 truncateAndNormalize', () => {
+  it('先頭の 256 次元だけを残し、切り捨てた末尾を無視して長さ 1 にそろえる', () => {
     const modelOutput = [3, 4, ...new Array(254).fill(0), 100, 100]
 
     const vec = truncateAndNormalize(modelOutput)
