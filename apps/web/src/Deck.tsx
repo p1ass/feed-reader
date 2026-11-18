@@ -238,15 +238,11 @@ export function Deck({
               <time dateTime={new Date(entry.sort_at).toISOString()}>
                 {dayLabel(entry.sort_at, now)} {clockTime(entry.sort_at)}
               </time>
+              {entry.starred && <span className="badge star">保存済み</span>}
+              {entry.liked && <span className="badge like">いいね済み</span>}
             </p>
             <h2 className="deck-title">{displayTitle(entry) || '(無題)'}</h2>
             {entry.excerpt && <p className="deck-excerpt">{entry.excerpt}</p>}
-            {(entry.starred || entry.liked) && (
-              <p className="deck-badges">
-                {entry.starred && <span className="badge star">保存済み</span>}
-                {entry.liked && <span className="badge like">いいね済み</span>}
-              </p>
-            )}
           </div>
         </article>
       </div>
