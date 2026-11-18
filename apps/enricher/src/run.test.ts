@@ -33,7 +33,7 @@ const noFullText: RunDeps['fullText'] = async () => ({
   reason: 'test',
 })
 
-describe('補完の実行 run', () => {
+describe('加工の実行 run', () => {
   it('翻訳の対象期間内に公開された英語の記事はタイトルと本文を翻訳する', async () => {
     const worker = fakeWorker([
       [
@@ -192,7 +192,7 @@ describe('補完の実行 run', () => {
     ])
   })
 
-  it('待ちの記事がなくなると処理した件数を返す', async () => {
+  it('未処理の記事がなくなると処理した件数を返す', async () => {
     const worker = fakeWorker([
       [
         {
@@ -235,7 +235,7 @@ describe('補完の実行 run', () => {
     expect(result).toEqual({ processed: 2, reason: 'drained' })
   })
 
-  it('モデルがタイトルを英語のまま返したら、文脈からタイトルを外して翻訳し直す', async () => {
+  it('モデルがタイトルを英語のまま返したら、文脈からタイトルを除外して再翻訳する', async () => {
     const worker = fakeWorker([
       [
         {
@@ -272,7 +272,7 @@ describe('補完の実行 run', () => {
     expect(worker.completed.get(1)?.title_ja).toBe('やく:Go Turns 17')
   })
 
-  it('タイトルを翻訳するとき、記事中の名前は英語のまま残すよう頼む', async () => {
+  it('タイトルを翻訳するとき、記事中の名前は英語のまま残すよう指示する', async () => {
     const requests: { source: string; context: string }[] = []
     const worker = fakeWorker([
       [
@@ -362,7 +362,7 @@ describe('補完の実行 run', () => {
     expect([...worker.completed.keys()]).toEqual([2])
   })
 
-  it('処理件数の上限に達すると記事を借りるのをやめる', async () => {
+  it('処理件数の上限に達すると記事のリースを停止する', async () => {
     const worker = fakeWorker([
       [
         {

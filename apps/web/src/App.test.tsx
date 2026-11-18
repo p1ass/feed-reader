@@ -143,7 +143,7 @@ describe('キーボードショートカット', () => {
     await waitFor(() => expect(location.pathname).toBe('/all'))
   })
 
-  it('s は開いている記事にスターを付ける', async () => {
+  it('s は開いている記事を保存する', async () => {
     const sent = stubApi([summary(101, 'First post')])
     history.replaceState(null, '', '/all/entries/101')
     renderApp()
@@ -217,7 +217,7 @@ describe('キーボードショートカット', () => {
     expect(search).toHaveProperty('value', '')
   })
 
-  it('検索欄に打った文字は入力として扱い、ショートカットにしない', async () => {
+  it('検索欄に入力した文字はショートカットとして扱わない', async () => {
     stubApi([summary(101, 'First post')])
     history.replaceState(null, '', '/all')
     renderApp()
@@ -232,7 +232,7 @@ describe('キーボードショートカット', () => {
     ).toHaveProperty('value', 'jk')
   })
 
-  it('広い画面で [ を押すとサイドバーが隠れ、再読み込みしても隠れたまま', async () => {
+  it('広い画面で [ を押すとサイドバーが閉じ、再読み込みしても閉じたまま', async () => {
     stubApi([])
     setViewportWidth(1280)
     history.replaceState(null, '', '/all')
@@ -248,7 +248,7 @@ describe('キーボードショートカット', () => {
     ).toBeDefined()
   })
 
-  it('狭い画面で [ を押しても、ウィンドウを広げたときにサイドバーは隠れていない', async () => {
+  it('狭い画面で [ を押しても、ウィンドウを広げたときにサイドバーは閉じていない', async () => {
     stubApi([])
     setViewportWidth(500)
     history.replaceState(null, '', '/all')

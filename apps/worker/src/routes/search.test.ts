@@ -154,7 +154,7 @@ describe('GET /search でキーワード検索する', () => {
     expect(hits).toMatchObject([{ id: 1 }, { id: 4 }, { id: 2 }])
   })
 
-  it('スニペットでは本文をエスケープしたテキストにし、スクリプトを取り除く', async () => {
+  it('スニペットでは本文をエスケープしたテキストにし、スクリプトを除去する', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -201,7 +201,7 @@ describe('GET /search でキーワード検索する', () => {
 })
 
 describe('POST /search/semantic で意味の近さも使って検索する', () => {
-  it('コサイン類似度の高い順に並べ、下限に届かない記事を除く', async () => {
+  it('コサイン類似度の高い順に並べ、下限に届かない記事を除外する', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -227,7 +227,7 @@ describe('POST /search/semantic で意味の近さも使って検索する', () 
     expect(hits).toMatchObject([{ id: 1 }, { id: 2 }, { id: 3 }])
   })
 
-  it('ビューの絞り込みをキーワードと意味の両方の順位に効かせる', async () => {
+  it('ビューの絞り込みをキーワードと意味の両方の順位に適用する', async () => {
     sqlite.exec(`
       INSERT INTO feeds (id, url, title, created_at) VALUES
         (10, 'https://a.example/feed', 'A', 0),
@@ -253,7 +253,7 @@ describe('fuseRankings で複数の順位を統合する', () => {
   })
 })
 
-describe('GET /entries/:id/similar で似た記事を返す', () => {
+describe('GET /entries/:id/similar で類似記事を返す', () => {
   it('ほぼ同じ記事は関連ではなく重複として返す', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",

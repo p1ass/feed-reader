@@ -115,7 +115,7 @@ describe('URLと画面の対応', () => {
     expect(parseRoute(new URL(href, origin))).toEqual(route)
   })
 
-  it('選んだ並び順を覚え、並び順を指定しないリンクもその並び順で開く', () => {
+  it('選択した並び順を記憶し、並び順を指定しないリンクもその並び順で開く', () => {
     navigate({
       view: { kind: 'all' },
       entryId: null,

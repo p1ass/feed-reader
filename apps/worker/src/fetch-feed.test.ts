@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeBody } from './fetch-feed.ts'
 
 describe('フィード本文の文字コード判定 decodeBody', () => {
-  it('Content-Type に charset がなければ XML 宣言の文字コードで読む', () => {
+  it('Content-Type に charset がなければ XML 宣言の文字コードでデコードする', () => {
     const shiftJis = new Uint8Array([
       ...new TextEncoder().encode(
         '<?xml version="1.0" encoding="Shift_JIS"?><title>',
