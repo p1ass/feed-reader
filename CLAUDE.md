@@ -2,6 +2,10 @@
 
 設計は `docs/design.md` にある。
 
+## 日本語の語の選び方
+
+ドキュメント、UI の文言、テスト名、コミットメッセージのどれでも、和語よりも適切な熟語や漢語があればそちらを使う。カタカナ語のほうが一般的な場合はカタカナを使う。
+
 ## テスト
 
 テストは "Software Engineering at Google" の 11〜14 章（Testing Overview、Unit Testing、Test Doubles、Larger Testing）を指針にする。ユーザー環境の `test-principles` スキルがその要約なので、テストを書く・直すときは必ず読み込む。
