@@ -13,6 +13,8 @@ function summary(id: number, title: string) {
     url: `https://blog.example.com/${id}`,
     title,
     title_ja: null,
+    excerpt: null,
+    thumbnail_url: null,
     sort_at: 1_767_225_600_000,
     read: false,
     starred: false,

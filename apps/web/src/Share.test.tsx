@@ -26,6 +26,8 @@ function openArticle(article: { url: string; titleJa: string }) {
         url: article.url,
         title: 'English title',
         title_ja: article.titleJa,
+        excerpt: null,
+        thumbnail_url: null,
         sort_at: 1_767_225_600_000,
         read: true,
         starred: false,

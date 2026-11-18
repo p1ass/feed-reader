@@ -5,9 +5,11 @@
   "exports": {
     ".": "./src/index.ts",
     "./robots": "./src/robots.ts",
+    "./edition": "./src/edition.ts",
     "./enrich": "./src/enrich.ts",
     "./reader": "./src/reader.ts",
     "./search": "./src/search.ts",
+    "./tracking": "./src/tracking.ts",
     "./subscriptions": "./src/subscriptions.ts"
   },
   "scripts": {

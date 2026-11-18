@@ -13,6 +13,8 @@ describe('いいねのキー操作', () => {
       url: 'https://blog.example.com/101',
       title: 'First post',
       title_ja: null,
+      excerpt: null,
+      thumbnail_url: null,
       sort_at: 1_767_225_600_000,
       read: true,
       starred: false,

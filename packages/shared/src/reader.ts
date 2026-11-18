@@ -93,6 +93,8 @@ export const EntrySummary = z.object({
   url: z.string().nullable(),
   title: z.string().nullable(),
   title_ja: z.string().nullable(),
+  excerpt: z.string().nullable(),
+  thumbnail_url: z.string().nullable(),
   sort_at: z.number().int(),
   read: z.boolean(),
   starred: z.boolean(),
