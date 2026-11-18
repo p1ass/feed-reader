@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { parseOpml } from './opml.ts'
 
-describe('parseOpml', () => {
-  it('groups feeds by top-level folder and keeps unfiled feeds apart', () => {
+describe('OPML の解析 parseOpml', () => {
+  it('フィードを最上位のフォルダごとにまとめ、フォルダに入っていないフィードは別に分ける', () => {
     const opml = parseOpml(`<?xml version="1.0" encoding="UTF-8"?>
 <opml version="1.0">
   <head><title>subs</title></head>

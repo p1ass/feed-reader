@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { transition } from './enrich-state.ts'
 
-describe('transition', () => {
-  it('leases a pending entry until now + lease duration', () => {
+describe('補完の状態遷移 transition', () => {
+  it('待ちの記事を現在時刻から貸出期間のあいだ貸し出す', () => {
     expect(
       transition(
         { state: 'pending', attempts: 2 },
@@ -11,7 +11,7 @@ describe('transition', () => {
     ).toEqual({ state: 'leased', attempts: 2, leaseUntil: 1100 })
   })
 
-  it('does not re-lease an entry before its lease expires', () => {
+  it('貸出期限の前の記事は貸し出し直さない', () => {
     expect(
       transition(
         { state: 'leased', attempts: 0, leaseUntil: 1100 },
@@ -20,7 +20,7 @@ describe('transition', () => {
     ).toBeNull()
   })
 
-  it('re-leases an entry once its lease has expired', () => {
+  it('貸出期限を過ぎた記事は貸し出し直す', () => {
     expect(
       transition(
         { state: 'leased', attempts: 0, leaseUntil: 1100 },
@@ -32,13 +32,13 @@ describe('transition', () => {
   it.each([
     ['done', { state: 'done', attempts: 0, enrichedAt: 1 } as const],
     ['failed', { state: 'failed', attempts: 5 } as const],
-  ])('never leases a %s entry', (_, status) => {
+  ])('%s 状態の記事は貸し出さない', (_, status) => {
     expect(
       transition(status, { kind: 'lease', now: 5, leaseMs: 100 }),
     ).toBeNull()
   })
 
-  it('returns a failed lease to pending with one more attempt', () => {
+  it('貸し出した記事が失敗すると試行回数を 1 増やして待ちに戻す', () => {
     expect(
       transition(
         { state: 'leased', attempts: 0, leaseUntil: 0 },
@@ -47,7 +47,7 @@ describe('transition', () => {
     ).toEqual({ state: 'pending', attempts: 1 })
   })
 
-  it('gives up when the fifth attempt fails', () => {
+  it('5 回目の試行が失敗すると諦めて failed にする', () => {
     expect(
       transition(
         { state: 'leased', attempts: 4, leaseUntil: 0 },
@@ -59,11 +59,11 @@ describe('transition', () => {
   it.each([
     ['pending', { state: 'pending', attempts: 1 } as const],
     ['done', { state: 'done', attempts: 0, enrichedAt: 1 } as const],
-  ])('ignores a fail on a %s entry that holds no lease', (_, status) => {
+  ])('貸し出していない %s 状態の記事への失敗の報告は無視する', (_, status) => {
     expect(transition(status, { kind: 'fail', now: 2 })).toBeNull()
   })
 
-  it('completes a leased entry at the current time', () => {
+  it('貸し出した記事を現在時刻で完了にする', () => {
     expect(
       transition(
         { state: 'leased', attempts: 1, leaseUntil: 0 },
@@ -72,7 +72,7 @@ describe('transition', () => {
     ).toEqual({ state: 'done', attempts: 1, enrichedAt: 10 })
   })
 
-  it('keeps the first completion time when a done entry completes again', () => {
+  it('完了済みの記事がもう一度完了しても最初の完了時刻を保つ', () => {
     expect(
       transition(
         { state: 'done', attempts: 1, enrichedAt: 10 },
@@ -81,7 +81,7 @@ describe('transition', () => {
     ).toEqual({ state: 'done', attempts: 1, enrichedAt: 10 })
   })
 
-  it('completes an entry that had already failed', () => {
+  it('諦めた記事でも完了の報告があれば完了にする', () => {
     expect(
       transition(
         { state: 'failed', attempts: 5 },

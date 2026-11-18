@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { decodeBody } from './fetch-feed.ts'
 
-describe('decodeBody', () => {
-  it('decodes using the XML declaration when the header has no charset', () => {
+describe('フィード本文の文字コード判定 decodeBody', () => {
+  it('Content-Type に charset がなければ XML 宣言の文字コードで読む', () => {
     const shiftJis = new Uint8Array([
       ...new TextEncoder().encode(
         '<?xml version="1.0" encoding="Shift_JIS"?><title>',
@@ -19,7 +19,7 @@ describe('decodeBody', () => {
     )
   })
 
-  it('prefers the Content-Type charset over the XML declaration', () => {
+  it('Content-Type の charset を XML 宣言より優先する', () => {
     const utf8 = new TextEncoder().encode(
       '<?xml version="1.0" encoding="Shift_JIS"?><title>日記</title>',
     )

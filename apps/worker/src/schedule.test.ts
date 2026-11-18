@@ -21,8 +21,8 @@ function okWithPostsAt(publishedAt: (number | null)[]): FetchOutcome {
   }
 }
 
-describe('schedule', () => {
-  it('polls a feed that posts every two hours about every two hours', () => {
+describe('次の取得時刻の決定 schedule', () => {
+  it('2 時間ごとに投稿するフィードはおよそ 2 時間ごとに取得する', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       okWithPostsAt([
@@ -40,7 +40,7 @@ describe('schedule', () => {
     })
   })
 
-  it('stores the new validators and clears errors after a successful fetch', () => {
+  it('取得に成功すると新しい ETag と Last-Modified を保存してエラーを消す', () => {
     const next = schedule(
       {
         etag: '"old"',
@@ -66,7 +66,7 @@ describe('schedule', () => {
     })
   })
 
-  it('polls a bursty feed no sooner than every 15 minutes', () => {
+  it('立て続けに投稿するフィードでも 15 分より短い間隔では取得しない', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       okWithPostsAt([
@@ -80,7 +80,7 @@ describe('schedule', () => {
     expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 12, 15))
   })
 
-  it('polls a dormant feed at least every 6 hours', () => {
+  it('更新の止まったフィードでも 6 時間に 1 回は取得する', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       okWithPostsAt([Date.UTC(2026, 0, 19, 12)]),
@@ -90,7 +90,7 @@ describe('schedule', () => {
     expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 18))
   })
 
-  it('keeps the previous interval when no entry has a past publish date', () => {
+  it('過去の公開日時を持つ記事がなければ前回の間隔を保つ', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       okWithPostsAt([null, Date.UTC(2026, 10, 16, 12)]),
@@ -100,7 +100,7 @@ describe('schedule', () => {
     expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 13))
   })
 
-  it('keeps validators and interval on 304 and clears errors', () => {
+  it('304 なら ETag と Last-Modified と間隔を保ち、エラーを消す', () => {
     const next = schedule(
       {
         etag: '"old"',
@@ -124,13 +124,13 @@ describe('schedule', () => {
   })
 
   it.each([
-    ['15 minutes after the 1st error', 0, Date.UTC(2026, 10, 15, 12, 15)],
-    ['30 minutes after the 2nd error', 1, Date.UTC(2026, 10, 15, 12, 30)],
-    ['1 hour after the 3rd error', 2, Date.UTC(2026, 10, 15, 13)],
-    ['16 hours after the 7th error', 6, Date.UTC(2026, 10, 16, 4)],
-    ['24 hours after the 8th error', 7, Date.UTC(2026, 10, 16, 12)],
-    ['still 24 hours after the 9th error', 8, Date.UTC(2026, 10, 16, 12)],
-  ])('retries %s', (_, errorCount, nextFetchAt) => {
+    ['1 回目のエラーなら 15 分後に', 0, Date.UTC(2026, 10, 15, 12, 15)],
+    ['2 回目のエラーなら 30 分後に', 1, Date.UTC(2026, 10, 15, 12, 30)],
+    ['3 回目のエラーなら 1 時間後に', 2, Date.UTC(2026, 10, 15, 13)],
+    ['7 回目のエラーなら 16 時間後に', 6, Date.UTC(2026, 10, 16, 4)],
+    ['8 回目のエラーなら上限の 24 時間後に', 7, Date.UTC(2026, 10, 16, 12)],
+    ['9 回目のエラーでも 24 時間後に', 8, Date.UTC(2026, 10, 16, 12)],
+  ])('%s取得し直す', (_, errorCount, nextFetchAt) => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount },
       { kind: 'network-error', message: 'timeout' },
@@ -140,7 +140,7 @@ describe('schedule', () => {
     expect(next.nextFetchAt).toBe(nextFetchAt)
   })
 
-  it('records the error and keeps the validators when a fetch fails', () => {
+  it('取得に失敗するとエラーを記録し、ETag は保つ', () => {
     const next = schedule(
       { etag: '"old"', lastModified: null, intervalSec: 3600, errorCount: 2 },
       { kind: 'network-error', message: 'timeout' },
@@ -155,7 +155,7 @@ describe('schedule', () => {
     })
   })
 
-  it('records the HTTP status of a failed fetch as the error', () => {
+  it('HTTP エラーで失敗するとステータスコードをエラーとして記録する', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       { kind: 'http-error', status: 429, retryAfterSec: null },
@@ -169,7 +169,7 @@ describe('schedule', () => {
     })
   })
 
-  it('waits as long as Retry-After asks when that is longer than the backoff', () => {
+  it('Retry-After がバックオフより長ければ Retry-After のぶん待つ', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       { kind: 'http-error', status: 429, retryAfterSec: 7200 },
@@ -179,7 +179,7 @@ describe('schedule', () => {
     expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 14))
   })
 
-  it('keeps the backoff when Retry-After asks for less', () => {
+  it('Retry-After がバックオフより短ければバックオフのぶん待つ', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       { kind: 'http-error', status: 503, retryAfterSec: 10 },
@@ -189,7 +189,7 @@ describe('schedule', () => {
     expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 12, 15))
   })
 
-  it('rechecks a feed blocked by robots.txt once a day', () => {
+  it('robots.txt で拒否されたフィードは 1 日に 1 回確かめ直す', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       { kind: 'robots-disallowed' },
@@ -203,13 +203,17 @@ describe('schedule', () => {
   })
 })
 
-describe('parseRetryAfter', () => {
+describe('Retry-After の解析 parseRetryAfter', () => {
   it.each([
-    ['delta seconds', '120', 120],
-    ['an HTTP date', 'Sun, 15 Nov 2026 12:01:30 GMT', 90],
-    ['an unparsable value', 'soon', null],
-    ['a missing header', null, null],
-  ])('reads %s', (_, header, seconds) => {
+    ['Retry-After の秒数はそのまま待ち秒数になる', '120', 120],
+    [
+      'Retry-After の HTTP 日付は現在からの秒数になる',
+      'Sun, 15 Nov 2026 12:01:30 GMT',
+      90,
+    ],
+    ['解釈できない Retry-After は null になる', 'soon', null],
+    ['Retry-After がなければ null になる', null, null],
+  ])('%s', (_, header, seconds) => {
     expect(parseRetryAfter(header, Date.UTC(2026, 10, 15, 12))).toBe(seconds)
   })
 })

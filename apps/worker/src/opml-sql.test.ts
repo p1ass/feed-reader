@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { opmlToSql } from './opml-sql.ts'
 import { migratedSqlite } from './testing/d1.ts'
 
-describe('opmlToSql', () => {
-  it('imports folders and feeds, quoting titles with apostrophes', () => {
+describe('OPML の取り込み opmlToSql', () => {
+  it('フォルダとフィードを取り込み、アポストロフィを含むタイトルもそのまま入る', () => {
     const db = migratedSqlite()
 
     db.exec(
@@ -46,7 +46,7 @@ describe('opmlToSql', () => {
     ])
   })
 
-  it('changes nothing when the same OPML is imported again later', () => {
+  it('同じ OPML をあとで取り込み直しても行は変わらない', () => {
     const db = migratedSqlite()
     const opml = {
       folders: [
@@ -79,7 +79,7 @@ describe('opmlToSql', () => {
     ])
   })
 
-  it('moves a feed to its new folder when the OPML changes', () => {
+  it('OPML でフォルダが変わったフィードは新しいフォルダに移る', () => {
     const db = migratedSqlite()
     db.exec(
       opmlToSql(

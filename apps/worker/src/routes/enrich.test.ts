@@ -20,11 +20,11 @@ function call(sqlite: DatabaseSync, path: string, body?: unknown) {
 
 afterEach(() => vi.useRealTimers())
 
-describe('enrich API', () => {
+describe('補完用 API /api/enrich', () => {
   it.each([
-    ['a wrong token', 'Bearer wrong'],
-    ['no token', ''],
-  ])('rejects a request with %s', async (_, authorization) => {
+    ['違うトークンの', 'Bearer wrong'],
+    ['トークンのない', ''],
+  ])('%sリクエストは 401 で拒否する', async (_, authorization) => {
     const res = await enrichRoutes.request(
       '/pending-count',
       { headers: { Authorization: authorization } },
@@ -34,7 +34,7 @@ describe('enrich API', () => {
     expect(res.status).toBe(401)
   })
 
-  it('leases the newest pending entries with their feed title', async () => {
+  it('待ちの記事を新しい順に、フィードのタイトル付きで貸し出す', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -70,7 +70,7 @@ describe('enrich API', () => {
     })
   })
 
-  it('marks leased entries so that only the rest stay pending', async () => {
+  it('貸し出した記事は貸出中になり、残りだけが待ちとして数えられる', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -97,7 +97,7 @@ describe('enrich API', () => {
     })
   })
 
-  it('does not hand out a leased entry again before its lease expires', async () => {
+  it('貸出期限の前の記事はもう一度貸し出さない', async () => {
     vi.useFakeTimers({ now: 1_800_001_799_999 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -111,7 +111,7 @@ describe('enrich API', () => {
     expect(await res.json()).toMatchObject({ entries: [] })
   })
 
-  it('hands out a leased entry again once its lease has expired', async () => {
+  it('貸出期限を過ぎた記事はもう一度貸し出す', async () => {
     vi.useFakeTimers({ now: 1_800_001_800_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -125,7 +125,7 @@ describe('enrich API', () => {
     expect(await res.json()).toMatchObject({ entries: [{ id: 1 }] })
   })
 
-  it('stores the completion result and its embedding', async () => {
+  it('完了の報告の訳文と埋め込みを保存する', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -163,7 +163,7 @@ describe('enrich API', () => {
     ])
   })
 
-  it('keeps the first completion time when the same completion arrives twice', async () => {
+  it('同じ完了の報告が二度届いても最初の完了時刻を保つ', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -195,7 +195,7 @@ describe('enrich API', () => {
     })
   })
 
-  it('makes the translated body searchable', async () => {
+  it('訳した本文で検索できるようにする', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -219,7 +219,7 @@ describe('enrich API', () => {
     ).toEqual([{ rowid: 2 }])
   })
 
-  it('returns a failed entry to the queue with one more attempt and the error', async () => {
+  it('失敗した記事は試行回数を 1 増やしエラーを記録して待ちに戻す', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -243,7 +243,7 @@ describe('enrich API', () => {
     })
   })
 
-  it('ignores a second fail report for the same lease', async () => {
+  it('同じ貸し出しへの二度目の失敗の報告は無視する', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -264,7 +264,7 @@ describe('enrich API', () => {
     ).toEqual({ enrich_attempts: 1, enrich_error: 'boom' })
   })
 
-  it('gives up on an entry whose fifth attempt fails', async () => {
+  it('5 回目の試行が失敗した記事は諦めて failed にする', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -288,7 +288,7 @@ describe('enrich API', () => {
     })
   })
 
-  it('never leases an entry it gave up on', async () => {
+  it('諦めた記事は貸し出さず、次の記事を貸し出す', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -303,7 +303,7 @@ describe('enrich API', () => {
     expect(await res.json()).toMatchObject({ entries: [{ id: 3 }] })
   })
 
-  it('answers 404 for an unknown entry', async () => {
+  it('存在しない記事への報告には 404 を返す', async () => {
     const res = await call(migratedSqlite(), '/99/fail', { error: 'x' })
 
     expect(res.status).toBe(404)
