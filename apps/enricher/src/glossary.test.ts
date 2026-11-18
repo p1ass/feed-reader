@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { namesToKeep } from './glossary.ts'
 
 describe('英語のまま残す名前 namesToKeep', () => {
-  it('記事が文中でいつも大文字で書くタイトルの語を選ぶ', () => {
+  it('記事が文中で常に大文字で書くタイトルの語を選ぶ', () => {
     const body = `
 <h1>Cuttlefish on Mac: Running Android’s Virtual Device Framework Natively</h1>
 <p>Cuttlefish is the AOSP virtual-device framework.</p>

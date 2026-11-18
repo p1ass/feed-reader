@@ -47,7 +47,7 @@ describe('翻訳するブロックの抽出 extractBlocks', () => {
     ])
   })
 
-  it('入れ子のブロックの隣にあるテキストは別のブロックとして送る', () => {
+  it('ネストしたブロックの隣にあるテキストは別のブロックとして送る', () => {
     expect(
       sources(
         '<ul><li>Parent <a href="/p">item</a><ul><li>Child item</li></ul></li></ul><div>Intro<p>Para</p>Tail</div>',
@@ -55,7 +55,7 @@ describe('翻訳するブロックの抽出 extractBlocks', () => {
     ).toEqual(['Parent [item](1)', 'Child item', 'Intro', 'Para', 'Tail'])
   })
 
-  it('強調はリンクと同じ印を付けるが、リンクを包む強調とリンク内の強調には付けない', () => {
+  it('強調にはリンクと同じマーカーを付けるが、リンクを包む強調とリンク内の強調には付けない', () => {
     expect(
       sources(
         '<p>A <strong>bold</strong> and <em>new</em> idea.</p><p><b>See <a href="/x">x</a></b></p><p><a href="/y"><i>y</i></a> z</p>',
@@ -125,7 +125,7 @@ describe('訳文の検証 isValidTranslation', () => {
 })
 
 describe('HTML の翻訳 translateHtml', () => {
-  it('リンクを属性ごと、コードもあわせて元のマークアップに戻す', async () => {
+  it('リンクを属性ごと、コードもあわせて元のマークアップに復元する', async () => {
     const translate = fakeTranslator({
       'Read [the docs](1) and run `go test`.':
         '[ドキュメント](1)を読み、`go test`を実行する。',
@@ -149,7 +149,7 @@ describe('HTML の翻訳 translateHtml', () => {
     expect(html).toBe('<p><img src="cat.png" alt="cat">猫です。</p>')
   })
 
-  it('壊れた訳は一度だけ翻訳し直し、それでも壊れていれば英語のまま残す', async () => {
+  it('壊れた訳は一度だけ再翻訳し、それでも壊れていれば英語のまま残す', async () => {
     const translate = fakeTranslator({
       'Fixed on retry [x](1).': [
         'リンクが消えた。',
@@ -171,7 +171,7 @@ describe('HTML の翻訳 translateHtml', () => {
     expect(stats).toEqual({ blocks: 2, translated: 1, keptEnglish: 1 })
   })
 
-  it('入れ子のリストの隣にあるテキストを、リストを壊さずに翻訳する', async () => {
+  it('ネストしたリストの隣にあるテキストを、リストを壊さずに翻訳する', async () => {
     const translate = fakeTranslator({
       'Parent item': '親の項目',
       'Child item': '子の項目',
@@ -184,7 +184,7 @@ describe('HTML の翻訳 translateHtml', () => {
     expect(stats).toEqual({ blocks: 2, translated: 2, keptEnglish: 0 })
   })
 
-  it('訳した語のまわりに強調を戻す', async () => {
+  it('訳した語のまわりに強調を復元する', async () => {
     const translate = fakeTranslator({
       'A [bold](1) and [new](2) idea.': '[大胆](1)で[新しい](2)考え。',
     })
@@ -197,7 +197,7 @@ describe('HTML の翻訳 translateHtml', () => {
     )
   })
 
-  it('モデルが強調を落としてもリンクが残っていれば訳を使う', async () => {
+  it('モデルの訳で強調が欠落してもリンクが残っていれば訳を使う', async () => {
     const translate = fakeTranslator({
       'A [bold](1) [link](2).': ['大胆な[リンク](2)。', '大胆な[リンク](2)。'],
       'A [bold](1) end.': ['大胆な終わり。'],
@@ -212,13 +212,13 @@ describe('HTML の翻訳 translateHtml', () => {
     expect(stats.translated).toBe(2)
   })
 
-  it('モデルが書いたマークアップは文字としてエスケープする', async () => {
+  it('モデルが出力したマークアップは文字としてエスケープする', async () => {
     const translate = fakeTranslator({ Hello: '<b>こんにちは</b>' })
     const { html } = await translateHtml('<p>Hello</p>', translate)
     expect(html).toBe('<p>&lt;b&gt;こんにちは&lt;/b&gt;</p>')
   })
 
-  it('ブロックの要素がない素のテキストも翻訳する', async () => {
+  it('ブロックの要素がないプレーンテキストも翻訳する', async () => {
     const translate = fakeTranslator({ 'Just a summary.': '要約です。' })
     expect((await translateHtml('Just a summary.', translate)).html).toBe(
       '要約です。',

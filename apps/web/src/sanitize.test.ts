@@ -43,11 +43,11 @@ describe('記事本文のサニタイズ', () => {
     ],
     ['検索のショートカットを乗っ取るid', '<p id="search">本文</p>', '#search'],
     [
-      'アプリのスタイルが当たってしまうclass',
+      'アプリのスタイルが適用されてしまうclass',
       '<p class="sidebar">本文</p>',
       '[class]',
     ],
-  ])('%sを取り除き、本文のテキストは残す', async (_, html, forbidden) => {
+  ])('%sを除去し、本文のテキストは残す', async (_, html, forbidden) => {
     const body = await render(html, 'https://blog.example.com/posts/42')
 
     expect(body.querySelector(forbidden)).toBeNull()
@@ -103,7 +103,7 @@ describe('記事本文のサニタイズ', () => {
       '<img src="https://feeds.feedburner.com/~r/blog/~4/abc">',
     ],
     ['広告トラッカーの画像', '<img src="https://www.facebook.com/tr?id=1">'],
-  ])('%sはトラッキング用とみなして取り除く', async (_, html) => {
+  ])('%sはトラッキング用とみなして除去する', async (_, html) => {
     const body = await render(html, 'https://blog.example.com/posts/42')
 
     expect(body.querySelector('img')).toBeNull()
@@ -120,7 +120,7 @@ describe('記事本文のサニタイズ', () => {
     )
   })
 
-  it('読み込みに失敗した画像は取り除き、壊れた画像のアイコンを残さない', async () => {
+  it('読み込みに失敗した画像は除去し、壊れた画像のアイコンを残さない', async () => {
     const body = await render(
       '<p>本文</p><img src="https://cdn.example.com/gone.png">',
       'https://blog.example.com/posts/42',

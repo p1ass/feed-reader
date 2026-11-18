@@ -67,7 +67,7 @@ describe('アイコンの取得 resolveIcon', () => {
     })
   })
 
-  it('ページを読めなければ /favicon.ico を使う', async () => {
+  it('ページを取得できなければ /favicon.ico を使う', async () => {
     const web = fakeWeb({
       'https://b.example/favicon.ico': image(
         'image/x-icon',
@@ -173,7 +173,7 @@ describe('フィードのアイコン GET /feeds/:id/icon', () => {
     expect(res.status).toBe(404)
   })
 
-  it('取得に失敗してから 8 日たつと取得し直す', async () => {
+  it('取得に失敗してから 8 日経過すると再取得する', async () => {
     const sqlite = migratedSqlite()
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (2, 'https://b.example/feed', 'B', 0)",

@@ -69,7 +69,7 @@ async function subscribe(url: string, folder: unknown = { kind: 'none' }) {
 
 const count = (sql: string) => (sqlite.prepare(sql).get() as { n: number }).n
 
-describe('URL からのフィード探索 POST /subscriptions/discover', () => {
+describe('URL からのフィード検索 POST /subscriptions/discover', () => {
   it('ページの相対 alternate リンクをページの URL 基準で解決し、取得できたフィードとして返す', async () => {
     site['https://blog.example/posts/'] = () =>
       html(
@@ -112,7 +112,7 @@ describe('URL からのフィード探索 POST /subscriptions/discover', () => {
     })
   })
 
-  it('ページがフィードを宣言していないときはよくあるフィードのパスを試して見つかったものを返す', async () => {
+  it('ページがフィードを宣言していないときは一般的なフィードのパスを試して見つかったものを返す', async () => {
     site['https://blog.example/about'] = () => html('<title>About</title>')
     site['https://blog.example/index.xml'] = () => atom('Hugo Blog')
 
@@ -122,7 +122,7 @@ describe('URL からのフィード探索 POST /subscriptions/discover', () => {
     })
   })
 
-  it('ページもよくあるパスもフィードでないときは見つからなかったと返す', async () => {
+  it('ページも一般的なパスもフィードでないときは見つからなかったと返す', async () => {
     site['https://plain.example/'] = () => html('<title>Plain</title>')
 
     expect(await discover('https://plain.example/')).toEqual({
@@ -154,7 +154,7 @@ describe('URL からのフィード探索 POST /subscriptions/discover', () => {
 })
 
 describe('フィードの購読 POST /feeds', () => {
-  it('新しいフォルダを作ってフィードを保存し、取得した記事も保存する', async () => {
+  it('新しいフォルダを作成してフィードを保存し、取得した記事も保存する', async () => {
     site['https://blog.example/feed.atom'] = () =>
       new Response(
         `<?xml version="1.0" encoding="utf-8"?>
@@ -215,7 +215,7 @@ describe('フィードの購読 POST /feeds', () => {
 })
 
 describe('購読の解除 DELETE /feeds/:id', () => {
-  it('フィードと一緒に消えた記事の件数を返す', async () => {
+  it('フィードと一緒に削除された記事の件数を返す', async () => {
     sqlite.exec(`
       INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://f1.example/feed', 'F1', 0);
       INSERT INTO entries (id, feed_id, guid, title, created_at) VALUES
@@ -228,7 +228,7 @@ describe('購読の解除 DELETE /feeds/:id', () => {
     expect(await res.json()).toEqual({ removed_entries: 3 })
   })
 
-  it('解除したフィードの行を関連するすべてのテーブルから消し、ほかのフィードの行は残す', async () => {
+  it('解除したフィードの行を関連するすべてのテーブルから削除し、ほかのフィードの行は残す', async () => {
     sqlite.exec(`
       INSERT INTO feeds (id, url, title, created_at) VALUES
         (1, 'https://f1.example/feed', 'F1', 0),
@@ -265,7 +265,7 @@ describe('購読の解除 DELETE /feeds/:id', () => {
 })
 
 describe('フィードのフォルダ移動 PATCH /feeds/:id', () => {
-  it('既存のフォルダを指定するとフィードをそのフォルダに移す', async () => {
+  it('既存のフォルダを指定するとフィードをそのフォルダに移動する', async () => {
     sqlite.exec(`
       INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1);
       INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES (5, 1, 'https://a.example/feed', 'A', 0);
@@ -282,7 +282,7 @@ describe('フィードのフォルダ移動 PATCH /feeds/:id', () => {
     ).toEqual({ folder_id: 2 })
   })
 
-  it('新しいフォルダ名を指定すると既存のフォルダの後ろにフォルダを作ってフィードを移す', async () => {
+  it('新しいフォルダ名を指定すると既存のフォルダの後ろにフォルダを作成してフィードを移動する', async () => {
     sqlite.exec(`
       INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1);
       INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES (5, 1, 'https://a.example/feed', 'A', 0);
@@ -339,7 +339,7 @@ describe('フィードのフォルダ移動 PATCH /feeds/:id', () => {
 })
 
 describe('フォルダの改名 PATCH /folders/:id', () => {
-  it('フォルダの名前を変える', async () => {
+  it('フォルダ名を変更する', async () => {
     sqlite.exec(
       "INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0)",
     )

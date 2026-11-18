@@ -29,7 +29,7 @@ beforeAll(async () => {
 })
 
 describe('Cloudflare Access による保護 requireAccess', () => {
-  it('Access の設定がないうちはリーダーへのリクエストをすべて 503 で断る', async () => {
+  it('Access の設定がないうちはリーダーへのリクエストをすべて 503 で拒否する', async () => {
     const res = await app.request('/api/tree', {}, {})
 
     expect(res.status).toBe(503)
@@ -118,13 +118,13 @@ describe('Cloudflare Access による保護 requireAccess', () => {
     expect(res.status).toBe(200)
   })
 
-  it('DEV_SKIP_ACCESS=true ならローカル開発のために検証を飛ばす', async () => {
+  it('DEV_SKIP_ACCESS=true ならローカル開発のために検証をスキップする', async () => {
     const res = await app.request('/api/tree', {}, { DEV_SKIP_ACCESS: 'true' })
 
     expect(res.status).toBe(200)
   })
 
-  it('DEV_SKIP_ACCESS が true 以外の値なら検証を飛ばさない', async () => {
+  it('DEV_SKIP_ACCESS が true 以外の値なら検証をスキップしない', async () => {
     const res = await app.request('/api/tree', {}, { DEV_SKIP_ACCESS: '1' })
 
     expect(res.status).toBe(503)

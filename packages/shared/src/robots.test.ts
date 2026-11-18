@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { isAllowed, parseRobots } from './robots.ts'
 
 describe('robots.txt によるクロールの可否', () => {
-  it('自分のプロダクトトークンを名指しするグループがあれば、ワイルドカードのグループではなくそちらに従う', () => {
+  it('自分のプロダクトトークンを指定するグループがあれば、ワイルドカードのグループではなくそちらに従う', () => {
     const robots = parseRobots(`
 User-agent: *
 Disallow: /private/

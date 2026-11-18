@@ -11,7 +11,7 @@ function run(
 }
 
 describe('記事の保存 entryUpsert', () => {
-  it('新しい記事を補完待ちとして届いた時刻付きで保存する', () => {
+  it('新しい記事を未処理として到着時刻付きで保存する', () => {
     const db = migratedSqlite()
     db.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0)",
@@ -94,7 +94,7 @@ describe('記事の保存 entryUpsert', () => {
     ).toEqual([{ id: 1, title: '最初のタイトル', created_at: 5 }])
   })
 
-  it('編集された記事は同じ行を更新し、補完の状態を保つ', () => {
+  it('編集された記事は同じ行を更新し、加工の状態を保持する', () => {
     const db = migratedSqlite()
     db.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0)",

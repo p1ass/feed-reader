@@ -20,7 +20,7 @@ function call(sqlite: DatabaseSync, path: string, body?: unknown) {
 
 afterEach(() => vi.useRealTimers())
 
-describe('補完用 API /api/enrich', () => {
+describe('加工用 API /api/enrich', () => {
   it.each([
     ['違うトークンの', 'Bearer wrong'],
     ['トークンのない', ''],
@@ -34,7 +34,7 @@ describe('補完用 API /api/enrich', () => {
     expect(res.status).toBe(401)
   })
 
-  it('待ちの記事を新しい順に、フィードのタイトル付きで貸し出す', async () => {
+  it('未処理の記事を新しい順に、フィードのタイトル付きでリースする', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -70,7 +70,7 @@ describe('補完用 API /api/enrich', () => {
     })
   })
 
-  it('貸し出した記事は貸出中になり、残りだけが待ちとして数えられる', async () => {
+  it('リースした記事はリース中になり、残りだけが未処理として数えられる', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -97,7 +97,7 @@ describe('補完用 API /api/enrich', () => {
     })
   })
 
-  it('貸出期限の前の記事はもう一度貸し出さない', async () => {
+  it('リース期限の前の記事は再リースしない', async () => {
     vi.useFakeTimers({ now: 1_800_001_799_999 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -111,7 +111,7 @@ describe('補完用 API /api/enrich', () => {
     expect(await res.json()).toMatchObject({ entries: [] })
   })
 
-  it('貸出期限を過ぎた記事はもう一度貸し出す', async () => {
+  it('リース期限を過ぎた記事は再リースする', async () => {
     vi.useFakeTimers({ now: 1_800_001_800_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -163,7 +163,7 @@ describe('補完用 API /api/enrich', () => {
     ])
   })
 
-  it('同じ完了の報告が二度届いても最初の完了時刻を保つ', async () => {
+  it('同じ完了の報告が二度届いても最初の完了時刻を保持する', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -219,7 +219,7 @@ describe('補完用 API /api/enrich', () => {
     ).toEqual([{ rowid: 2 }])
   })
 
-  it('失敗した記事は試行回数を 1 増やしエラーを記録して待ちに戻す', async () => {
+  it('失敗した記事は試行回数を 1 増やしエラーを記録して未処理に戻す', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -243,7 +243,7 @@ describe('補完用 API /api/enrich', () => {
     })
   })
 
-  it('同じ貸し出しへの二度目の失敗の報告は無視する', async () => {
+  it('同じリースへの二度目の失敗の報告は無視する', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -264,7 +264,7 @@ describe('補完用 API /api/enrich', () => {
     ).toEqual({ enrich_attempts: 1, enrich_error: 'boom' })
   })
 
-  it('5 回目の試行が失敗した記事は諦めて failed にする', async () => {
+  it('5 回目の試行が失敗した記事は断念して failed にする', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`
@@ -288,7 +288,7 @@ describe('補完用 API /api/enrich', () => {
     })
   })
 
-  it('諦めた記事は貸し出さず、次の記事を貸し出す', async () => {
+  it('断念した記事はリースせず、次の記事をリースする', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()
     sqlite.exec(`

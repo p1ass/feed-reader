@@ -68,7 +68,7 @@ describe('GET /entries で記事一覧を返す', () => {
     ])
   })
 
-  it('新しい順のカーソルでページを送ると、同じ時刻の記事も重複や抜けなく返す', async () => {
+  it('新しい順のカーソルで次のページを取得すると、同じ時刻の記事も重複や欠落なく返す', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -86,7 +86,7 @@ describe('GET /entries で記事一覧を返す', () => {
     expect(second.next).toBeNull()
   })
 
-  it('古い順のカーソルでページを送ると、同じ時刻の記事も重複や抜けなく返す', async () => {
+  it('古い順のカーソルで次のページを取得すると、同じ時刻の記事も重複や欠落なく返す', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -170,7 +170,7 @@ describe('GET /entries で記事一覧を返す', () => {
     expect(entries).toMatchObject([{ id: 1 }])
   })
 
-  it('知らないビューを指定すると 400 で拒否する', async () => {
+  it('未知のビューを指定すると 400 で拒否する', async () => {
     const app = readerRoutes(() => 10_000)
 
     const res = await request(app, '/entries?view=tag/1')
@@ -179,8 +179,8 @@ describe('GET /entries で記事一覧を返す', () => {
   })
 })
 
-describe('PUT /entries/:id/state で既読とスターを切り替える', () => {
-  it('既読とスターは互いに影響せず別々に切り替わる', async () => {
+describe('PUT /entries/:id/state で既読と保存を切り替える', () => {
+  it('既読と保存は互いに影響せず個別に切り替わる', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -210,7 +210,7 @@ describe('PUT /entries/:id/state で既読とスターを切り替える', () =>
     })
   })
 
-  it('スターを外すまでスター付きのビューに記事が出る', async () => {
+  it('保存を解除するまで保存済みのビューに記事が表示される', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -227,7 +227,7 @@ describe('PUT /entries/:id/state で既読とスターを切り替える', () =>
     expect(afterUnstar.entries).toEqual([])
   })
 
-  it('二度既読にしても最初に読んだ時刻を保つ', async () => {
+  it('二度既読にしても最初に読んだ時刻を保持する', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
@@ -292,7 +292,7 @@ describe('GET /entries/:id で記事の詳細を返す', () => {
   })
 })
 
-describe('POST /mark-read でビューの記事をまとめて既読にする', () => {
+describe('POST /mark-read でビューの記事を一括で既読にする', () => {
   it('一覧を読み込んだ時点より前に届いたビュー内の記事だけを既読にする', async () => {
     sqlite.exec(`
       INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0);
@@ -339,7 +339,7 @@ describe('POST /mark-read でビューの記事をまとめて既読にする', 
 })
 
 describe('POST /entries/read で指定した記事を既読にする', () => {
-  it('指定した記事を既読にし、既読だった記事は読んだ時刻を保って件数に数えない', async () => {
+  it('指定した記事を既読にし、既読だった記事は読んだ時刻を保持して件数に数えない', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )

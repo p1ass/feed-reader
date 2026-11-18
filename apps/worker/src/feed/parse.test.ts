@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseFeed } from './parse.ts'
 
 describe('フィードの解析 parseFeed', () => {
-  it('RSS 2.0 の item を読み、本文は description より content:encoded を優先する', () => {
+  it('RSS 2.0 の item を解析し、本文は description より content:encoded を優先する', () => {
     const result = parseFeed(`<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
@@ -53,7 +53,7 @@ describe('フィードの解析 parseFeed', () => {
     })
   })
 
-  it('RSS 1.0 (RDF) の item を dc:date の日時付きで読む', () => {
+  it('RSS 1.0 (RDF) の item を dc:date の日時付きで解析する', () => {
     const result = parseFeed(`<?xml version="1.0" encoding="utf-8"?>
 <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel rdf:about="https://example.blog.jp/index.rdf">
@@ -88,7 +88,7 @@ describe('フィードの解析 parseFeed', () => {
     })
   })
 
-  it('Atom の entry を alternate のリンクと HTML の本文付きで読む', () => {
+  it('Atom の entry を alternate のリンクと HTML の本文付きで解析する', () => {
     const result = parseFeed(`<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>The Go Blog</title>

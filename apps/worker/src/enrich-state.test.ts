@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { transition } from './enrich-state.ts'
 
-describe('補完の状態遷移 transition', () => {
-  it('待ちの記事を現在時刻から貸出期間のあいだ貸し出す', () => {
+describe('加工の状態遷移 transition', () => {
+  it('未処理の記事を現在時刻からリース期間のあいだリースする', () => {
     expect(
       transition(
         { state: 'pending', attempts: 2 },
@@ -11,7 +11,7 @@ describe('補完の状態遷移 transition', () => {
     ).toEqual({ state: 'leased', attempts: 2, leaseUntil: 1100 })
   })
 
-  it('貸出期限の前の記事は貸し出し直さない', () => {
+  it('リース期限の前の記事は再リースしない', () => {
     expect(
       transition(
         { state: 'leased', attempts: 0, leaseUntil: 1100 },
@@ -20,7 +20,7 @@ describe('補完の状態遷移 transition', () => {
     ).toBeNull()
   })
 
-  it('貸出期限を過ぎた記事は貸し出し直す', () => {
+  it('リース期限を過ぎた記事は再リースする', () => {
     expect(
       transition(
         { state: 'leased', attempts: 0, leaseUntil: 1100 },
@@ -32,13 +32,13 @@ describe('補完の状態遷移 transition', () => {
   it.each([
     ['done', { state: 'done', attempts: 0, enrichedAt: 1 } as const],
     ['failed', { state: 'failed', attempts: 5 } as const],
-  ])('%s 状態の記事は貸し出さない', (_, status) => {
+  ])('%s 状態の記事はリースしない', (_, status) => {
     expect(
       transition(status, { kind: 'lease', now: 5, leaseMs: 100 }),
     ).toBeNull()
   })
 
-  it('貸し出した記事が失敗すると試行回数を 1 増やして待ちに戻す', () => {
+  it('リースした記事が失敗すると試行回数を 1 増やして未処理に戻す', () => {
     expect(
       transition(
         { state: 'leased', attempts: 0, leaseUntil: 0 },
@@ -47,7 +47,7 @@ describe('補完の状態遷移 transition', () => {
     ).toEqual({ state: 'pending', attempts: 1 })
   })
 
-  it('5 回目の試行が失敗すると諦めて failed にする', () => {
+  it('5 回目の試行が失敗すると断念して failed にする', () => {
     expect(
       transition(
         { state: 'leased', attempts: 4, leaseUntil: 0 },
@@ -59,11 +59,11 @@ describe('補完の状態遷移 transition', () => {
   it.each([
     ['pending', { state: 'pending', attempts: 1 } as const],
     ['done', { state: 'done', attempts: 0, enrichedAt: 1 } as const],
-  ])('貸し出していない %s 状態の記事への失敗の報告は無視する', (_, status) => {
+  ])('リースしていない %s 状態の記事への失敗の報告は無視する', (_, status) => {
     expect(transition(status, { kind: 'fail', now: 2 })).toBeNull()
   })
 
-  it('貸し出した記事を現在時刻で完了にする', () => {
+  it('リースした記事を現在時刻で完了にする', () => {
     expect(
       transition(
         { state: 'leased', attempts: 1, leaseUntil: 0 },
@@ -72,7 +72,7 @@ describe('補完の状態遷移 transition', () => {
     ).toEqual({ state: 'done', attempts: 1, enrichedAt: 10 })
   })
 
-  it('完了済みの記事がもう一度完了しても最初の完了時刻を保つ', () => {
+  it('完了済みの記事がもう一度完了しても最初の完了時刻を保持する', () => {
     expect(
       transition(
         { state: 'done', attempts: 1, enrichedAt: 10 },
@@ -81,7 +81,7 @@ describe('補完の状態遷移 transition', () => {
     ).toEqual({ state: 'done', attempts: 1, enrichedAt: 10 })
   })
 
-  it('諦めた記事でも完了の報告があれば完了にする', () => {
+  it('断念した記事でも完了の報告があれば完了にする', () => {
     expect(
       transition(
         { state: 'failed', attempts: 5 },

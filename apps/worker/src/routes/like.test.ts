@@ -13,7 +13,7 @@ function put(
 }
 
 describe('記事へのいいね', () => {
-  it('いいねすると記事を開き直してもいいねが付いている', async () => {
+  it('いいねすると記事を再度開いてもいいねが付いている', async () => {
     const sqlite = migratedSqlite()
     sqlite.exec(`
       INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0);
@@ -94,7 +94,7 @@ describe('記事へのいいね', () => {
     ])
   })
 
-  it('サイドバーの件数にいいねした記事の数が出る', async () => {
+  it('サイドバーの件数にいいねした記事の数が表示される', async () => {
     const sqlite = migratedSqlite()
     sqlite.exec(`
       INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0);
@@ -117,7 +117,7 @@ describe('記事へのいいね', () => {
     })
   })
 
-  it('いいねと取り消しを推薦用の履歴に時刻付きで残し、状態が変わらない送り直しは残さない', async () => {
+  it('いいねと取り消しを推薦用の履歴に時刻付きで記録し、状態が変わらない再送は記録しない', async () => {
     const sqlite = migratedSqlite()
     sqlite.exec(`
       INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0);
@@ -146,7 +146,7 @@ describe('記事へのいいね', () => {
     ])
   })
 
-  it('存在しない記事へのいいねは 404 を返し履歴も残さない', async () => {
+  it('存在しない記事へのいいねは 404 を返し履歴も記録しない', async () => {
     const sqlite = migratedSqlite()
     const app = readerRoutes(() => 10_000)
 

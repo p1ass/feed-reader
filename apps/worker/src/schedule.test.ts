@@ -40,7 +40,7 @@ describe('次の取得時刻の決定 schedule', () => {
     })
   })
 
-  it('取得に成功すると新しい ETag と Last-Modified を保存してエラーを消す', () => {
+  it('取得に成功すると新しい ETag と Last-Modified を保存してエラーをクリアする', () => {
     const next = schedule(
       {
         etag: '"old"',
@@ -66,7 +66,7 @@ describe('次の取得時刻の決定 schedule', () => {
     })
   })
 
-  it('立て続けに投稿するフィードでも 15 分より短い間隔では取得しない', () => {
+  it('連続して投稿するフィードでも 15 分より短い間隔では取得しない', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       okWithPostsAt([
@@ -80,7 +80,7 @@ describe('次の取得時刻の決定 schedule', () => {
     expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 12, 15))
   })
 
-  it('更新の止まったフィードでも 6 時間に 1 回は取得する', () => {
+  it('更新が停止したフィードでも 6 時間に 1 回は取得する', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       okWithPostsAt([Date.UTC(2026, 0, 19, 12)]),
@@ -90,7 +90,7 @@ describe('次の取得時刻の決定 schedule', () => {
     expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 18))
   })
 
-  it('過去の公開日時を持つ記事がなければ前回の間隔を保つ', () => {
+  it('過去の公開日時を持つ記事がなければ前回の間隔を保持する', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       okWithPostsAt([null, Date.UTC(2026, 10, 16, 12)]),
@@ -100,7 +100,7 @@ describe('次の取得時刻の決定 schedule', () => {
     expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 13))
   })
 
-  it('304 なら ETag と Last-Modified と間隔を保ち、エラーを消す', () => {
+  it('304 なら ETag と Last-Modified と間隔を保持し、エラーをクリアする', () => {
     const next = schedule(
       {
         etag: '"old"',
@@ -130,7 +130,7 @@ describe('次の取得時刻の決定 schedule', () => {
     ['7 回目のエラーなら 16 時間後に', 6, Date.UTC(2026, 10, 16, 4)],
     ['8 回目のエラーなら上限の 24 時間後に', 7, Date.UTC(2026, 10, 16, 12)],
     ['9 回目のエラーでも 24 時間後に', 8, Date.UTC(2026, 10, 16, 12)],
-  ])('%s取得し直す', (_, errorCount, nextFetchAt) => {
+  ])('%s再取得する', (_, errorCount, nextFetchAt) => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount },
       { kind: 'network-error', message: 'timeout' },
@@ -140,7 +140,7 @@ describe('次の取得時刻の決定 schedule', () => {
     expect(next.nextFetchAt).toBe(nextFetchAt)
   })
 
-  it('取得に失敗するとエラーを記録し、ETag は保つ', () => {
+  it('取得に失敗するとエラーを記録し、ETag は保持する', () => {
     const next = schedule(
       { etag: '"old"', lastModified: null, intervalSec: 3600, errorCount: 2 },
       { kind: 'network-error', message: 'timeout' },
@@ -169,7 +169,7 @@ describe('次の取得時刻の決定 schedule', () => {
     })
   })
 
-  it('Retry-After がバックオフより長ければ Retry-After のぶん待つ', () => {
+  it('Retry-After がバックオフより長ければ Retry-After の時間だけ待機する', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       { kind: 'http-error', status: 429, retryAfterSec: 7200 },
@@ -179,7 +179,7 @@ describe('次の取得時刻の決定 schedule', () => {
     expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 14))
   })
 
-  it('Retry-After がバックオフより短ければバックオフのぶん待つ', () => {
+  it('Retry-After がバックオフより短ければバックオフの時間だけ待機する', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       { kind: 'http-error', status: 503, retryAfterSec: 10 },
@@ -189,7 +189,7 @@ describe('次の取得時刻の決定 schedule', () => {
     expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 12, 15))
   })
 
-  it('robots.txt で拒否されたフィードは 1 日に 1 回確かめ直す', () => {
+  it('robots.txt で拒否されたフィードは 1 日に 1 回再確認する', () => {
     const next = schedule(
       { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
       { kind: 'robots-disallowed' },
@@ -205,7 +205,7 @@ describe('次の取得時刻の決定 schedule', () => {
 
 describe('Retry-After の解析 parseRetryAfter', () => {
   it.each([
-    ['Retry-After の秒数はそのまま待ち秒数になる', '120', 120],
+    ['Retry-After の秒数はそのまま待機秒数になる', '120', 120],
     [
       'Retry-After の HTTP 日付は現在からの秒数になる',
       'Sun, 15 Nov 2026 12:01:30 GMT',
