@@ -47,3 +47,45 @@ export function useNow(intervalMs = MINUTE) {
   }, [intervalMs])
   return now
 }
+
+const dayKeyFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+const dayOfWeek = new Intl.DateTimeFormat('ja-JP', {
+  timeZone,
+  month: 'long',
+  day: 'numeric',
+  weekday: 'short',
+})
+const dayOfWeekWithYear = new Intl.DateTimeFormat('ja-JP', {
+  timeZone,
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  weekday: 'short',
+})
+const clock = new Intl.DateTimeFormat('ja-JP', {
+  timeZone,
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+export function dayKey(at: number) {
+  return dayKeyFormat.format(at)
+}
+
+export function dayLabel(at: number, now: number) {
+  const key = dayKey(at)
+  if (key === dayKey(now)) return '今日'
+  if (key === dayKey(now - DAY)) return '昨日'
+  return yearOf.format(at) === yearOf.format(now)
+    ? dayOfWeek.format(at)
+    : dayOfWeekWithYear.format(at)
+}
+
+export function clockTime(at: number) {
+  return clock.format(at)
+}

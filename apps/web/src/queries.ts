@@ -23,6 +23,7 @@ import {
 } from '@tanstack/react-query'
 import { api } from './api.ts'
 import { embedQuery } from './embedder.ts'
+import { editionSessions } from './session.ts'
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000 } },
@@ -102,11 +103,13 @@ function applyState(
     ['entry', id],
     data => data && { ...data, ...state },
   )
+  editionSessions.patchEntry(id, state)
 }
 
 export function useSetEntryState() {
   const client = useQueryClient()
   return useMutation({
+    scope: { id: 'entry-state' },
     mutationFn: ({ id, patch }: { id: EntryId; patch: EntryStatePatch }) =>
       api.setState(id, patch),
     onMutate: ({ id, patch }) => applyState(client, id, patch),

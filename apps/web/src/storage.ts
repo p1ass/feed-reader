@@ -64,3 +64,51 @@ export function useIsWide() {
     () => matchMedia(wideQuery).matches,
   )
 }
+
+const markOnScrollKey = 'feed-reader:mark-read-on-scroll'
+const markOnScrollListeners = new Set<() => void>()
+
+function storedMarkOnScroll() {
+  try {
+    return localStorage.getItem(markOnScrollKey) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+export function useMarkOnScroll() {
+  const enabled = useSyncExternalStore(onChange => {
+    markOnScrollListeners.add(onChange)
+    return () => markOnScrollListeners.delete(onChange)
+  }, storedMarkOnScroll)
+  const set = (next: boolean) => {
+    try {
+      localStorage.setItem(markOnScrollKey, next ? 'on' : 'off')
+    } catch {}
+    for (const listener of markOnScrollListeners) listener()
+  }
+  return [enabled, set] as const
+}
+
+export const editionLayouts = ['deck', 'front'] as const
+export type EditionLayout = (typeof editionLayouts)[number]
+
+export function useEditionLayout() {
+  return useStoredState<EditionLayout>(
+    'feed-reader:edition-layout',
+    'deck',
+    raw => (raw === 'front' ? 'front' : 'deck'),
+    String,
+  )
+}
+
+export const editionSizes = [15, 30, 50] as const
+
+export function useEditionSize() {
+  return useStoredState<number>(
+    'feed-reader:edition-size',
+    30,
+    raw => editionSizes.find(n => String(n) === raw) ?? 30,
+    String,
+  )
+}
