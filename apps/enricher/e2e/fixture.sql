@@ -1,4 +1,4 @@
--- 2026-11-15 のローカル D1 から書き出した e2e 用の記事 10 本。公開日時は投入した時刻からの相対値に直す。
+-- 2026-11-15 のローカル D1 からエクスポートした e2e 用の記事 10 件。公開日時は投入した時刻からの相対値に変換する。
 INSERT INTO feeds (id, url, title, created_at) VALUES (3, 'http://feeds.feedburner.com/auth0', 'Auth0 Blog', 0);
 INSERT INTO feeds (id, url, title, created_at) VALUES (4, 'https://inside.java/feed.xml', 'Inside Java', 0);
 INSERT INTO feeds (id, url, title, created_at) VALUES (8, 'https://go.dev/blog/feed.atom', 'The Go Blog', 0);
