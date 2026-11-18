@@ -38,6 +38,14 @@ window.IntersectionObserver = class {
   disconnect() {}
 } as unknown as typeof IntersectionObserver
 Element.prototype.scrollIntoView = () => {}
+HTMLElement.prototype.hidePopover = () => {}
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true
+}
+HTMLDialogElement.prototype.close = function () {
+  this.open = false
+  this.dispatchEvent(new Event('close'))
+}
 Element.prototype.animate = () =>
   ({ finished: Promise.resolve(), cancel() {} }) as unknown as Animation
 navigator.sendBeacon = () => true

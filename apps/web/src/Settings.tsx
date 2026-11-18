@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { useId, useRef, useState } from 'react'
+import { FolderOrderDialog } from './FolderOrder.tsx'
 import { useMarkOnScroll } from './storage.ts'
 import { ThemeSwitch } from './Theme.tsx'
 
@@ -38,9 +39,15 @@ function GearGlyph() {
   )
 }
 
-export function SettingsButton() {
+export function SettingsButton({
+  canReorderFolders,
+}: {
+  canReorderFolders: boolean
+}) {
   const id = useId()
   const titleId = `${id}-title`
+  const panel = useRef<HTMLDialogElement>(null)
+  const [reordering, setReordering] = useState(false)
   return (
     <>
       <button
@@ -53,6 +60,7 @@ export function SettingsButton() {
         <GearGlyph />
       </button>
       <dialog
+        ref={panel}
         id={id}
         popover="auto"
         className="menu settings-panel"
@@ -73,7 +81,21 @@ export function SettingsButton() {
         </header>
         <MarkOnScrollSetting />
         <ThemeSwitch />
+        {canReorderFolders && (
+          <button
+            type="button"
+            className="menu-item settings-link"
+            onClick={() => {
+              panel.current?.hidePopover()
+              setReordering(true)
+            }}
+          >
+            フォルダの並び替え
+            <span aria-hidden="true">›</span>
+          </button>
+        )}
       </dialog>
+      {reordering && <FolderOrderDialog onClose={() => setReordering(false)} />}
     </>
   )
 }

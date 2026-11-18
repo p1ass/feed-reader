@@ -119,6 +119,13 @@ export const api = {
     request(UnsubscribeResult, `/feeds/${id}`, { method: 'DELETE' }),
   renameFolder: (id: FolderId, name: string) =>
     outcome(folderResult, `/folders/${id}`, json('PATCH', { name })),
+  reorderFolders: async (ids: FolderId[]) => {
+    const res = await fetch('/api/folders/order', {
+      ...json('PUT', { ids }),
+      headers: { 'content-type': 'application/json' },
+    })
+    if (!res.ok) throw new Error(`PUT /folders/order: ${res.status}`)
+  },
   deleteFolder: async (id: FolderId) => {
     const res = await fetch(`/api/folders/${id}`, { method: 'DELETE' })
     if (!res.ok) throw new Error(`DELETE /folders/${id}: ${res.status}`)

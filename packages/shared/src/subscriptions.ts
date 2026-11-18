@@ -82,7 +82,10 @@ export type UnsubscribeResult = z.infer<typeof UnsubscribeResult>
 export const RenameFolderRequest = z.object({ name: FolderName })
 export type RenameFolderRequest = z.infer<typeof RenameFolderRequest>
 
+export const ReorderFoldersRequest = z.object({ ids: z.array(FolderId) })
+export type ReorderFoldersRequest = z.infer<typeof ReorderFoldersRequest>
+
 export const FolderConflict = z.object({
-  kind: z.enum(['name-taken', 'not-empty']),
+  kind: z.enum(['name-taken', 'not-empty', 'folders-changed']),
 })
 export type FolderConflict = z.infer<typeof FolderConflict>

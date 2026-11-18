@@ -7,6 +7,7 @@ import {
   type FolderConflict,
   MoveFeedRequest,
   RenameFolderRequest,
+  ReorderFoldersRequest,
   SubscribeRequest,
   type SubscribeResult,
   type UnsubscribeResult,
@@ -226,6 +227,26 @@ export function subscriptionRoutes(
       removed_entries: z.object({ n: z.number() }).parse(count?.results[0]).n,
     }
     return c.json(result)
+  })
+
+  app.put('/folders/order', async c => {
+    const req = parseOr400(c, ReorderFoldersRequest, await jsonBody(c))
+    if (req instanceof Response) return req
+    const { results } = await c.env.DB.prepare(
+      `UPDATE folders
+      SET position = (SELECT key FROM json_each(?1) WHERE value = folders.id)
+      WHERE json_array_length(?1) = (SELECT count(*) FROM folders)
+        AND json_array_length(?1) = (SELECT count(DISTINCT value) FROM json_each(?1))
+        AND NOT EXISTS (
+          SELECT 1 FROM folders WHERE id NOT IN (SELECT value FROM json_each(?1))
+        )
+      RETURNING id`,
+    )
+      .bind(JSON.stringify(req.ids))
+      .all()
+    if (results.length === req.ids.length) return c.body(null, 204)
+    const conflict: FolderConflict = { kind: 'folders-changed' }
+    return c.json(conflict, 409)
   })
 
   app.patch('/folders/:id', async c => {
