@@ -5,7 +5,7 @@ import { decodeEntities, htmlToText } from './search/text.ts'
 
 export const PREVIEW_VERSION = 1
 const EXCERPT_LENGTH = 160
-export const BACKFILL_LIMIT = 200
+export const BACKFILL_LIMIT = 500
 
 export type Preview = { excerpt: string | null; thumbnail_url: string | null }
 
