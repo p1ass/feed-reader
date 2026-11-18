@@ -110,7 +110,7 @@ async function enrichOne(
         ? ` Keep these names in English: ${names.join(', ')}.`
         : ''
       const [titleJa, body] = await Promise.all([
-        // 文脈に同じタイトルがあるとモデルが英語のまま書き写すことがあるので、再試行では文脈から外す
+        // 文脈に同じタイトルがあるとモデルが英語のまま出力することがあるので、再試行では文脈から除外する
         translateTitle(deps.plamo, title, [
           context + keep,
           `Title of a blog post from ${entry.feed_title}. ${audience}${keep}`,

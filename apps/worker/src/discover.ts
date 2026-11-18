@@ -26,7 +26,7 @@ export function parseHttpUrl(input: string): URL | DiscoveryFailure {
   try {
     url = new URL(input.trim())
   } catch {
-    return { kind: 'invalid-url', message: 'URL として読めません' }
+    return { kind: 'invalid-url', message: 'URL として解釈できません' }
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     return {
