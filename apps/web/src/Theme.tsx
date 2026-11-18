@@ -54,20 +54,22 @@ export function ThemeSwitch() {
     document.startViewTransition(update)
   }
   return (
-    <fieldset className="segmented">
-      <legend className="visually-hidden">テーマ</legend>
-      {themes.map(t => (
-        <label key={t.value}>
-          <input
-            type="radio"
-            name="theme"
-            value={t.value}
-            checked={theme === t.value}
-            onChange={() => choose(t.value)}
-          />
-          {t.label}
-        </label>
-      ))}
+    <fieldset className="theme-switch">
+      <legend>テーマ</legend>
+      <div className="segmented">
+        {themes.map(t => (
+          <label key={t.value}>
+            <input
+              type="radio"
+              name="theme"
+              value={t.value}
+              checked={theme === t.value}
+              onChange={() => choose(t.value)}
+            />
+            {t.label}
+          </label>
+        ))}
+      </div>
     </fieldset>
   )
 }

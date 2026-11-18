@@ -63,3 +63,28 @@ describe('サイドバーのフォルダ', () => {
     ).toHaveProperty('ariaExpanded', 'true')
   })
 })
+
+describe('サイドバーの設定', () => {
+  it('設定パネルで切り替えたスクロールで既読は再読み込みしても保持される', async () => {
+    const tree: FolderTree = {
+      folders: [],
+      unfiled: [],
+      unread: 0,
+      starred: 0,
+      liked: 0,
+    }
+    const first = renderSidebar(tree)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: '設定' }))
+    await user.click(
+      screen.getByRole('switch', { name: 'スクロールで既読', hidden: true }),
+    )
+    first.unmount()
+
+    renderSidebar(tree)
+
+    expect(
+      screen.getByRole('switch', { name: 'スクロールで既読', hidden: true }),
+    ).toHaveProperty('checked', false)
+  })
+})
