@@ -1,6 +1,7 @@
 import type { EntryId } from '@feed-reader/shared'
 import {
   displayTitle,
+  type EntryStatePatch,
   type EntrySummary,
   type View,
 } from '@feed-reader/shared/reader'
@@ -18,6 +19,7 @@ import { Link } from './Link.tsx'
 import { entryQuery, markPassedRead, useSetEntryState } from './queries.ts'
 import { trackClick } from './reading.ts'
 import { navigate, type Route, tracksUnread } from './route.ts'
+import { SwipeRow } from './SwipeRow.tsx'
 import { useMarkOnScroll } from './storage.ts'
 import {
   clockTime,
@@ -144,15 +146,22 @@ function EntryRow({
   route,
   searching,
   now,
+  onToggle,
 }: {
   entry: ListEntry
   view: View
   route: Route
   searching: boolean
   now: number
+  onToggle: (patch: EntryStatePatch) => void
 }) {
   return (
-    <li data-entry-id={entry.id}>
+    <SwipeRow
+      id={entry.id}
+      starred={entry.starred}
+      liked={entry.liked}
+      onToggle={onToggle}
+    >
       <Link
         to={{ ...route, view, entryId: entry.id, original: false }}
         className="entry"
@@ -196,7 +205,7 @@ function EntryRow({
           )}
         </span>
       </Link>
-    </li>
+    </SwipeRow>
   )
 }
 
@@ -348,6 +357,7 @@ export function EntryList({
                   route={route}
                   searching={searching}
                   now={now}
+                  onToggle={patch => setState({ id: entry.id, patch })}
                 />
               ))}
             </ul>
