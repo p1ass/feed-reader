@@ -19,10 +19,11 @@ import {
   useMarkViewRead,
 } from './queries.ts'
 import {
-  canFilterUnread,
   closeEntry,
   navigate,
   paneOf,
+  showsList,
+  tracksUnread,
   useRoute,
 } from './route.ts'
 import {
@@ -62,8 +63,8 @@ export function App() {
   const view = route.view ?? allView
   const { data: tree } = useQuery(treeQuery)
   const searching = route.q !== ''
-  const listing = route.mode === 'list' || searching
-  const unreadOnly = route.unread && canFilterUnread(view)
+  const listing = showsList(route, view)
+  const unreadOnly = route.unread && tracksUnread(view)
   const list = useInfiniteQuery({
     ...entriesQuery(view, unreadOnly, route.sort),
     enabled: listing && !searching,
