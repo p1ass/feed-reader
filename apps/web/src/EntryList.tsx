@@ -17,7 +17,7 @@ import { useKeys } from './keys.ts'
 import { Link } from './Link.tsx'
 import { entryQuery, markPassedRead, useSetEntryState } from './queries.ts'
 import { trackClick } from './reading.ts'
-import { navigate, type Route } from './route.ts'
+import { navigate, type Route, tracksUnread } from './route.ts'
 import { useMarkOnScroll } from './storage.ts'
 import {
   clockTime,
@@ -156,7 +156,7 @@ function EntryRow({
       <Link
         to={{ ...route, view, entryId: entry.id, original: false }}
         className="entry"
-        data-read={entry.read || undefined}
+        data-read={(entry.read && tracksUnread(view)) || undefined}
         aria-current={entry.id === route.entryId ? 'true' : undefined}
       >
         <FeedIcon feedId={entry.feed_id} title={entry.feed_title} />
