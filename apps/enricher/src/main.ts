@@ -3,6 +3,7 @@ import { createEmbedder } from './embed.ts'
 import { createPageFetcher } from './fulltext.ts'
 import { createPlamo } from './plamo.ts'
 import { run } from './run.ts'
+import { createSummarizer } from './summarize.ts'
 
 const env = process.env
 const required = (name: string) => {
@@ -42,6 +43,7 @@ const result = await run(
         'p1ass-feed-reader/0.1 (personal feed reader; +https://blog.p1ass.com)',
     ),
     plamo,
+    summarize: createSummarizer(env.SUMMARY_URL ?? 'http://127.0.0.1:8081'),
     embed,
     now: Date.now,
   },
@@ -50,6 +52,7 @@ const result = await run(
     leaseLimit: number('LEASE_LIMIT', articleConcurrency * 2),
     articleConcurrency,
     translateDays: number('TRANSLATE_DAYS', 14),
+    summaryDays: number('SUMMARY_DAYS', 7),
     maxEntries: number('MAX_ENTRIES', Number.MAX_SAFE_INTEGER),
   },
   report => console.log(JSON.stringify({ event: 'article', ...report })),
