@@ -134,7 +134,7 @@ describe('フォルダの並び替え', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
-  it('上へ移動すると移動後の全フォルダの順序を送信し、一覧の順序も変わる', async () => {
+  it('上へ移動すると移動後の全フォルダの順序を送信する', async () => {
     const sent: unknown[] = []
     let server = treeOf([
       folder(1, 'Tech'),
@@ -158,7 +158,26 @@ describe('フォルダの並び替え', () => {
     await user.click(screen.getByRole('button', { name: 'Blogを上へ移動' }))
 
     await waitFor(() => expect(sent).toEqual([{ ids: [1, 3, 2] }]))
-    expect(orderedNames()).toEqual(['Tech', 'Blog', 'News'])
+  })
+
+  it('保存の完了を待たずに一覧の順序が変わる', async () => {
+    const tree = treeOf([folder(1, 'Tech'), folder(2, 'News')])
+    vi.stubGlobal('fetch', (path: string) =>
+      path === '/api/tree'
+        ? Promise.resolve(Response.json(tree))
+        : new Promise(() => {}),
+    )
+    renderWithClient(tree)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: '設定' }))
+    await user.click(
+      screen.getByRole('button', { name: 'フォルダの並び替え', hidden: true }),
+    )
+    await screen.findByRole('button', { name: 'Newsを上へ移動' })
+
+    await user.click(screen.getByRole('button', { name: 'Newsを上へ移動' }))
+
+    expect(orderedNames()).toEqual(['News', 'Tech'])
   })
 
   it('保存に失敗すると元の順序に戻し、失敗を知らせる', async () => {

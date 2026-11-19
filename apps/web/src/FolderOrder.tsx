@@ -152,6 +152,7 @@ function GripGlyph() {
 export function FolderOrderDialog({ onClose }: { onClose: () => void }) {
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
   const list = useRef<HTMLOListElement>(null)
   const pointerY = useRef(0)
   const announceTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -168,6 +169,7 @@ export function FolderOrderDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const element = dialog.current
     if (element && !element.open) element.showModal()
+    title.current?.focus()
   }, [])
 
   useEffect(() => {
@@ -293,7 +295,7 @@ export function FolderOrderDialog({ onClose }: { onClose: () => void }) {
       onCancel={onCancel}
       onClose={onClose}
     >
-      <h2 id={titleId} className="modal-title">
+      <h2 ref={title} id={titleId} className="modal-title" tabIndex={-1}>
         フォルダの並び替え
       </h2>
       <ol

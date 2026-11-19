@@ -452,15 +452,15 @@ describe('フォルダの並び替え PUT /folders/order', () => {
     expect(await treeFolderNames()).toEqual(['Tech', 'News'])
   })
 
-  it('重複を含む一覧は件数が合っていても拒否し、順序を変更しない', async () => {
+  it('全フォルダを含んでいても重複のある一覧は拒否し、順序を変更しない', async () => {
     sqlite.exec(`
-      INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1), (3, 'Blog', 2);
+      INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0), (2, 'News', 1);
     `)
 
-    const res = await request('/folders/order', send('PUT', { ids: [3, 3, 1] }))
+    const res = await request('/folders/order', send('PUT', { ids: [2, 1, 1] }))
 
     expect(res.status).toBe(409)
-    expect(await treeFolderNames()).toEqual(['Tech', 'News', 'Blog'])
+    expect(await treeFolderNames()).toEqual(['Tech', 'News'])
   })
 
   it('並び替えた後に作成したフォルダは末尾に並ぶ', async () => {
