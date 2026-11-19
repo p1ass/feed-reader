@@ -1697,8 +1697,13 @@ label.candidate:has(:checked) {
   overflow: hidden;
 }
 
+.folder-order .modal-title:focus {
+  outline: none;
+}
+
 .folder-order-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 0 1 auto;
   gap: 2px;
   min-block-size: 0;
@@ -1714,15 +1719,17 @@ label.candidate:has(:checked) {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  min-block-size: 2.75rem;
+  min-block-size: 44px;
   padding-inline-end: 0.25rem;
   border-radius: var(--radius-sm);
   background: var(--surface);
   scroll-margin-block: 0.25rem;
 }
 
-.folder-order-list[data-dragging] .folder-order-row {
-  transition: translate 180ms var(--ease-out);
+@media (prefers-reduced-motion: no-preference) {
+  .folder-order-list[data-dragging] .folder-order-row {
+    transition: translate 180ms var(--ease-out);
+  }
 }
 
 .folder-order-list[data-dragging] .folder-order-row[data-lifted] {
@@ -1731,15 +1738,15 @@ label.candidate:has(:checked) {
   box-shadow:
     0 0 0 1px var(--separator),
     0 8px 24px -8px light-dark(rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.7));
-  transition: box-shadow var(--dur-hover) ease;
+  transition: none;
 }
 
 .folder-order-handle {
   display: grid;
   flex: none;
   place-items: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
+  inline-size: 44px;
+  block-size: 44px;
   color: var(--fg-muted);
   cursor: grab;
   touch-action: none;
@@ -1764,8 +1771,8 @@ label.candidate:has(:checked) {
 
 .folder-order-row .icon-button {
   flex: none;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
+  inline-size: 44px;
+  block-size: 44px;
 }
 
 .folder-order-row .icon-button[aria-disabled="true"] {

@@ -236,7 +236,6 @@ export function subscriptionRoutes(
       `UPDATE folders
       SET position = (SELECT key FROM json_each(?1) WHERE value = folders.id)
       WHERE json_array_length(?1) = (SELECT count(*) FROM folders)
-        AND json_array_length(?1) = (SELECT count(DISTINCT value) FROM json_each(?1))
         AND NOT EXISTS (
           SELECT 1 FROM folders WHERE id NOT IN (SELECT value FROM json_each(?1))
         )
