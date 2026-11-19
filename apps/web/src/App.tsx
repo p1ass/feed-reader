@@ -98,7 +98,7 @@ export function App() {
   const markAllRead = () => {
     if (searching) return
     if (!window.confirm(`「${title}」の記事をすべて既読にしますか?`)) return
-    markRead.mutate({ view, olderThan: asOf ?? Date.now() })
+    markRead.mutate({ view, olderThan: asOf })
   }
 
   const open = (id: EntryId) =>
@@ -177,7 +177,6 @@ export function App() {
             <EditionView
               key={viewPath(view)}
               view={view}
-              route={route}
               active={!sheetOpen}
               onOpen={open}
             />
@@ -185,7 +184,6 @@ export function App() {
         </div>
         {route.entryId !== null && (
           <Sheet
-            route={route}
             entryId={route.entryId}
             backLabel={listing ? '一覧' : 'ダイジェスト'}
             onClose={() => closeEntry(route)}

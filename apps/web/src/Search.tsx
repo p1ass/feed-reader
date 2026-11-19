@@ -9,23 +9,21 @@ const DEBOUNCE_MS = 250
 
 export function SearchField({ route }: { route: Route }) {
   const [text, setText] = useState(route.q)
-  const pushed = useRef(route.q)
+  const [previousQ, setPreviousQ] = useState(route.q)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  useEffect(() => {
-    if (route.q !== pushed.current) {
-      pushed.current = route.q
-      setText(route.q)
-    }
-  }, [route.q])
+  if (route.q !== previousQ) {
+    setPreviousQ(route.q)
+    if (route.q !== text.trim()) setText(route.q)
+  }
+
   useEffect(() => () => clearTimeout(timer.current), [])
 
   const push = (value: string, delay: number) => {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => {
       const q = value.trim()
-      if (q === pushed.current) return
-      pushed.current = q
+      if (q === route.q) return
       navigate(
         { ...route, q, entryId: null, original: false },
         { replace: route.q !== '' && q !== '' },

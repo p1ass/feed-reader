@@ -5,7 +5,13 @@ import {
   type View,
 } from '@feed-reader/shared/reader'
 import { useQueryClient } from '@tanstack/react-query'
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import { FeedIcon } from './FeedIcon.tsx'
 import { useKeys } from './keys.ts'
 import { Link } from './Link.tsx'
@@ -29,11 +35,11 @@ function useMarkReadOnScroll(
   entries: EntrySummary[],
   enabled: boolean,
 ) {
-  const byId = useRef(new Map<number, EntrySummary>())
   const seen = useRef(new Set<number>())
-  useEffect(() => {
-    byId.current = new Map(entries.map(e => [e.id, e]))
-  }, [entries])
+  const markPassed = useEffectEvent((id: number) => {
+    const entry = entries.find(e => e.id === id)
+    if (entry) markPassedRead(entry)
+  })
   const count = entries.length
   useEffect(() => {
     const root = list.current
@@ -52,10 +58,8 @@ function useMarkReadOnScroll(
             seen.current.has(id) &&
             rootBounds &&
             boundingClientRect.bottom <= rootBounds.top
-          ) {
-            const entry = byId.current.get(id)
-            if (entry) markPassedRead(entry)
-          }
+          )
+            markPassed(id)
         }
       },
       { root },
@@ -134,121 +138,21 @@ function rowIdOf(element: Element | null) {
   return row ? Number(row.dataset.entryId) : null
 }
 
-export function EntryList({
+function EntryRow({
+  entry,
   view,
   route,
-  entries,
   searching,
-  status,
-  hasNextPage,
-  fetchNextPage,
+  now,
 }: {
+  entry: ListEntry
   view: View
   route: Route
-  entries: ListEntry[]
   searching: boolean
-  status: 'pending' | 'error' | 'success'
-  hasNextPage: boolean
-  fetchNextPage: () => void
+  now: number
 }) {
-  const now = useNow()
-  const client = useQueryClient()
-  const sentinel = useRef<HTMLDivElement>(null)
-  const scroller = useRef<HTMLDivElement>(null)
-  const focusedId = useRef<number | null>(null)
-  const shownId = useRef<EntryId | null>(route.entryId)
-  const [markOnScroll] = useMarkOnScroll()
-  const { mutate: setState } = useSetEntryState()
-  useMarkReadOnScroll(scroller, entries, markOnScroll && !searching)
-  useReorderMotion(scroller, entries.map(e => e.id).join(), searching)
-
-  const sheetOpen = route.entryId !== null
-  const openIndex = entries.findIndex(e => e.id === route.entryId)
-  const nextId = entries[openIndex + 1]?.id
-
-  useEffect(() => {
-    const el = sentinel.current
-    if (!el || !hasNextPage) return
-    const observer = new IntersectionObserver(
-      ([entry]) => entry?.isIntersecting && fetchNextPage(),
-      { root: scroller.current, rootMargin: '400px' },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [hasNextPage, fetchNextPage])
-
-  useEffect(() => {
-    if (openIndex >= 0 && nextId !== undefined)
-      void client.prefetchQuery(entryQuery(nextId))
-  }, [client, openIndex, nextId])
-
-  useEffect(() => {
-    if (openIndex >= 0 && entries.length - openIndex <= 5 && hasNextPage)
-      fetchNextPage()
-  }, [openIndex, entries.length, hasNextPage, fetchNextPage])
-
-  useEffect(() => {
-    const root = scroller.current
-    const previous = shownId.current
-    shownId.current = route.entryId
-    if (route.entryId !== null) {
-      focusedId.current = route.entryId
-      rowFor(root, route.entryId)?.scrollIntoView({ block: 'nearest' })
-    } else if (previous !== null) {
-      rowFor(root, previous)?.focus({ preventScroll: true })
-    }
-  }, [route.entryId])
-
-  const focusedEntry = () => {
-    const id = rowIdOf(document.activeElement) ?? focusedId.current
-    return entries.find(e => e.id === id)
-  }
-
-  const moveFocus = (offset: number) => {
-    const current = focusedEntry()
-    const index = current ? entries.indexOf(current) + offset : 0
-    const target = entries[Math.max(0, Math.min(entries.length - 1, index))]
-    if (!target) return
-    focusedId.current = target.id
-    const row = rowFor(scroller.current, target.id)
-    row?.focus({ preventScroll: true })
-    row?.scrollIntoView({ block: 'nearest' })
-    if (index >= entries.length - 5 && hasNextPage) fetchNextPage()
-  }
-
-  const open = (entry: EntrySummary | undefined) => {
-    if (entry) navigate({ ...route, view, entryId: entry.id, original: false })
-  }
-
-  const onFocused = (act: (entry: EntrySummary) => void) => () => {
-    const entry = focusedEntry()
-    if (entry) act(entry)
-  }
-
-  useKeys(
-    {
-      j: () => moveFocus(1),
-      k: () => moveFocus(-1),
-      o: () => open(focusedEntry()),
-      enter: () => open(focusedEntry()),
-      s: onFocused(e => setState({ id: e.id, patch: { starred: !e.starred } })),
-      l: onFocused(e => setState({ id: e.id, patch: { liked: !e.liked } })),
-      m: onFocused(e => setState({ id: e.id, patch: { read: !e.read } })),
-      v: onFocused(e => {
-        if (!e.url) return
-        trackClick(e.id)
-        window.open(e.url, '_blank', 'noopener,noreferrer')
-      }),
-    },
-    !sheetOpen,
-  )
-
-  const groups = searching
-    ? [{ key: 'search', label: '', entries }]
-    : groupByDay(entries, now)
-
-  const row = (entry: ListEntry) => (
-    <li key={entry.id} data-entry-id={entry.id}>
+  return (
+    <li data-entry-id={entry.id}>
       <Link
         to={{ ...route, view, entryId: entry.id, original: false }}
         className="entry"
@@ -294,6 +198,127 @@ export function EntryList({
       </Link>
     </li>
   )
+}
+
+export function EntryList({
+  view,
+  route,
+  entries,
+  searching,
+  status,
+  hasNextPage,
+  fetchNextPage,
+}: {
+  view: View
+  route: Route
+  entries: ListEntry[]
+  searching: boolean
+  status: 'pending' | 'error' | 'success'
+  hasNextPage: boolean
+  fetchNextPage: () => void
+}) {
+  const now = useNow()
+  const client = useQueryClient()
+  const sentinel = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const focusedId = useRef<number | null>(null)
+  const shownId = useRef<EntryId | null>(route.entryId)
+  const [markOnScroll] = useMarkOnScroll()
+  const { mutate: setState } = useSetEntryState()
+  useMarkReadOnScroll(scroller, entries, markOnScroll && !searching)
+  useReorderMotion(scroller, entries.map(e => e.id).join(), searching)
+
+  const sheetOpen = route.entryId !== null
+  const openIndex = entries.findIndex(e => e.id === route.entryId)
+  const nextId = entries[openIndex + 1]?.id
+  const count = entries.length
+  const loadMore = useEffectEvent(fetchNextPage)
+
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || !hasNextPage || count === 0) return
+    const observer = new IntersectionObserver(
+      ([entry]) => entry?.isIntersecting && loadMore(),
+      { root: scroller.current, rootMargin: '400px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasNextPage, count])
+
+  useEffect(() => {
+    if (openIndex >= 0 && nextId !== undefined)
+      void client.prefetchQuery(entryQuery(nextId))
+  }, [client, openIndex, nextId])
+
+  useEffect(() => {
+    if (openIndex >= 0 && count - openIndex <= 5 && hasNextPage) loadMore()
+  }, [openIndex, count, hasNextPage])
+
+  useEffect(() => {
+    const root = scroller.current
+    const previous = shownId.current
+    shownId.current = route.entryId
+    if (route.entryId !== null) {
+      focusedId.current = route.entryId
+      rowFor(root, route.entryId)?.scrollIntoView({ block: 'nearest' })
+    } else if (previous !== null) {
+      rowFor(root, previous)?.focus({ preventScroll: true })
+    }
+  }, [route.entryId])
+
+  const focusedEntry = () => {
+    const id = rowIdOf(document.activeElement) ?? focusedId.current
+    return entries.find(e => e.id === id)
+  }
+
+  const moveFocus = (offset: number) => {
+    const current = focusedEntry()
+    const index = current ? entries.indexOf(current) + offset : 0
+    const target = entries[Math.max(0, Math.min(entries.length - 1, index))]
+    if (!target) return
+    focusedId.current = target.id
+    const row = rowFor(scroller.current, target.id)
+    row?.focus({ preventScroll: true })
+    row?.scrollIntoView({ block: 'nearest' })
+    if (index >= entries.length - 5 && hasNextPage) fetchNextPage()
+  }
+
+  const open = (entry: EntrySummary | undefined) => {
+    if (entry) navigate({ ...route, view, entryId: entry.id, original: false })
+  }
+
+  const withFocused = (act: (entry: EntrySummary) => void) => {
+    const entry = focusedEntry()
+    if (entry) act(entry)
+  }
+
+  useKeys(
+    {
+      j: () => moveFocus(1),
+      k: () => moveFocus(-1),
+      o: () => open(focusedEntry()),
+      enter: () => open(focusedEntry()),
+      s: () =>
+        withFocused(e =>
+          setState({ id: e.id, patch: { starred: !e.starred } }),
+        ),
+      l: () =>
+        withFocused(e => setState({ id: e.id, patch: { liked: !e.liked } })),
+      m: () =>
+        withFocused(e => setState({ id: e.id, patch: { read: !e.read } })),
+      v: () =>
+        withFocused(e => {
+          if (!e.url) return
+          trackClick(e.id)
+          window.open(e.url, '_blank', 'noopener,noreferrer')
+        }),
+    },
+    !sheetOpen,
+  )
+
+  const groups = searching
+    ? [{ key: 'search', label: '', entries }]
+    : groupByDay(entries, now)
 
   return (
     <div className="list-scroll" ref={scroller}>
@@ -314,7 +339,18 @@ export function EntryList({
             aria-label={group.label || undefined}
           >
             {group.label && <h3 className="day-label">{group.label}</h3>}
-            <ul className="entries">{group.entries.map(row)}</ul>
+            <ul className="entries">
+              {group.entries.map(entry => (
+                <EntryRow
+                  key={entry.id}
+                  entry={entry}
+                  view={view}
+                  route={route}
+                  searching={searching}
+                  now={now}
+                />
+              ))}
+            </ul>
           </section>
         ))}
         {hasNextPage && (
