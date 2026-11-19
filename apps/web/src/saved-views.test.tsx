@@ -117,6 +117,27 @@ describe('保存済みといいねの一覧', () => {
     expect(screen.getByRole('link', { name: 'ダイジェスト' })).toBeTruthy()
   })
 
+  it.each([
+    ['保存済み', '/starred'],
+    ['いいね', '/liked'],
+  ])('%sの一覧では既読の記事を既読の見た目にしない', async (_, url) => {
+    stubEntriesApi()
+
+    renderAppAt(url)
+
+    const title = await screen.findByText('読み終えた記事')
+    expect(title.closest('.entry')?.hasAttribute('data-read')).toBe(false)
+  })
+
+  it('すべての一覧では既読の記事を既読の見た目にする', async () => {
+    stubEntriesApi()
+
+    renderAppAt('/all')
+
+    const title = await screen.findByText('読み終えた記事')
+    expect(title.closest('.entry')?.hasAttribute('data-read')).toBe(true)
+  })
+
   it('未読のみを有効にしたすべての一覧では未読の記事だけを取得する', async () => {
     const entryRequests = stubEntriesApi()
 
