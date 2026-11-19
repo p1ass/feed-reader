@@ -60,6 +60,10 @@ function storeSort(sort: SortOrder) {
 const panes = ['nav', 'list', 'article'] as const
 export type Pane = (typeof panes)[number]
 
+export function canFilterUnread(view: View) {
+  return view.kind !== 'starred' && view.kind !== 'liked'
+}
+
 export function paneOf(route: Route): Pane {
   return route.entryId !== null ? 'article' : route.view ? 'list' : 'nav'
 }

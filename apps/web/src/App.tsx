@@ -18,7 +18,13 @@ import {
   treeQuery,
   useMarkViewRead,
 } from './queries.ts'
-import { closeEntry, navigate, paneOf, useRoute } from './route.ts'
+import {
+  canFilterUnread,
+  closeEntry,
+  navigate,
+  paneOf,
+  useRoute,
+} from './route.ts'
 import {
   pickResults,
   SEARCH_INPUT_ID,
@@ -57,8 +63,9 @@ export function App() {
   const { data: tree } = useQuery(treeQuery)
   const searching = route.q !== ''
   const listing = route.mode === 'list' || searching
+  const unreadOnly = route.unread && canFilterUnread(view)
   const list = useInfiniteQuery({
-    ...entriesQuery(view, route.unread, route.sort),
+    ...entriesQuery(view, unreadOnly, route.sort),
     enabled: listing && !searching,
   })
   const embedder = useEmbedder()
@@ -153,7 +160,7 @@ export function App() {
           />
           {listing ? (
             <EntryList
-              key={`${viewPath(view)}:${route.unread}:${route.sort}`}
+              key={`${viewPath(view)}:${unreadOnly}:${route.sort}`}
               view={view}
               route={route}
               entries={entries}
