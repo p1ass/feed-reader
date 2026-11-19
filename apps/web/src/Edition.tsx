@@ -180,7 +180,6 @@ function FrontPages({
       active={active}
       route={route}
       view={view}
-      number={session.page + 1}
       headlines={layout.headlines}
       canGoBack={session.page > 0}
       onNext={next}
