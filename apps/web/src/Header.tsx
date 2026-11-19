@@ -6,7 +6,13 @@ import {
   useId,
 } from 'react'
 import { Link } from './Link.tsx'
-import { canFilterUnread, type Mode, navigate, type Route } from './route.ts'
+import {
+  type Mode,
+  navigate,
+  type Route,
+  showsList,
+  tracksUnread,
+} from './route.ts'
 import { useViewActions } from './Subscriptions.tsx'
 
 const modeLabels = [
@@ -50,7 +56,7 @@ function DisplayMenu({ route, view }: { route: Route; view: View }) {
         表示
       </button>
       <div id={id} popover="auto" className="menu display-menu">
-        {canFilterUnread(view) && (
+        {tracksUnread(view) && (
           <label className="menu-row">
             <span>未読のみ</span>
             <input
@@ -183,7 +189,6 @@ export function MainHeader({
   onMarkAllRead: () => void
 }) {
   const actions = useViewActions(view, route)
-  const listing = route.mode === 'list' || route.q !== ''
   return (
     <header className="main-header">
       <Link
@@ -197,8 +202,8 @@ export function MainHeader({
       <h2 className="pane-title">{title}</h2>
       <div className="header-search">{search}</div>
       <div className="header-tools">
-        <ModeSwitch route={route} view={view} />
-        {listing && <DisplayMenu route={route} view={view} />}
+        {tracksUnread(view) && <ModeSwitch route={route} view={view} />}
+        {showsList(route, view) && <DisplayMenu route={route} view={view} />}
         <OverflowMenu
           items={[
             { label: 'すべて既読', hint: '⇧A', run: onMarkAllRead },
