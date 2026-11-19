@@ -1,17 +1,15 @@
 import type { EntryId } from '@feed-reader/shared'
 import { useEffect, useRef, useState } from 'react'
 import { Article } from './Article.tsx'
+import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { openedByKeyboard, useKeys } from './keys.ts'
-import type { Route } from './route.ts'
 
 export function Sheet({
-  route,
   entryId,
   backLabel,
   onClose,
   onStep,
 }: {
-  route: Route
   entryId: EntryId
   backLabel: string
   onClose: () => void
@@ -69,7 +67,15 @@ export function Sheet({
           )}
         </header>
         <div className="sheet-scroll" key={entryId}>
-          <Article route={route} entryId={entryId} />
+          <ErrorBoundary
+            fallback={
+              <p className="placeholder" role="alert">
+                記事を表示できませんでした
+              </p>
+            }
+          >
+            <Article entryId={entryId} />
+          </ErrorBoundary>
         </div>
       </section>
     </div>

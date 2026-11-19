@@ -1,5 +1,5 @@
 import { displayTitle, type EntrySummary } from '@feed-reader/shared/reader'
-import { type PointerEvent, type ReactNode, useRef } from 'react'
+import { type PointerEvent, type ReactNode, useCallback, useRef } from 'react'
 import { FeedIcon } from './FeedIcon.tsx'
 import { useKeys } from './keys.ts'
 import { trackClick } from './reading.ts'
@@ -123,8 +123,30 @@ function useSwipe(
   }
 }
 
-function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="deck-kbd">{children}</kbd>
+function DeckAction({
+  label,
+  kbd,
+  primary = false,
+  disabled = false,
+  onClick,
+}: {
+  label: string
+  kbd: ReactNode
+  primary?: boolean
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className={primary ? 'tool primary' : 'tool'}
+      onClick={onClick}
+      disabled={disabled}
+    >
+      {label}
+      <kbd className="deck-kbd">{kbd}</kbd>
+    </button>
+  )
 }
 
 export function Deck({
@@ -146,7 +168,8 @@ export function Deck({
   const card = useRef<HTMLElement>(null)
   const motion = useRef<Motion>(null)
 
-  const enter = (el: HTMLElement | null) => {
+  // ref コールバックの参照が変わると再描画のたびに付け直されるので固定する
+  const enter = useCallback((el: HTMLElement | null) => {
     card.current = el
     if (!el) return
     const kind = motion.current
@@ -164,7 +187,7 @@ export function Deck({
           ],
       { duration: 150, easing: easeOut },
     )
-  }
+  }, [])
 
   const decide = (kind: DecisionKind, from = '') => {
     flingGhost(card.current, kind, from)
@@ -199,14 +222,6 @@ export function Deck({
     },
     active,
   )
-
-  const actions: [string, ReactNode, () => void, string?][] = [
-    ['戻す', <Kbd key="k">←</Kbd>, undo],
-    ['スキップ', <Kbd key="k">→</Kbd>, () => decide('skip'), 'primary'],
-    ['保存', <Kbd key="k">↑</Kbd>, () => decide('save')],
-    ['いいね', <Kbd key="k">L</Kbd>, () => decide('like')],
-    ['開く', <Kbd key="k">↵</Kbd>, onOpen],
-  ]
 
   return (
     <div className="deck">
@@ -247,18 +262,16 @@ export function Deck({
         </article>
       </div>
       <div className="deck-actions">
-        {actions.map(([label, kbd, run, tone]) => (
-          <button
-            key={label}
-            type="button"
-            className={tone ? `tool ${tone}` : 'tool'}
-            onClick={run}
-            disabled={label === '戻す' && !canUndo}
-          >
-            {label}
-            {kbd}
-          </button>
-        ))}
+        <DeckAction label="戻す" kbd="←" disabled={!canUndo} onClick={undo} />
+        <DeckAction
+          label="スキップ"
+          kbd="→"
+          primary
+          onClick={() => decide('skip')}
+        />
+        <DeckAction label="保存" kbd="↑" onClick={() => decide('save')} />
+        <DeckAction label="いいね" kbd="L" onClick={() => decide('like')} />
+        <DeckAction label="開く" kbd="↵" onClick={onOpen} />
       </div>
     </div>
   )

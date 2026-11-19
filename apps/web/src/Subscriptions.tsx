@@ -8,14 +8,7 @@ import type {
   SubscribeResult,
 } from '@feed-reader/shared/subscriptions'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  type FormEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { api } from './api.ts'
 import { treeQuery } from './queries.ts'
 import { navigate, type Route } from './route.ts'
@@ -183,8 +176,7 @@ function SubscribeDialog({
   const chosen = candidates.find(c => c.url === picked)
   const choice = toChoice(folder)
 
-  const onDiscover = (e: FormEvent) => {
-    e.preventDefault()
+  const discoverFeeds = () => {
     subscribe.reset()
     if (url.trim()) discover.mutate(url.trim())
   }
@@ -195,7 +187,7 @@ function SubscribeDialog({
 
   return (
     <Modal title="フィードを追加" onClose={onClose}>
-      <form className="modal-row" onSubmit={onDiscover}>
+      <form className="modal-row" action={discoverFeeds}>
         <input
           className="field"
           type="url"
@@ -518,6 +510,7 @@ function RenameFolderDialog({
   onClose: () => void
 }) {
   const invalidate = useInvalidateAll()
+  const formId = useId()
   const [draft, setDraft] = useState(name)
   const rename = useMutation({
     mutationFn: (next: string) => api.renameFolder(folderId, next),
@@ -528,13 +521,12 @@ function RenameFolderDialog({
     },
   })
   const taken = rename.data && 'kind' in rename.data
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
+  const submit = () => {
     if (draft.trim()) rename.mutate(draft.trim())
   }
   return (
     <Modal title="フォルダ名を変更" onClose={onClose}>
-      <form id="rename-folder" onSubmit={submit}>
+      <form id={formId} action={submit}>
         <input
           className="field"
           aria-label="フォルダ名"
@@ -559,7 +551,7 @@ function RenameFolderDialog({
         </button>
         <button
           type="submit"
-          form="rename-folder"
+          form={formId}
           className="tool primary"
           disabled={rename.isPending}
         >
