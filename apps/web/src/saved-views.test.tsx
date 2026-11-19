@@ -84,6 +84,39 @@ describe('保存済みといいねの一覧', () => {
     },
   )
 
+  it.each([
+    ['保存済み', '/starred?mode=edition'],
+    ['いいね', '/liked?mode=edition'],
+  ])('ダイジェストを指定して%sを開いても一覧で表示する', async (_, url) => {
+    stubEntriesApi()
+
+    renderAppAt(url)
+
+    await screen.findByText('読み終えた記事')
+    expect(screen.queryByRole('button', { name: /スキップ/ })).toBeNull()
+  })
+
+  it.each([
+    ['保存済み', '/starred'],
+    ['いいね', '/liked'],
+  ])('%sの一覧にはダイジェストへの切り替えを出さない', async (_, url) => {
+    stubEntriesApi()
+
+    renderAppAt(url)
+
+    await screen.findByText('読み終えた記事')
+    expect(screen.queryByRole('link', { name: 'ダイジェスト' })).toBeNull()
+  })
+
+  it('すべての一覧にはダイジェストへの切り替えを出す', async () => {
+    stubEntriesApi()
+
+    renderAppAt('/all')
+
+    await screen.findByText('読み終えた記事')
+    expect(screen.getByRole('link', { name: 'ダイジェスト' })).toBeTruthy()
+  })
+
   it('未読のみを有効にしたすべての一覧では未読の記事だけを取得する', async () => {
     const entryRequests = stubEntriesApi()
 
