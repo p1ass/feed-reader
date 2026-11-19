@@ -64,18 +64,11 @@ function Story({
   )
 }
 
-function basisLabel(edition: Edition) {
-  return edition.basis === 'signals'
-    ? `見出しの大きさ: いいね・保存・よく読んだ記事 ${edition.signals}件との近さ`
-    : '見出しの大きさ: 新しさとフィードの珍しさ'
-}
-
 export function FrontPage({
   edition,
   active,
   route,
   view,
-  number,
   headlines,
   canGoBack,
   onNext,
@@ -85,7 +78,6 @@ export function FrontPage({
   active: boolean
   route: Route
   view: View
-  number: number
   headlines: number
   canGoBack: boolean
   onNext: () => void
@@ -111,10 +103,6 @@ export function FrontPage({
   const small = rest.slice(headlines - 1)
   return (
     <div className="front">
-      <header className="front-mast">
-        <span className="front-number">{number} ページ目</span>
-        <span className="front-basis">{basisLabel(edition)}</span>
-      </header>
       <div className="front-top">
         {lead && <Story story={lead} tier="lead" to={to(lead)} />}
         <div className="front-second">
@@ -137,9 +125,6 @@ export function FrontPage({
         >
           ← 前へ <kbd className="deck-kbd">⇧Space</kbd>
         </button>
-        <span className="front-hint">
-          次へ進むと、このページの{edition.stories.length}件を既読にします
-        </span>
         <button type="button" className="tool primary" onClick={onNext}>
           次へ <kbd className="deck-kbd">Space</kbd>
         </button>

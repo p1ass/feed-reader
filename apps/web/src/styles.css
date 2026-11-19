@@ -2201,28 +2201,13 @@ label.candidate:has(:checked) {
   --headline:
     "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif;
   display: grid;
-  grid-template-rows: auto minmax(0, 1.55fr) minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1.55fr) minmax(0, 1fr) auto;
   flex: 1;
   min-block-size: 0;
   padding: 0.9rem 1.5rem 0.75rem;
   border-radius: var(--radius-lg);
   background: light-dark(#fbfaf7, #18191c);
   box-shadow: 0 0 0 1px var(--separator);
-}
-
-.front-mast {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-block-end: 0.5rem;
-  border-block-end: 3px double var(--fg);
-  color: var(--fg-muted);
-  font-size: 0.74rem;
-}
-
-.front-basis {
-  text-align: end;
 }
 
 .front-top {
@@ -2419,12 +2404,6 @@ label.candidate:has(:checked) {
   gap: 0.75rem;
   padding-block-start: 0.6rem;
   border-block-start: 1px solid var(--rule);
-}
-
-.front-hint {
-  flex: 1;
-  color: var(--fg-muted);
-  font-size: 0.76rem;
 }
 
 .front-foot .tool.primary {
@@ -2705,14 +2684,12 @@ label.candidate:has(:checked) {
     padding-inline: 0.25rem;
   }
 
-  .deck-kbd,
-  .front-hint,
-  .front-basis {
+  .deck-kbd {
     display: none;
   }
 
   .front {
-    grid-template-rows: auto minmax(0, 1.1fr) minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr) auto;
     padding: 0.75rem 0.85rem 0.5rem;
   }
 
