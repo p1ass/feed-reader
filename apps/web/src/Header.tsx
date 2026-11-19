@@ -6,7 +6,7 @@ import {
   useId,
 } from 'react'
 import { Link } from './Link.tsx'
-import { type Mode, navigate, type Route } from './route.ts'
+import { canFilterUnread, type Mode, navigate, type Route } from './route.ts'
 import { useViewActions } from './Subscriptions.tsx'
 
 const modeLabels = [
@@ -50,17 +50,19 @@ function DisplayMenu({ route, view }: { route: Route; view: View }) {
         表示
       </button>
       <div id={id} popover="auto" className="menu display-menu">
-        <label className="menu-row">
-          <span>未読のみ</span>
-          <input
-            type="checkbox"
-            role="switch"
-            className="switch"
-            checked={route.unread}
-            aria-checked={route.unread}
-            onChange={() => to({ unread: !route.unread })}
-          />
-        </label>
+        {canFilterUnread(view) && (
+          <label className="menu-row">
+            <span>未読のみ</span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="switch"
+              checked={route.unread}
+              aria-checked={route.unread}
+              onChange={() => to({ unread: !route.unread })}
+            />
+          </label>
+        )}
         <fieldset className="segmented">
           <legend className="visually-hidden">並び順</legend>
           {sortOrders.map(([sort, label]) => (
