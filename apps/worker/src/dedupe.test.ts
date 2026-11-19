@@ -77,6 +77,61 @@ describe('重複した記事の統合 backfillCanonicalUrls', () => {
     ])
   })
 
+  it('残す記事が未加工なら、古い要約より加工済みの重複の要約を優先する', async () => {
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, is_aggregator, created_at) VALUES
+        (1, 'https://zenn.dev/feed', 'Zennのトレンド', 1, 0),
+        (2, 'https://zenn.dev/p/ubie_dev/feed', 'Ubie', 0, 0);
+      INSERT INTO entries (id, feed_id, guid, url, summary, enrich_state, enriched_at, created_at) VALUES
+        (1, 1, 'trend-guid', 'https://zenn.dev/ubie_dev/articles/abc', 'まとめ側の要約', 'done', 500, 10);
+      INSERT INTO entries (id, feed_id, guid, url, summary, enrich_state, created_at) VALUES
+        (2, 2, 'own-guid', 'https://zenn.dev/ubie_dev/articles/abc', '自社側の古い要約', 'pending', 20);
+    `)
+
+    await backfillCanonicalUrls(d1(sqlite), 10)
+
+    expect(sqlite.prepare('SELECT id, summary FROM entries').all()).toEqual([
+      { id: 2, summary: 'まとめ側の要約' },
+    ])
+  })
+
+  it('両方が加工済みなら、残す記事に欠けている要約だけを重複から補う', async () => {
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, is_aggregator, created_at) VALUES
+        (1, 'https://zenn.dev/feed', 'Zennのトレンド', 1, 0),
+        (2, 'https://zenn.dev/p/ubie_dev/feed', 'Ubie', 0, 0);
+      INSERT INTO entries (id, feed_id, guid, url, summary, enrich_state, enriched_at, created_at) VALUES
+        (1, 1, 'trend-guid', 'https://zenn.dev/ubie_dev/articles/abc', 'まとめ側の要約', 'done', 500, 10),
+        (2, 2, 'own-guid', 'https://zenn.dev/ubie_dev/articles/abc', NULL, 'done', 600, 20);
+    `)
+
+    await backfillCanonicalUrls(d1(sqlite), 10)
+
+    expect(sqlite.prepare('SELECT id, summary FROM entries').all()).toEqual([
+      { id: 2, summary: 'まとめ側の要約' },
+    ])
+  })
+
+  it('両方が加工済みなら、残す記事の要約を重複の要約で上書きしない', async () => {
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, is_aggregator, created_at) VALUES
+        (1, 'https://zenn.dev/feed', 'Zennのトレンド', 1, 0),
+        (2, 'https://zenn.dev/p/ubie_dev/feed', 'Ubie', 0, 0);
+      INSERT INTO entries (id, feed_id, guid, url, summary, enrich_state, enriched_at, created_at) VALUES
+        (1, 1, 'trend-guid', 'https://zenn.dev/ubie_dev/articles/abc', 'まとめ側の要約', 'done', 500, 10),
+        (2, 2, 'own-guid', 'https://zenn.dev/ubie_dev/articles/abc', '自社側の要約', 'done', 600, 20);
+    `)
+
+    await backfillCanonicalUrls(d1(sqlite), 10)
+
+    expect(sqlite.prepare('SELECT id, summary FROM entries').all()).toEqual([
+      { id: 2, summary: '自社側の要約' },
+    ])
+  })
+
   it('残す記事が加工済みなら、重複の翻訳で上書きしない', async () => {
     const sqlite = migratedSqlite()
     sqlite.exec(`

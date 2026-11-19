@@ -40,7 +40,11 @@ pending --lease--> leased --complete--> done
                      \--lease_until 超過--> pending と同じ扱い
 ```
 
-`lease` は `enrich_state='pending'` か、`leased` で `lease_until` を過ぎたものを取得する。`complete` は記事 ID ごとの上書きなので、同じ結果を二度送信しても状態は変わらない。
+`lease` は `enrich_state='pending'` か、`leased` で `lease_until` を過ぎたものを取得する。`complete` は記事 ID ごとの上書きなので、同じ結果を二度送信しても状態は変わらない。全文、訳文、要約は報告の値が NULL なら既存の値を保持するので、再加工で一時的に取得や翻訳に失敗しても加工結果を失わない。
+
+公開から 7 日以内で、表示する本文が 200 文字以上の記事には、翻訳の後に要約を生成する。モデルは Qwen3 1.7B (`unsloth/Qwen3-1.7B-GGUF` の Q4_K_M) で、翻訳とは別の llama-server で実行する。生成の失敗は記事の失敗として扱わず、要約なしで完了する。出力が途中で切れたもの、20 文字未満か 120 文字超のもの、改行を含むもの、日本語を含まないものは採用しない。導入時は migration で公開から 7 日以内の加工済みの記事を未処理に戻す。
+
+2026-11-19 に 30 フィードの 30 記事で評価した。Mac M2 の CPU 2 スレッドで 3 モデルを同時に実行した条件で、1 記事あたりの中央値は 59 秒だった。runner での速度は未計測である。
 
 ## 巡回
 
@@ -63,6 +67,7 @@ entries(id, feed_id, guid, url, title, author, published_at,
         fulltext_html,       -- 元記事から抽出した本文
         lang, title_ja, content_ja_html,
         excerpt, thumbnail_url, preview_version,  -- 表示する本文から導出した一覧用の値
+        summary,             -- 生成した要約。一覧では excerpt より優先する
         enrich_state, enrich_attempts, lease_until, enriched_at, created_at,
         UNIQUE(feed_id, guid))
 entry_states(entry_id PRIMARY KEY, read_at, starred_at, liked_at)
@@ -80,6 +85,8 @@ entries_fts(title, body)                      -- FTS5 trigram
 
 - 抜粋はタグを除去して空白を詰めたテキストの先頭 160 文字で、切断したときだけ末尾に `…` を付与する。
 - サムネイルは本文の最初の `<img>` のうち、記事の URL を基準に絶対 URL へ変換できる http(s) の画像とする。追跡用の画像 (`packages/shared/src/tracking.ts`) に加えて、幅か高さの属性が 100 未満の画像と、Gravatar などアバターの配信元の画像を除外する。後者の 2 条件はサムネイルだけの規則で、本文の表示には影響しない。
+
+一覧に表示する抜粋は `coalesce(summary, excerpt)` で選択し、`EntrySummary` の `excerpt` として返す。生成した要約を優先し、要約がない記事は導出した抜粋を表示する。`excerpt` 自体は要約で上書きしない。
 
 巡回は新しい記事の保存時に、enricher の完了報告は訳文と全文の保存時に、同じ関数で導出する。翻訳や全文を持つ記事はフィードの本文が更新されても抜粋を上書きしない。
 
@@ -131,7 +138,7 @@ URL の正規化は SQL で書けないので、cron の中で `canonical_versio
 
 - 既読、保存、いいねの時刻は、両方にあれば早いほうを採用する。
 - `read_events` と埋め込みを残す行へ付け替える。
-- 残す行が `done` でなく重複の行が `done` なら、翻訳、全文、加工の状態を重複の行から引き継ぐ。それ以外は残す行の値を優先し、欠けている列だけを補う。
+- 残す行が `done` でなく重複の行が `done` なら、翻訳、全文、要約、加工の状態を重複の行から引き継ぐ。それ以外は残す行の値を優先し、欠けている列だけを補う。
 - `created_at` は早いほうを採用し、`preview_version` を 0 に戻して抜粋を導出し直す。
 - 重複の行を削除する。`entry_states`、`entry_embeddings`、`entries_fts` の行は外部キーとトリガーで一緒に削除する。
 

@@ -20,6 +20,7 @@ permissions:
 env:
   LLAMA_CPP: b12413
   PLAMO_GGUF: plamo-3-translate-0.8b-Q4_0.gguf
+  SUMMARY_GGUF: Qwen3-1.7B-Q4_K_M.gguf
   EMBED_CACHE_KEY: bekko-embedding-v1-a8m-fp32
   TRANSLATE_CONCURRENCY: ${{ inputs.translate_concurrency || '1' }}
   HF_CACHE_DIR: /home/runner/hf-cache
@@ -95,6 +96,17 @@ jobs:
           curl -sSfL -o ~/models/$PLAMO_GGUF "https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/main/$PLAMO_GGUF"
 
       - if: env.RUN == 'true'
+        id: summary-model-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/summary-models
+          key: ${{ env.SUMMARY_GGUF }}
+      - if: env.RUN == 'true' && steps.summary-model-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/summary-models
+          curl -sSfL -o ~/summary-models/$SUMMARY_GGUF "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/$SUMMARY_GGUF"
+
+      - if: env.RUN == 'true'
         uses: actions/cache@v4
         with:
           path: ${{ env.HF_CACHE_DIR }}
@@ -108,6 +120,15 @@ jobs:
             --host 127.0.0.1 --port 8080 > "$RUNNER_TEMP/llama.log" 2>&1 &
           for i in $(seq 120); do curl -sf localhost:8080/health && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/llama.log"; exit 1
+
+      - name: Start the summary llama-server
+        if: env.RUN == 'true'
+        run: |
+          LD_LIBRARY_PATH=~/llama nohup ~/llama/llama-server -m ~/summary-models/$SUMMARY_GGUF \
+            -c 4096 --parallel 1 -t "$(nproc)" --jinja \
+            --host 127.0.0.1 --port 8081 > "$RUNNER_TEMP/summary-llama.log" 2>&1 &
+          for i in $(seq 120); do curl -sf localhost:8081/health && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/summary-llama.log"; exit 1
 
       - name: Start a local Worker with the fixture
         if: env.RUN == 'true' && env.E2E == 'true'
@@ -132,6 +153,7 @@ jobs:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           LLAMA_URL: http://127.0.0.1:8080
+          SUMMARY_URL: http://127.0.0.1:8081
           BUDGET_MIN: "40"
         run: node apps/enricher/src/main.ts | tee "$RUNNER_TEMP/enrich.log"
 
@@ -140,7 +162,7 @@ jobs:
         working-directory: apps/worker
         run: |
           pnpm exec wrangler d1 execute DB --local --command \
-            "SELECT id, enrich_state, enrich_attempts, lang, title_ja, length(fulltext_html) AS fulltext, length(content_ja_html) AS ja, enrich_error FROM entries ORDER BY id"
+            "SELECT id, enrich_state, enrich_attempts, lang, title_ja, summary, length(fulltext_html) AS fulltext, length(content_ja_html) AS ja, enrich_error FROM entries ORDER BY id"
           pnpm exec wrangler d1 execute DB --local --command \
             "SELECT count(*) AS embeddings, min(dims), max(dims) FROM entry_embeddings"
           tail -n 30 "$RUNNER_TEMP/llama.log"
