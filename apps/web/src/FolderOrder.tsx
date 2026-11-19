@@ -172,8 +172,11 @@ export function FolderOrderDialog({ onClose }: { onClose: () => void }) {
     title.current?.focus()
   }, [])
 
+  useEffect(() => () => clearTimeout(announceTimer.current), [])
+
   useEffect(() => {
     if (!closing || saving) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 保存の完了はイベントとして受け取れない
     setClosing(false)
     if (!failed) dialog.current?.close()
   }, [closing, saving, failed])

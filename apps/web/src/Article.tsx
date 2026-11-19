@@ -14,7 +14,7 @@ import { Link } from './Link.tsx'
 import { entryQuery, useSetEntryState } from './queries.ts'
 import { Related } from './Related.tsx'
 import { trackClick, trackOpen, useDwell } from './reading.ts'
-import type { Route } from './route.ts'
+import { useRoute } from './route.ts'
 import { ShareButton } from './Share.tsx'
 import { sanitizeHtml } from './sanitize.ts'
 import { fullTime } from './time.ts'
@@ -129,13 +129,8 @@ function OriginalLink({ entry, url }: { entry: EntryDetail; url: string }) {
   )
 }
 
-export function Article({
-  route,
-  entryId,
-}: {
-  route: Route
-  entryId: EntryId
-}) {
+export function Article({ entryId }: { entryId: EntryId }) {
+  const route = useRoute()
   const { data: entry, status } = useQuery(entryQuery(entryId))
   const { mutate: setState } = useSetEntryState()
   const opened = useRef<EntryId | null>(null)
@@ -241,7 +236,7 @@ export function Article({
           />
         )}
       </section>
-      <Related route={route} entryId={entry.id} />
+      <Related entryId={entry.id} />
     </article>
   )
 }

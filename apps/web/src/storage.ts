@@ -54,13 +54,15 @@ export function useCollapsedFolders() {
 
 const wideQuery = '(width >= 760px)'
 
+function subscribeWide(onChange: () => void) {
+  const media = matchMedia(wideQuery)
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
+}
+
 export function useIsWide() {
   return useSyncExternalStore(
-    onChange => {
-      const media = matchMedia(wideQuery)
-      media.addEventListener('change', onChange)
-      return () => media.removeEventListener('change', onChange)
-    },
+    subscribeWide,
     () => matchMedia(wideQuery).matches,
   )
 }
@@ -76,11 +78,16 @@ function storedMarkOnScroll() {
   }
 }
 
+function subscribeMarkOnScroll(onChange: () => void) {
+  markOnScrollListeners.add(onChange)
+  return () => markOnScrollListeners.delete(onChange)
+}
+
 export function useMarkOnScroll() {
-  const enabled = useSyncExternalStore(onChange => {
-    markOnScrollListeners.add(onChange)
-    return () => markOnScrollListeners.delete(onChange)
-  }, storedMarkOnScroll)
+  const enabled = useSyncExternalStore(
+    subscribeMarkOnScroll,
+    storedMarkOnScroll,
+  )
   const set = (next: boolean) => {
     try {
       localStorage.setItem(markOnScrollKey, next ? 'on' : 'off')

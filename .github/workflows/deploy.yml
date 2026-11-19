@@ -13,18 +13,7 @@ defaults:
     shell: bash
 jobs:
   check:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test
-      - run: pnpm -r typecheck
-      - run: pnpm lint
+    uses: ./.github/workflows/ci.yml
 
   deploy:
     needs: check
