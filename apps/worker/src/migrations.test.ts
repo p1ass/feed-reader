@@ -1,0 +1,52 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { describe, expect, it } from 'vitest'
+import { enrichRoutes } from './routes/enrich.ts'
+import { d1 } from './testing/d1.ts'
+
+function migration(file: string) {
+  return readFileSync(join(import.meta.dirname, '../migrations', file), 'utf8')
+}
+
+describe('migration 0007 の要約の導入', () => {
+  it('公開から 7 日以内の加工済みの記事だけを再びリースできるようにし、断念した記事と古い記事は戻さない', async () => {
+    const sqlite = new DatabaseSync(':memory:')
+    sqlite.exec(migration('0001_init.sql'))
+    sqlite.exec(migration('0002_enrich.sql'))
+    sqlite.exec(migration('0003_feed_icons.sql'))
+    sqlite.exec(migration('0004_liked.sql'))
+    sqlite.exec(migration('0005_entry_preview.sql'))
+    sqlite.exec(migration('0006_canonical_url.sql'))
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0);
+      INSERT INTO entries (id, feed_id, guid, published_at, created_at, enrich_state, enrich_attempts, enriched_at) VALUES
+        (1, 1, 'recent', (unixepoch() - 6 * 86400) * 1000, 0, 'done', 2, 500),
+        (2, 1, 'old', (unixepoch() - 8 * 86400) * 1000, 0, 'done', 2, 500),
+        (3, 1, 'gave-up', (unixepoch() - 6 * 86400) * 1000, 0, 'failed', 5, NULL);
+    `)
+
+    sqlite.exec(migration('0007_entry_summary.sql'))
+
+    const res = await enrichRoutes.request(
+      '/lease',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer secret-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ limit: 10 }),
+      },
+      { DB: d1(sqlite), ENRICH_TOKEN: 'secret-token' },
+    )
+    expect(await res.json()).toMatchObject({ entries: [{ id: 1 }] })
+    expect(
+      sqlite
+        .prepare(
+          'SELECT enrich_state, enrich_attempts, enriched_at FROM entries WHERE id = 2',
+        )
+        .get(),
+    ).toEqual({ enrich_state: 'done', enrich_attempts: 2, enriched_at: 500 })
+  })
+})

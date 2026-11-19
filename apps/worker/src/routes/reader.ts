@@ -43,7 +43,7 @@ export function viewFilter(view: View): { sql: string; params: unknown[] } {
   }
 }
 
-export const summaryColumns = `e.id, e.feed_id, f.title AS feed_title, e.url, e.title, e.title_ja, e.excerpt, e.thumbnail_url,
+export const summaryColumns = `e.id, e.feed_id, f.title AS feed_title, e.url, e.title, e.title_ja, coalesce(e.summary, e.excerpt) AS excerpt, e.thumbnail_url,
   coalesce(e.published_at, e.created_at) AS sort_at,
   s.read_at IS NOT NULL AS read, s.starred_at IS NOT NULL AS starred, s.liked_at IS NOT NULL AS liked`
 

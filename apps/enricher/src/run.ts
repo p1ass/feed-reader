@@ -7,11 +7,13 @@ import { addsJapanese, detectLang } from './lang.ts'
 import type { Plamo } from './plamo.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
+const MIN_SUMMARY_SOURCE_CHARS = 200
 
 export type RunDeps = {
   api: WorkerApi
   fullText: (url: string) => Promise<FullTextOutcome>
   plamo: Plamo
+  summarize: (title: string, text: string) => Promise<string | null>
   embed: (text: string) => Promise<number[]>
   now: () => number
 }
@@ -21,6 +23,7 @@ export type RunConfig = {
   leaseLimit: number
   articleConcurrency: number
   translateDays: number
+  summaryDays: number
   maxEntries: number
 }
 
@@ -29,8 +32,16 @@ export type ArticleReport = {
   lang: string
   fulltext: string
   translated: boolean
+  summarized: boolean
   blocks?: { total: number; translated: number }
-  ms: { fetch: number; translate: number; embed: number; total: number }
+  ms: {
+    fetch: number
+    translate: number
+    summarize: number
+    embed: number
+    total: number
+  }
+  summaryError?: string
   error?: string
 }
 
@@ -71,12 +82,13 @@ async function enrichOne(
   entry: LeasedEntry,
 ): Promise<ArticleReport> {
   const started = deps.now()
-  const ms = { fetch: 0, translate: 0, embed: 0, total: 0 }
+  const ms = { fetch: 0, translate: 0, summarize: 0, embed: 0, total: 0 }
   const report: ArticleReport = {
     id: entry.id,
     lang: '?',
     fulltext: 'none',
     translated: false,
+    summarized: false,
     ms,
   }
   try {
@@ -129,9 +141,27 @@ async function enrichOne(
       }
     }
 
+    const displayedText = htmlToText(result.content_ja_html ?? bodyHtml)
+    if (
+      started - published <= config.summaryDays * DAY_MS &&
+      [...displayedText].length >= MIN_SUMMARY_SOURCE_CHARS
+    ) {
+      const s = deps.now()
+      try {
+        result.summary = await deps.summarize(
+          result.title_ja ?? title,
+          displayedText,
+        )
+        report.summarized = result.summary !== null
+      } catch (e) {
+        report.summaryError = e instanceof Error ? e.message : String(e)
+      }
+      ms.summarize = deps.now() - s
+    }
+
     const e = deps.now()
     result.embedding = await deps.embed(
-      `${result.title_ja ?? title}\n${htmlToText(result.content_ja_html ?? bodyHtml)}`,
+      `${result.title_ja ?? title}\n${displayedText}`,
     )
     ms.embed = deps.now() - e
     await deps.api.complete(entry.id, result)
