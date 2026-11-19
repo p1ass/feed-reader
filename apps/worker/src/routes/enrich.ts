@@ -115,7 +115,7 @@ async function applyEvent(
 ) {
   const row = await db
     .prepare(
-      `SELECT e.enrich_state, e.enrich_attempts, e.lease_until, e.enriched_at, e.content_html, coalesce(e.url, f.site_url) AS base
+      `SELECT e.enrich_state, e.enrich_attempts, e.lease_until, e.enriched_at, e.content_html, e.fulltext_html, e.title_ja, e.content_ja_html, e.summary, coalesce(e.url, f.site_url) AS base
 FROM entries e JOIN feeds f ON f.id = e.feed_id WHERE e.id = ?`,
     )
     .bind(id)
@@ -145,6 +145,10 @@ FROM entries e JOIN feeds f ON f.id = e.feed_id WHERE e.id = ?`,
 
 const BodyRow = z.object({
   content_html: z.string().nullable(),
+  fulltext_html: z.string().nullable(),
+  title_ja: z.string().nullable(),
+  content_ja_html: z.string().nullable(),
+  summary: z.string().nullable(),
   base: z.string().nullable(),
 })
 
@@ -154,8 +158,8 @@ function extraColumns(
   row: z.infer<typeof BodyRow>,
 ): Record<string, string | number | null> {
   if (event.kind === 'complete' && 'lang' in body) {
-    const fulltext = body.fulltext_html ?? null
-    const translated = body.content_ja_html ?? null
+    const fulltext = body.fulltext_html ?? row.fulltext_html
+    const translated = body.content_ja_html ?? row.content_ja_html
     const preview = derivePreview(
       translated ?? fulltext ?? row.content_html,
       row.base,
@@ -163,8 +167,9 @@ function extraColumns(
     return {
       fulltext_html: fulltext,
       lang: body.lang,
-      title_ja: body.title_ja ?? null,
+      title_ja: body.title_ja ?? row.title_ja,
       content_ja_html: translated,
+      summary: body.summary ?? row.summary,
       enrich_error: null,
       excerpt: preview.excerpt,
       thumbnail_url: preview.thumbnail_url,

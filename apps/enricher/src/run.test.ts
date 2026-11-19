@@ -3,7 +3,7 @@ import type { CompleteRequest, LeasedEntry } from '@feed-reader/shared/enrich'
 import { describe, expect, it, vi } from 'vitest'
 import type { WorkerApi } from './api.ts'
 import type { Plamo } from './plamo.ts'
-import { type RunDeps, run } from './run.ts'
+import { type ArticleReport, type RunDeps, run } from './run.ts'
 
 function fakeWorker(batches: LeasedEntry[][]) {
   const completed = new Map<number, CompleteRequest>()
@@ -54,6 +54,7 @@ describe('加工の実行 run', () => {
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
         embed: async () => [0.5],
+        summarize: async () => null,
         now: () => 1_800_000_000_000,
       },
       {
@@ -61,6 +62,7 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
+        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -93,6 +95,7 @@ describe('加工の実行 run', () => {
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
         embed: async () => [0.5],
+        summarize: async () => null,
         now: () => 1_800_000_000_000,
       },
       {
@@ -100,6 +103,7 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
+        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -132,6 +136,7 @@ describe('加工の実行 run', () => {
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
         embed: async () => [0.5],
+        summarize: async () => null,
         now: () => 1_800_000_000_000,
       },
       {
@@ -139,6 +144,7 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
+        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -175,6 +181,7 @@ describe('加工の実行 run', () => {
           embedded.push(text)
           return [0.5]
         },
+        summarize: async () => null,
         now: () => 1_800_000_000_000,
       },
       {
@@ -182,6 +189,7 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
+        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -220,6 +228,7 @@ describe('加工の実行 run', () => {
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
         embed: async () => [0.5],
+        summarize: async () => null,
         now: () => 1_800_000_000_000,
       },
       {
@@ -227,6 +236,7 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
+        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -257,6 +267,7 @@ describe('加工の実行 run', () => {
           context.includes(`"${source}"`) ? source : `やく:${source}`,
         ),
         embed: async () => [0.5],
+        summarize: async () => null,
         now: () => 1_800_000_000_000,
       },
       {
@@ -264,6 +275,7 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
+        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -296,6 +308,7 @@ describe('加工の実行 run', () => {
           return `やく:${source}`
         }),
         embed: async () => [0.5],
+        summarize: async () => null,
         now: () => 1_800_000_000_000,
       },
       {
@@ -303,6 +316,7 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
+        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -346,6 +360,7 @@ describe('加工の実行 run', () => {
           .fn<RunDeps['embed']>()
           .mockRejectedValueOnce(new Error('oom'))
           .mockResolvedValue([0.5]),
+        summarize: async () => null,
         now: () => 1_800_000_000_000,
       },
       {
@@ -353,6 +368,7 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
+        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -360,6 +376,248 @@ describe('加工の実行 run', () => {
 
     expect(worker.failed).toEqual(new Map([[1, 'oom']]))
     expect([...worker.completed.keys()]).toEqual([2])
+  })
+
+  it('要約の対象期間内に公開された記事は生成した要約を報告する', async () => {
+    const worker = fakeWorker([
+      [
+        {
+          id: EntryId.parse(1),
+          url: null,
+          title: '検索基盤の刷新',
+          feed_title: 'Blog',
+          published_at: 1_800_000_000_000 - 7 * 24 * 60 * 60 * 1000,
+          content_html: `<p>${'検索基盤を刷新した。'.repeat(20)}</p>`,
+        },
+      ],
+    ])
+
+    await run(
+      {
+        api: worker.api,
+        fullText: noFullText,
+        plamo: fakePlamo(source => `やく:${source}`),
+        summarize: async title => `${title}の要約`,
+        embed: async () => [0.5],
+        now: () => 1_800_000_000_000,
+      },
+      {
+        budgetMs: 60_000,
+        leaseLimit: 10,
+        articleConcurrency: 1,
+        translateDays: 14,
+        summaryDays: 7,
+        maxEntries: 100,
+      },
+      () => {},
+    )
+
+    expect(worker.completed.get(1)?.summary).toBe('検索基盤の刷新の要約')
+  })
+
+  it('翻訳した記事は訳文のタイトルと本文から要約を生成する', async () => {
+    const worker = fakeWorker([
+      [
+        {
+          id: EntryId.parse(1),
+          url: null,
+          title: 'Search platform rebuilt',
+          feed_title: 'Blog',
+          published_at: 1_800_000_000_000,
+          content_html: '<p>We rebuilt the search platform this year.</p>',
+        },
+      ],
+    ])
+
+    await run(
+      {
+        api: worker.api,
+        fullText: noFullText,
+        plamo: fakePlamo(source =>
+          source === 'Search platform rebuilt'
+            ? '検索基盤の刷新'
+            : '訳文'.repeat(100),
+        ),
+        summarize: async (title, text) => `${title}/${text.slice(0, 4)}`,
+        embed: async () => [0.5],
+        now: () => 1_800_000_000_000,
+      },
+      {
+        budgetMs: 60_000,
+        leaseLimit: 10,
+        articleConcurrency: 1,
+        translateDays: 14,
+        summaryDays: 7,
+        maxEntries: 100,
+      },
+      () => {},
+    )
+
+    expect(worker.completed.get(1)?.summary).toBe('検索基盤の刷新/訳文訳文')
+  })
+
+  it('要約を生成した記事は生成の有無と所要時間を記録する', async () => {
+    const reports: ArticleReport[] = []
+    let clock = 1_800_000_000_000
+    const worker = fakeWorker([
+      [
+        {
+          id: EntryId.parse(1),
+          url: null,
+          title: '検索基盤の刷新',
+          feed_title: 'Blog',
+          published_at: 1_800_000_000_000,
+          content_html: `<p>${'検索基盤を刷新した。'.repeat(20)}</p>`,
+        },
+      ],
+    ])
+
+    await run(
+      {
+        api: worker.api,
+        fullText: noFullText,
+        plamo: fakePlamo(source => `やく:${source}`),
+        summarize: async () => {
+          clock += 1500
+          return '検索基盤を刷新して応答時間を半分に短縮した。'
+        },
+        embed: async () => [0.5],
+        now: () => clock,
+      },
+      {
+        budgetMs: 60_000,
+        leaseLimit: 10,
+        articleConcurrency: 1,
+        translateDays: 14,
+        summaryDays: 7,
+        maxEntries: 100,
+      },
+      report => reports.push(report),
+    )
+
+    expect(reports[0]).toMatchObject({
+      summarized: true,
+      ms: { summarize: 1500 },
+    })
+  })
+
+  it('要約の対象期間より古い記事は要約を生成しない', async () => {
+    const worker = fakeWorker([
+      [
+        {
+          id: EntryId.parse(1),
+          url: null,
+          title: '検索基盤の刷新',
+          feed_title: 'Blog',
+          published_at: 1_800_000_000_000 - 7 * 24 * 60 * 60 * 1000 - 1,
+          content_html: `<p>${'検索基盤を刷新した。'.repeat(20)}</p>`,
+        },
+      ],
+    ])
+
+    await run(
+      {
+        api: worker.api,
+        fullText: noFullText,
+        plamo: fakePlamo(source => `やく:${source}`),
+        summarize: async title => `${title}の要約`,
+        embed: async () => [0.5],
+        now: () => 1_800_000_000_000,
+      },
+      {
+        budgetMs: 60_000,
+        leaseLimit: 10,
+        articleConcurrency: 1,
+        translateDays: 14,
+        summaryDays: 7,
+        maxEntries: 100,
+      },
+      () => {},
+    )
+
+    expect(worker.completed.get(1)?.summary).toBeUndefined()
+  })
+
+  it('本文が 200 文字に満たない記事は要約を生成しない', async () => {
+    const worker = fakeWorker([
+      [
+        {
+          id: EntryId.parse(1),
+          url: null,
+          title: '検索基盤の刷新',
+          feed_title: 'Blog',
+          published_at: 1_800_000_000_000,
+          content_html: `<p>${'あ'.repeat(199)}</p>`,
+        },
+      ],
+    ])
+
+    await run(
+      {
+        api: worker.api,
+        fullText: noFullText,
+        plamo: fakePlamo(source => `やく:${source}`),
+        summarize: async title => `${title}の要約`,
+        embed: async () => [0.5],
+        now: () => 1_800_000_000_000,
+      },
+      {
+        budgetMs: 60_000,
+        leaseLimit: 10,
+        articleConcurrency: 1,
+        translateDays: 14,
+        summaryDays: 7,
+        maxEntries: 100,
+      },
+      () => {},
+    )
+
+    expect(worker.completed.get(1)?.summary).toBeUndefined()
+  })
+
+  it('要約の生成に失敗しても記事を完了し、失敗の内容を記録する', async () => {
+    const reports: ArticleReport[] = []
+    const worker = fakeWorker([
+      [
+        {
+          id: EntryId.parse(1),
+          url: null,
+          title: '検索基盤の刷新',
+          feed_title: 'Blog',
+          published_at: 1_800_000_000_000,
+          content_html: `<p>${'検索基盤を刷新した。'.repeat(20)}</p>`,
+        },
+      ],
+    ])
+
+    await run(
+      {
+        api: worker.api,
+        fullText: noFullText,
+        plamo: fakePlamo(source => `やく:${source}`),
+        summarize: async () => {
+          throw new Error('llama-server 500')
+        },
+        embed: async () => [0.5],
+        now: () => 1_800_000_000_000,
+      },
+      {
+        budgetMs: 60_000,
+        leaseLimit: 10,
+        articleConcurrency: 1,
+        translateDays: 14,
+        summaryDays: 7,
+        maxEntries: 100,
+      },
+      report => reports.push(report),
+    )
+
+    expect([...worker.completed.keys()]).toEqual([1])
+    expect(worker.failed.size).toBe(0)
+    expect(reports[0]).toMatchObject({
+      summarized: false,
+      summaryError: 'llama-server 500',
+    })
   })
 
   it('処理件数の上限に達すると記事のリースを停止する', async () => {
@@ -392,6 +650,7 @@ describe('加工の実行 run', () => {
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
         embed: async () => [0.5],
+        summarize: async () => null,
         now: () => 1_800_000_000_000,
       },
       {
@@ -399,6 +658,7 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
+        summaryDays: 7,
         maxEntries: 1,
       },
       () => {},

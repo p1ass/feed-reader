@@ -45,6 +45,7 @@ function mergeStatements(db: D1Database, loser: EntryId, survivor: EntryId) {
   lang = coalesce(l.lang, s.lang),
   title_ja = coalesce(l.title_ja, s.title_ja),
   content_ja_html = coalesce(l.content_ja_html, s.content_ja_html),
+  summary = coalesce(l.summary, s.summary),
   enrich_state = l.enrich_state,
   enrich_attempts = l.enrich_attempts,
   lease_until = l.lease_until,
@@ -61,6 +62,7 @@ WHERE s.id = ?1 AND l.id = ?2 AND l.enrich_state = 'done' AND s.enrich_state != 
   lang = coalesce(s.lang, l.lang),
   title_ja = coalesce(s.title_ja, l.title_ja),
   content_ja_html = coalesce(s.content_ja_html, l.content_ja_html),
+  summary = coalesce(s.summary, l.summary),
   created_at = min(s.created_at, l.created_at),
   preview_version = 0
 FROM entries AS l

@@ -50,6 +50,20 @@ function addEntry(
 }
 
 describe('GET /entries で記事一覧を返す', () => {
+  it('要約のない記事は本文から導出した抜粋を表示する', async () => {
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0);
+      INSERT INTO entries (id, feed_id, guid, excerpt, created_at) VALUES (1, 10, 'g1', '本文の冒頭', 0);
+    `)
+
+    const result = await page(
+      readerRoutes(() => 10_000),
+      'view=all',
+    )
+
+    expect(result.entries[0]?.excerpt).toBe('本文の冒頭')
+  })
+
   it('公開日時の新しい順に並べ、公開日時のない記事は到着時刻で並べる', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",

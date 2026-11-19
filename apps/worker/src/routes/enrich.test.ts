@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { d1, migratedSqlite } from '../testing/d1.ts'
 import { enrichRoutes } from './enrich.ts'
+import { readerRoutes } from './reader.ts'
 
 function call(sqlite: DatabaseSync, path: string, body?: unknown) {
   return enrichRoutes.request(
@@ -244,6 +245,79 @@ describe('加工用 API /api/enrich', () => {
       excerpt: '日本語の本文',
       thumbnail_url: 'https://a.example/posts/img/fig1.png',
       preview_version: 1,
+    })
+  })
+
+  it('完了の報告の要約を一覧の抜粋として表示する', async () => {
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0);
+      INSERT INTO entries (id, feed_id, guid, title, content_html, created_at, enrich_state, lease_until) VALUES
+        (2, 1, 'g2', 'Post 2', '<p>こんにちは、筆者です。</p>', 0, 'leased', 1800001800000);
+    `)
+
+    await call(sqlite, '/2/complete', {
+      lang: 'ja',
+      summary: '新しい検索基盤により応答時間が半分に短縮された。',
+      embedding: [0.25, ...new Array(255).fill(0)],
+    })
+
+    const res = await readerRoutes().request('/entries?view=all', undefined, {
+      DB: d1(sqlite),
+    })
+    expect(await res.json()).toMatchObject({
+      entries: [
+        { id: 2, excerpt: '新しい検索基盤により応答時間が半分に短縮された。' },
+      ],
+    })
+  })
+
+  it('絵文字を含む 120 文字の要約を拒否せずに保存する', async () => {
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0);
+      INSERT INTO entries (id, feed_id, guid, title, created_at, enrich_state, lease_until) VALUES
+        (2, 1, 'g2', 'Post 2', 0, 'leased', 1800001800000);
+    `)
+
+    const res = await call(sqlite, '/2/complete', {
+      lang: 'ja',
+      summary: '🎉'.repeat(120),
+      embedding: [0.25, ...new Array(255).fill(0)],
+    })
+
+    expect(await res.json()).toEqual({ state: 'done' })
+  })
+
+  it('再加工の報告に全文と訳文と要約がなければ既存の値を保持し、抜粋も既存の訳文から作成する', async () => {
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0);
+      INSERT INTO entries (id, feed_id, guid, title, content_html, fulltext_html, title_ja, content_ja_html, summary, created_at, enrich_state, lease_until) VALUES
+        (2, 1, 'g2', 'Post 2', '<p>Feed body</p>', '<p>Full body</p>', '投稿', '<p>既存の訳文</p>', '既存の要約', 0, 'leased', 1800001800000);
+    `)
+
+    await call(sqlite, '/2/complete', {
+      fulltext_html: null,
+      lang: 'en',
+      title_ja: null,
+      content_ja_html: null,
+      summary: null,
+      embedding: [0.25, ...new Array(255).fill(0)],
+    })
+
+    expect(
+      sqlite
+        .prepare(
+          'SELECT fulltext_html, title_ja, content_ja_html, summary, excerpt FROM entries WHERE id = 2',
+        )
+        .get(),
+    ).toEqual({
+      fulltext_html: '<p>Full body</p>',
+      title_ja: '投稿',
+      content_ja_html: '<p>既存の訳文</p>',
+      summary: '既存の要約',
+      excerpt: '既存の訳文',
     })
   })
 

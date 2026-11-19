@@ -38,6 +38,7 @@ export const CompleteRequest = z.object({
   lang: EnrichLang,
   title_ja: z.string().nullish(),
   content_ja_html: z.string().nullish(),
+  summary: z.string().max(120).nullish(),
   embedding: z.array(z.number()).length(EMBEDDING_DIMS),
 })
 export type CompleteRequest = z.infer<typeof CompleteRequest>
