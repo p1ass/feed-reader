@@ -8,7 +8,13 @@
     }
   },
   "files": {
-    "includes": ["**", "!**/.wrangler", "!**/dist", "!data"]
+    "includes": [
+      "**",
+      "!**/.wrangler",
+      "!**/dist",
+      "!data",
+      "!!.claude/worktrees"
+    ]
   },
   "linter": {
     "enabled": true,
