@@ -125,8 +125,13 @@ export function useSetEntryState() {
 export function useMarkViewRead() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ view, olderThan }: { view: View; olderThan: number }) =>
-      api.markRead(view, olderThan),
+    mutationFn: ({
+      view,
+      olderThan,
+    }: {
+      view: View
+      olderThan: number | undefined
+    }) => api.markRead(view, olderThan ?? Date.now()),
     onSuccess: () => client.invalidateQueries(),
   })
 }

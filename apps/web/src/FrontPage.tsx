@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react'
 import { FeedIcon } from './FeedIcon.tsx'
 import { useKeys } from './keys.ts'
 import { Link } from './Link.tsx'
-import type { Route } from './route.ts'
+import { type Route, useRoute } from './route.ts'
 import { clockTime, dayLabel, useNow } from './time.ts'
 
 export type FrontLayout = { size: number; headlines: number }
@@ -67,7 +67,6 @@ function Story({
 export function FrontPage({
   edition,
   active,
-  route,
   view,
   headlines,
   canGoBack,
@@ -76,13 +75,13 @@ export function FrontPage({
 }: {
   edition: Edition
   active: boolean
-  route: Route
   view: View
   headlines: number
   canGoBack: boolean
   onNext: () => void
   onBack: () => void
 }) {
+  const route = useRoute()
   useKeys(
     {
       space: onNext,

@@ -1,13 +1,12 @@
 import type { EntryId } from '@feed-reader/shared'
 import { displayTitle, type View, viewPath } from '@feed-reader/shared/reader'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Deck } from './Deck.tsx'
 import { FrontPage, frontLayouts } from './FrontPage.tsx'
 import { useKeys } from './keys.ts'
 import { markPassedRead, useSetEntryState } from './queries.ts'
-import type { Route } from './route.ts'
 import {
   type DecisionKind,
   editionSessions,
@@ -72,6 +71,7 @@ function EndScreen({
   onUndo: (() => void) | null
 }) {
   useKeys(onUndo ? { arrowleft: onUndo, z: onUndo } : {}, active)
+  const [finishedAt] = useState(() => Date.now())
   const count = (kind: DecisionKind) =>
     session.decisions.filter(d => d.kind === kind).length
   const decided = new Set(session.decisions.map(d => d.id))
@@ -83,7 +83,7 @@ function EndScreen({
         <h2>すべて確認しました</h2>
         <p>
           {session.entries.length}件を{' '}
-          {formatDuration(Date.now() - session.startedAt)}で読み終えました。
+          {formatDuration(finishedAt - session.startedAt)}で読み終えました。
         </p>
         <dl className="edition-tally">
           <div>
@@ -133,12 +133,10 @@ function EndScreen({
 function FrontPages({
   session,
   active,
-  route,
   view,
 }: {
   session: Session
   active: boolean
-  route: Route
   view: View
 }) {
   const wide = useIsWide()
@@ -178,7 +176,6 @@ function FrontPages({
     <FrontPage
       edition={{ ...edition.data, stories }}
       active={active}
-      route={route}
       view={view}
       headlines={layout.headlines}
       canGoBack={session.page > 0}
@@ -190,12 +187,10 @@ function FrontPages({
 
 export function EditionView({
   view,
-  route,
   active,
   onOpen,
 }: {
   view: View
-  route: Route
   active: boolean
   onOpen: (id: EntryId) => void
 }) {
@@ -309,12 +304,7 @@ export function EditionView({
             onOpen={() => onOpen(card.id)}
           />
         ) : (
-          <FrontPages
-            session={session}
-            active={active}
-            route={route}
-            view={view}
-          />
+          <FrontPages session={session} active={active} view={view} />
         )}
       </div>
     </div>

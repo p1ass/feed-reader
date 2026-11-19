@@ -4,15 +4,10 @@ import { useQuery } from '@tanstack/react-query'
 import { FeedIcon } from './FeedIcon.tsx'
 import { Link } from './Link.tsx'
 import { similarQuery } from './queries.ts'
-import type { Route } from './route.ts'
+import { useRoute } from './route.ts'
 
-function RelatedList({
-  route,
-  entries,
-}: {
-  route: Route
-  entries: EntrySummary[]
-}) {
+function RelatedList({ entries }: { entries: EntrySummary[] }) {
+  const route = useRoute()
   return (
     <ul className="related-list">
       {entries.map(entry => (
@@ -35,13 +30,7 @@ function RelatedList({
   )
 }
 
-export function Related({
-  route,
-  entryId,
-}: {
-  route: Route
-  entryId: EntryId
-}) {
+export function Related({ entryId }: { entryId: EntryId }) {
   const { data } = useQuery(similarQuery(entryId))
   if (!data || (data.related.length === 0 && data.duplicates.length === 0))
     return null
@@ -50,13 +39,13 @@ export function Related({
       {data.duplicates.length > 0 && (
         <section>
           <h2 className="related-heading">同じ話題</h2>
-          <RelatedList route={route} entries={data.duplicates} />
+          <RelatedList entries={data.duplicates} />
         </section>
       )}
       {data.related.length > 0 && (
         <section>
           <h2 className="related-heading">関連記事</h2>
-          <RelatedList route={route} entries={data.related} />
+          <RelatedList entries={data.related} />
         </section>
       )}
     </aside>
