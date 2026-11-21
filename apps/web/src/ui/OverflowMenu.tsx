@@ -1,9 +1,11 @@
 import {
+  type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
   type ToggleEvent,
   useId,
 } from 'react'
+import { openedByKeyboard } from './keys.ts'
 
 export type MenuItem = {
   label: string
@@ -30,8 +32,24 @@ function onMenuKey(e: KeyboardEvent<HTMLDivElement>) {
   target.focus()
 }
 
-function focusFirstItem(e: ToggleEvent<HTMLDivElement>) {
-  if (e.newState === 'open') menuItems(e.currentTarget)[0]?.focus()
+function enterOnKeyboardOpen(e: ToggleEvent<HTMLDivElement>) {
+  if (e.newState === 'open' && openedByKeyboard())
+    menuItems(e.currentTarget)[0]?.focus()
+}
+
+function enterOnArrowDown(e: KeyboardEvent<HTMLButtonElement>) {
+  if (e.key !== 'ArrowDown') return
+  e.preventDefault()
+  const menu = e.currentTarget.nextElementSibling
+  if (!(menu instanceof HTMLElement)) return
+  if (menu.matches(':popover-open')) menuItems(menu)[0]?.focus()
+  else e.currentTarget.click()
+}
+
+function closeOnFocusLeave(e: FocusEvent<HTMLDivElement>) {
+  const next = e.relatedTarget
+  if (next instanceof Node && !e.currentTarget.contains(next))
+    e.currentTarget.hidePopover()
 }
 
 export function OverflowMenu({
@@ -48,6 +66,7 @@ export function OverflowMenu({
         type="button"
         className="tool icon-tool"
         popoverTarget={id}
+        onKeyDown={enterOnArrowDown}
         aria-haspopup="menu"
         aria-label="その他の操作"
         title="その他の操作"
@@ -65,7 +84,8 @@ export function OverflowMenu({
         role="menu"
         aria-label="その他の操作"
         onKeyDown={onMenuKey}
-        onToggle={focusFirstItem}
+        onToggle={enterOnKeyboardOpen}
+        onBlur={closeOnFocusLeave}
       >
         {items.map(item => (
           <button

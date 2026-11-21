@@ -109,6 +109,31 @@ describe('記事の共有', () => {
     ).toBeTruthy()
   })
 
+  it('クリップボードへの書き込みが拒否されると、コピーできなかったことを表示する', async () => {
+    openArticle({
+      url: 'https://example.com/posts/1',
+      titleJa: '入門',
+    })
+    const user = userEvent.setup()
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
+      new DOMException('denied', 'NotAllowedError'),
+    )
+    const actions = within(
+      await screen.findByRole('region', { name: '記事の操作' }),
+    )
+
+    await user.click(
+      actions.getByRole('button', { name: 'リンクをコピー', hidden: true }),
+    )
+
+    expect(
+      await actions.findByRole('button', {
+        name: 'コピーできませんでした',
+        hidden: true,
+      }),
+    ).toBeTruthy()
+  })
+
   it('端末の共有機能があれば、共有ボタンで日本語のタイトルと元記事の URL を渡す', async () => {
     const shared: ShareData[] = []
     vi.stubGlobal(
