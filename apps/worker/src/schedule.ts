@@ -7,8 +7,14 @@ export type FetchOutcome =
       feed: ParsedFeed
       etag: string | null
       lastModified: string | null
+      movedTo: string | null
     }
-  | { kind: 'not-modified'; etag: string | null; lastModified: string | null }
+  | {
+      kind: 'not-modified'
+      etag: string | null
+      lastModified: string | null
+      movedTo: string | null
+    }
   | { kind: 'http-error'; status: number; retryAfterSec: number | null }
   | { kind: 'network-error'; message: string }
   | { kind: 'parse-error'; message: string }
