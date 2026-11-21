@@ -15,7 +15,7 @@ function request(path: string, init?: RequestInit) {
   return monitoringRoutes(() => NOW).request(path, init, { DB: d1(sqlite) })
 }
 
-describe('死活監視 GET /health', () => {
+describe('ヘルスチェック GET /health', () => {
   it('20 分以内に巡回がエラーなく完了していれば 200 を返す', async () => {
     sqlite.exec(
       "INSERT INTO app_state (key, value) VALUES ('last_cron_at', 1799998860000), ('last_cron_error', NULL)",
