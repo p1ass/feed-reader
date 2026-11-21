@@ -10,6 +10,7 @@
     "./enrich": "./src/enrich.ts",
     "./reader": "./src/reader.ts",
     "./search": "./src/search.ts",
+    "./status": "./src/status.ts",
     "./tracking": "./src/tracking.ts",
     "./subscriptions": "./src/subscriptions.ts"
   },

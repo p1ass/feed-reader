@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { entryUpsert } from './poll.ts'
-import { migratedSqlite } from './testing/d1.ts'
+import { DueFeed, entryUpsert, saveOutcome } from './poll.ts'
+import { d1, migratedSqlite } from './testing/d1.ts'
 
 function run(
   db: DatabaseSync,
@@ -493,5 +493,57 @@ describe('複数のフィードから届く同じ記事の重複排除 entryUpse
       { feed_id: 1, title: 'A の記事' },
       { feed_id: 2, title: 'B の記事' },
     ])
+  })
+})
+
+describe('取得結果の保存 saveOutcome', () => {
+  it('変更なしの応答も取得の成功として最後に取得できた時刻を更新する', async () => {
+    const db = migratedSqlite()
+    db.exec(
+      "INSERT INTO feeds (id, url, title, last_success_at, created_at) VALUES (1, 'https://a.example/feed', 'A', 1000, 0)",
+    )
+
+    await saveOutcome(
+      d1(db),
+      DueFeed.parse({
+        id: 1,
+        url: 'https://a.example/feed',
+        etag: '"v1"',
+        last_modified: null,
+        interval_sec: 3600,
+        error_count: 0,
+      }),
+      { kind: 'not-modified', etag: '"v1"', lastModified: null },
+      9000,
+    )
+
+    expect(
+      db.prepare('SELECT last_success_at FROM feeds WHERE id = 1').get(),
+    ).toEqual({ last_success_at: 9000 })
+  })
+
+  it('取得に失敗しても最後に取得できた時刻は変えない', async () => {
+    const db = migratedSqlite()
+    db.exec(
+      "INSERT INTO feeds (id, url, title, last_success_at, created_at) VALUES (1, 'https://a.example/feed', 'A', 1000, 0)",
+    )
+
+    await saveOutcome(
+      d1(db),
+      DueFeed.parse({
+        id: 1,
+        url: 'https://a.example/feed',
+        etag: null,
+        last_modified: null,
+        interval_sec: 3600,
+        error_count: 0,
+      }),
+      { kind: 'network-error', message: 'timeout' },
+      9000,
+    )
+
+    expect(
+      db.prepare('SELECT last_success_at FROM feeds WHERE id = 1').get(),
+    ).toEqual({ last_success_at: 1000 })
   })
 })
