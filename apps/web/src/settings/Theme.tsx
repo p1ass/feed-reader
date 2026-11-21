@@ -1,6 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { storeTheme, type Theme } from './store.ts'
+import {
+  parseTheme,
+  storeTheme,
+  subscribeStoredTheme,
+  type Theme,
+} from './store.ts'
 
 const themes = [
   { value: 'system', label: 'システム' },
@@ -8,12 +13,7 @@ const themes = [
   { value: 'dark', label: 'ダーク' },
 ] as const satisfies readonly { value: Theme; label: string }[]
 
-function storedTheme(): Theme {
-  const theme = document.documentElement.dataset.theme
-  return theme === 'light' || theme === 'dark' ? theme : 'system'
-}
-
-function applyTheme(theme: Theme) {
+function showTheme(theme: Theme) {
   const root = document.documentElement
   if (theme === 'system') delete root.dataset.theme
   else root.dataset.theme = theme
@@ -31,15 +31,25 @@ function applyTheme(theme: Theme) {
           ? 'all'
           : 'not all'
   }
-  storeTheme(theme)
 }
 
 export function ThemeSwitch() {
-  const [theme, setTheme] = useState(storedTheme)
+  const [theme, setTheme] = useState(() =>
+    parseTheme(document.documentElement.dataset.theme),
+  )
+  useEffect(
+    () =>
+      subscribeStoredTheme(next => {
+        setTheme(next)
+        showTheme(next)
+      }),
+    [],
+  )
   const choose = (next: Theme) => {
     const update = () => {
       flushSync(() => setTheme(next))
-      applyTheme(next)
+      showTheme(next)
+      storeTheme(next)
     }
     if (
       !document.startViewTransition ||
