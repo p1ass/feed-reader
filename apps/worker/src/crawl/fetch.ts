@@ -1,4 +1,9 @@
-import { isAllowed, parseRobots, type Robots } from '@feed-reader/shared/robots'
+import {
+  fetchRobots,
+  isAllowed,
+  productToken,
+  type RobotsLookup,
+} from '@feed-reader/shared/robots'
 import { readCapped } from '../response.ts'
 import {
   type FetchOutcome,
@@ -10,44 +15,24 @@ import { type ParsedFeed, parseFeed } from './parse.ts'
 export type Crawler = {
   userAgent: string
   productToken: string
-  robots: (origin: string) => Promise<Robots | 'unreachable'>
+  robots: (origin: string) => Promise<RobotsLookup>
 }
 
 const TIMEOUT_MS = 20_000
 const ROBOTS_TTL_MS = 24 * 60 * 60 * 1000
 
 export function createCrawler(userAgent: string): Crawler {
-  const cache = new Map<
-    string,
-    { at: number; robots: Promise<Robots | 'unreachable'> }
-  >()
+  const cache = new Map<string, { at: number; robots: Promise<RobotsLookup> }>()
   return {
     userAgent,
-    productToken: userAgent.split('/')[0] ?? userAgent,
+    productToken: productToken(userAgent),
     robots(origin) {
       const hit = cache.get(origin)
       if (hit && Date.now() - hit.at < ROBOTS_TTL_MS) return hit.robots
-      const robots = fetchRobots(origin, userAgent)
+      const robots = fetchRobots(origin, userAgent, TIMEOUT_MS)
       cache.set(origin, { at: Date.now(), robots })
       return robots
     },
-  }
-}
-
-async function fetchRobots(
-  origin: string,
-  userAgent: string,
-): Promise<Robots | 'unreachable'> {
-  try {
-    const res = await fetch(`${origin}/robots.txt`, {
-      headers: { 'User-Agent': userAgent },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-    if (res.ok) return parseRobots(await res.text())
-    if (res.status >= 400 && res.status < 500) return []
-    return 'unreachable'
-  } catch {
-    return 'unreachable'
   }
 }
 
