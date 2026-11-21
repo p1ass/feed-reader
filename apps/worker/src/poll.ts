@@ -100,7 +100,7 @@ export async function saveOutcome(
     }),
     db
       .prepare(
-        'UPDATE feeds SET etag = ?, last_modified = ?, interval_sec = ?, error_count = ?, last_error = ?, last_fetch_status = ?, last_fetched_at = ?, next_fetch_at = ?, site_url = coalesce(site_url, ?) WHERE id = ?',
+        'UPDATE feeds SET etag = ?, last_modified = ?, interval_sec = ?, error_count = ?, last_error = ?, last_fetch_status = ?, last_fetched_at = ?, last_success_at = coalesce(?, last_success_at), next_fetch_at = ?, site_url = coalesce(site_url, ?) WHERE id = ?',
       )
       .bind(
         next.etag,
@@ -110,6 +110,7 @@ export async function saveOutcome(
         next.lastError,
         next.status,
         now,
+        outcome.kind === 'ok' || outcome.kind === 'not-modified' ? now : null,
         next.nextFetchAt,
         siteUrl,
         feed.id,

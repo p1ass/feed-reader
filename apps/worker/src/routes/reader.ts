@@ -16,6 +16,7 @@ import {
 } from '@feed-reader/shared/reader'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
+import { FeedHealthRow, HEALTH_COLUMNS } from '../feed-health.ts'
 
 type Env = { Bindings: { DB: D1Database } }
 
@@ -27,6 +28,7 @@ const asBool = {
 export const SummaryRow = EntrySummary.extend(asBool)
 const DetailRow = EntryDetail.extend(asBool)
 const StateRow = EntryState.extend(asBool)
+const FeedFields = FeedNode.omit({ health: true })
 
 export function viewFilter(view: View): { sql: string; params: unknown[] } {
   switch (view.kind) {
@@ -79,7 +81,7 @@ export function readerRoutes(now: () => number = Date.now) {
         'SELECT id, name, position FROM folders ORDER BY position, name',
       ),
       db.prepare(
-        `SELECT f.id, f.folder_id, f.title, f.site_url, f.last_fetch_status, f.last_error,
+        `SELECT f.id, f.folder_id, f.title, f.site_url, ${HEALTH_COLUMNS},
           (SELECT count(*) FROM entries e LEFT JOIN entry_states s ON s.entry_id = e.id
             WHERE e.feed_id = f.id AND s.read_at IS NULL) AS unread
         FROM feeds f ORDER BY f.title COLLATE NOCASE`,
@@ -88,7 +90,10 @@ export function readerRoutes(now: () => number = Date.now) {
         'SELECT count(starred_at) AS starred, count(liked_at) AS liked FROM entry_states',
       ),
     ])
-    const feedNodes = FeedNode.array().parse(feeds?.results)
+    const feedNodes: FeedNode[] = (feeds?.results ?? []).map(row => ({
+      ...FeedFields.parse(row),
+      health: FeedHealthRow.parse(row),
+    }))
     const tree: FolderTree = {
       folders: Folder.array()
         .parse(folders?.results)

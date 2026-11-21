@@ -53,13 +53,17 @@ pending --lease--> leased --complete--> done
 - `ETag` と `Last-Modified` で条件付き GET をする。`Retry-After` と失敗回数に応じたバックオフに従う。
 - 間隔は直近の公開ペースから 15 分から 6 時間の範囲で決定する。
 - User-Agent でクローラーを明示し、robots.txt を遵守する。
+- cron は巡回、重複排除のバックフィル、抜粋のバックフィルを独立した段階として順に実行する。ある段階が例外を投げてもログに出力して次の段階へ進み、最後に完了時刻と各段階のエラーを `app_state` に記録する。
 
 ## データ
 
 ```
 folders(id, name UNIQUE, position)
 feeds(id, folder_id, url UNIQUE, title, site_url, is_aggregator,
-      etag, last_modified, next_fetch_at, interval_sec, error_count, last_error, created_at)
+      etag, last_modified, next_fetch_at, interval_sec, error_count, last_error,
+      last_fetch_status, last_fetched_at,
+      last_success_at,     -- 最後に ok か not-modified で取得できた時刻
+      created_at)
 entries(id, feed_id, guid, url, title, author, published_at,
         canonical_url,       -- 重複の判定に使う正規化済みの URL。NULL 以外は一意
         canonical_version,   -- canonical_url を導出した規則の版
@@ -73,6 +77,7 @@ entries(id, feed_id, guid, url, title, author, published_at,
 entry_states(entry_id PRIMARY KEY, read_at, starred_at, liked_at)
 read_events(id, entry_id, kind, value, at)   -- open / dwell_ms / click / like / dislike
 entries_fts(title, body)                      -- FTS5 trigram
+app_state(key PRIMARY KEY, value)             -- last_cron_at / last_cron_error
 ```
 
 表示する本文は `content_ja_html ?? fulltext_html ?? content_html` の優先順で選択する。
@@ -201,6 +206,44 @@ deploy は migration を適用してから Worker を更新する。その間に
 ベクトル検索は Vectorize を使わず、Worker が entry_embeddings を全件読み込んで内積を計算する。ベクトルは正規化済みなので内積がコサイン類似度になる。D1 は BLOB を数値の配列で返して遅いので、`hex(vec)` で受け取って復号する。ローカルの wrangler dev で 3 万件に増やしたコピーを計測すると、ハイブリッド検索の応答は 290〜610ms だった。1 秒に近づいたら Vectorize か Worker 内のキャッシュを検討する。
 
 検索はキーワードの結果を先に表示し、ブラウザでモデルを読み込み終えたらハイブリッドの結果に差し替える。モデル (約 130MB) は検索欄にフォーカスしたとき (`/` で開いたときを含む) か、検索語を含む URL を開いたときに Web Worker で読み込み、ブラウザのキャッシュに保存する。類似記事はその記事自身のベクトルで上位 5 件を表示し、類似度 0.95 以上は「同じ話題」として別枠で表示する。
+
+## 監視と不調の表示
+
+利用者は 1 人なので、壊れたことを知らせる先はいつも見ているサイドバーにする。画面を開かない間に cron が止まった場合は、GitHub Actions の失敗通知のメールで知らせる。
+
+### cron の死活
+
+cron は毎回の最後に `app_state` の `last_cron_at` と `last_cron_error` を書き込む。`last_cron_error` はすべての段階が成功すれば NULL で、失敗した段階があれば `段階名: メッセージ` を改行で連結した値になる。
+
+`GET /api/health` は Access の対象外で、`{ ok, lastCronAt }` を返す。最後の cron の完了から 20 分 (`CRON_STALE_MS`) を超えたとき、エラーが記録されているとき、まだ一度も記録がないときは `ok: false` と HTTP 503 を返す。cron は 5 分おきなので、20 分は 3 回続けて完了しなかったことを意味する。
+
+監視専用の schedule は追加しない。Actions の実行時間に上限があるので、2 時間おきに実行している enrich のワークフローの最後に `/api/health` を確認するステップを置く。`if: always()` なので加工が失敗しても実行し、加工の後に置くので加工を妨げない。200 以外ならジョブを失敗させ、GitHub が所有者へメールで知らせる。
+
+### 稼働状況と加工の再試行
+
+`GET /api/status` は `{ lastCronAt, lastCronError, enrich: { pending, failed } }` を返す。`POST /api/status/enrich/retry` は `failed` の記事を `pending` に戻し、`enrich_attempts` を 0 にする。次の enricher の実行で再びリースされる。どちらも Access で保護する。`/api/enrich/` 以下は enricher のトークンで認証するために Access の対象外なので、この 2 つはそこに置かない。
+
+Worker のログは `wrangler.toml` の `[observability]` で保存し、cron の各段階のログとエラーをダッシュボードで確認できる。
+
+### 不調なフィード
+
+`GET /api/tree` はフィードごとに `health` を返す。`{ kind: 'ok' }` か、`{ kind: 'failing', status, errorCount, lastError, lastSuccessAt }` の判別共用体である。一時的な失敗で知らせないよう、連続の失敗が 3 回 (`FAILING_ERROR_COUNT`) に達したときだけ不調とする。robots.txt で禁止されたフィードは待っても直らないので、1 回目から不調とする。成功か変更なしの応答で `error_count` は 0 に戻る。
+
+`POST /api/feeds/:id/refetch` は cron を待たずにそのフィードを取得する。cron と同じ `fetchFeed` と `saveOutcome` を使い、保存した後の `health` を返す。
+
+サイドバーは不調なフィードの行に印を付け、理由を「フィードを取得できません (HTTP 410)」「サイトに接続できません」「フィードの形式を読み取れません」「robots.txt で取得が禁止されています」のような平易な言葉で添える。折りたたんだフォルダは、中に不調なフィードがあればフォルダの行に印を付ける。
+
+### サイドバーの知らせと確認のダイアログ
+
+不調なフィード、加工に失敗した記事、止まったかエラーを記録した cron のどれかがあると、サイドバーの下端の「フィードを追加」の上に控えめな 1 行を表示する。文言は重い順に「巡回が止まっています」「巡回でエラーが発生しました」「不調なフィード N 件」「翻訳・要約に失敗した記事 N 件」の 1 つにする。何もなければ行ごと表示しない。
+
+行を押すと「確認が必要な項目」のダイアログを開き、該当するものをすべて並べる。
+
+- cron は、止まっていれば最後に完了した時刻を、エラーなら記録したメッセージを表示する。画面からできる操作はないので、操作は置かない。
+- 不調なフィードは、アイコン、タイトル、理由、最後に取得できてからの期間 (「3 日前から取得できていません」) を表示し、「再取得」と「購読解除」を置く。再取得は応答の `health` をすぐサイドバーの一覧へ反映し、取得できれば行に「取得できました」と表示する。行はダイアログを閉じるまで残すので、操作中に行の位置は変わらない。購読解除はフィードの画面と同じ確認のダイアログを使い、そのフィードを表示していたときだけ「すべて」へ移動する。
+- 加工に失敗した記事は件数と「再試行」を置き、再試行すると次の加工で処理する件数を表示する。
+
+ダイアログは開いた時点の項目を保持するので、すべて解消してサイドバーの行が消えても、閉じるまで結果を確認できる。
 
 ## 実装の順序
 

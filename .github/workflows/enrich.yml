@@ -140,7 +140,7 @@ jobs:
           pnpm exec wrangler d1 migrations apply DB --local
           pnpm exec wrangler d1 execute DB --local --yes --file ../enricher/e2e/fixture.sql
           nohup pnpm exec wrangler dev --local --port 8787 > "$RUNNER_TEMP/wrangler.log" 2>&1 &
-          for i in $(seq 60); do curl -sf localhost:8787/api/health && break; sleep 1; done
+          for i in $(seq 60); do curl -s -o /dev/null localhost:8787/api/health && break; sleep 1; done
           curl -sSf -H "Authorization: Bearer $token" localhost:8787/api/enrich/pending-count
           echo "WORKER_URL=http://127.0.0.1:8787" >> "$GITHUB_ENV"
           echo "ENRICH_TOKEN=$token" >> "$GITHUB_ENV"
@@ -166,3 +166,20 @@ jobs:
           pnpm exec wrangler d1 execute DB --local --command \
             "SELECT count(*) AS embeddings, min(dims), max(dims) FROM entry_embeddings"
           tail -n 30 "$RUNNER_TEMP/llama.log"
+
+      - name: Check the Worker's health
+        if: always() && env.E2E != 'true'
+        env:
+          WORKER_URL: ${{ secrets.WORKER_URL }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          status=$(curl -sS --max-time 30 -o health.json -w '%{http_code}' \
+            -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+            -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+            "$WORKER_URL/api/health") || true
+          if [ "$status" != 200 ]; then
+            echo "::error::/api/health returned HTTP $status: $(head -c 200 health.json 2>/dev/null)"
+            exit 1
+          fi
+          cat health.json
