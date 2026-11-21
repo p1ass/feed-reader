@@ -1,6 +1,6 @@
 # feed-reader
 
-設計は `docs/design.md` にある。
+設計は `docs/design.md`、概念の用語集は `docs/domain.md`、コードの構成と差分を受け入れる基準は `docs/guidelines.md` にある。コードを書く前に `docs/guidelines.md` を読み、3 原則（特例ではなく表現の変更、仕様の概念と一致する名前と型、1 つの概念のパッケージに収まる変更）に従う。
 
 ## 日本語の語の選び方
 
