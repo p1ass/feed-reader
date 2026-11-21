@@ -1,11 +1,11 @@
-import './boot.ts'
+import './ui/boot.ts'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
-import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { prefetchStartup, queryClient } from './queries.ts'
-import { parseRoute } from './route.ts'
+import { parseRoute } from './route/navigation.ts'
+import { ErrorBoundary } from './ui/ErrorBoundary.tsx'
 import './styles.css'
 
 prefetchStartup(parseRoute(new URL(location.href)))

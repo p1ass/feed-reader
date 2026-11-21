@@ -6,12 +6,9 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { EditionView } from './Edition.tsx'
-import { EntryList } from './EntryList.tsx'
-import { startEmbedder, useEmbedder } from './embedder.ts'
-import { MainHeader } from './Header.tsx'
-import { useKeys } from './keys.ts'
-import { NoticeRegion } from './Notice.tsx'
+import { EditionView } from './digest/Edition.tsx'
+import { EntryList } from './entries/EntryList.tsx'
+import { Sheet } from './entries/Sheet.tsx'
 import {
   hybridSearchQuery,
   keywordSearchQuery,
@@ -21,6 +18,7 @@ import {
   treeQuery,
   useMarkViewRead,
 } from './queries.ts'
+import { MainHeader } from './route/MainHeader.tsx'
 import {
   closeEntry,
   navigate,
@@ -28,16 +26,18 @@ import {
   showsList,
   tracksUnread,
   useRoute,
-} from './route.ts'
+} from './route/navigation.ts'
+import { startEmbedder, useEmbedder } from './search/embedder.ts'
 import {
   pickResults,
   SEARCH_INPUT_ID,
   SearchField,
   searchStatus,
-} from './Search.tsx'
-import { Sheet } from './Sheet.tsx'
-import { Sidebar, SidebarGlyph, viewTitle } from './Sidebar.tsx'
+} from './search/SearchField.tsx'
 import { useIsWide, useSidebarOpen } from './storage.ts'
+import { Sidebar, SidebarGlyph, viewTitle } from './subscriptions/Sidebar.tsx'
+import { useKeys } from './ui/keys.ts'
+import { NoticeRegion } from './ui/Notice.tsx'
 
 const allView: View = { kind: 'all' }
 const REFRESH_AFTER_HIDDEN_MS = 3 * 60_000
