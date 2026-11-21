@@ -126,7 +126,7 @@ export const DISPLAYED_BODY_SQL = 'coalesce(e.content_ja_html, e.fulltext_html, 
 | `html.ts` | HTML の文字列から属性、文字参照、テキスト、URL を抽出する |
 | `xml.ts` | フィードと OPML の XML の解析 |
 | `response.ts` | 上限付きの応答の本文の読み込み |
-| `testing/` | テストだけが使う D1 の実装 |
+| `testing/` | テストと `scripts/` のスクリプトが使う、SQLite による D1 の実装 |
 
 ### packages/shared
 
