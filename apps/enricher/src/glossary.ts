@@ -1,4 +1,5 @@
-import { extractBlocks, parseFragment } from './blocks.ts'
+import { parseFragment } from './html.ts'
+import { extractBlocks } from './translation.ts'
 
 const WORD = /[A-Za-z][A-Za-z0-9]*(?:[-.][A-Za-z0-9]+)*/g
 

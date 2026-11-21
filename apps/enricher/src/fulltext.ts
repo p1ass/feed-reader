@@ -1,7 +1,12 @@
-import { isAllowed, parseRobots, type Robots } from '@feed-reader/shared/robots'
+import {
+  fetchRobots,
+  isAllowed,
+  productToken,
+  type RobotsLookup,
+} from '@feed-reader/shared/robots'
 import { Readability } from '@mozilla/readability'
 import { parseHTML } from 'linkedom'
-import { htmlToText } from './blocks.ts'
+import { htmlToText } from './html.ts'
 
 const TIMEOUT_MS = 20_000
 const MAX_BYTES = 5_000_000
@@ -12,20 +17,14 @@ export type FullTextOutcome =
   | { kind: 'skipped'; reason: string }
 
 export function createPageFetcher(userAgent: string) {
-  const productToken = userAgent.split('/')[0] ?? userAgent
-  const robotsCache = new Map<string, Promise<Robots | 'unreachable'>>()
+  const token = productToken(userAgent)
+  const robotsCache = new Map<string, Promise<RobotsLookup>>()
   const hostQueue = new Map<string, Promise<unknown>>()
 
   const robots = (origin: string) => {
     let hit = robotsCache.get(origin)
     if (!hit) {
-      hit = get(`${origin}/robots.txt`).then(
-        async res => {
-          if (res.ok) return parseRobots(await res.text())
-          return res.status >= 400 && res.status < 500 ? [] : 'unreachable'
-        },
-        () => 'unreachable' as const,
-      )
+      hit = fetchRobots(origin, userAgent, TIMEOUT_MS)
       robotsCache.set(origin, hit)
     }
     return hit
@@ -66,7 +65,7 @@ export function createPageFetcher(userAgent: string) {
       if (rules === 'unreachable') {
         return { kind: 'skipped', reason: 'robots.txt unreachable' }
       }
-      if (!isAllowed(rules, productToken, url.pathname + url.search)) {
+      if (!isAllowed(rules, token, url.pathname + url.search)) {
         return { kind: 'skipped', reason: 'robots.txt disallows' }
       }
       try {

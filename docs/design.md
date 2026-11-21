@@ -160,7 +160,7 @@ deploy は migration を適用してから Worker を更新する。その間に
 
 ## 読書モード
 
-メイン領域は 2 つのモードを持ち、サイドバーで選択したビュー (すべて、フォルダ、フィード、保存済み、いいね) が両方の範囲になる。モードは URL の `?mode=edition` で表す。指定のないビューの URL は一覧で開き、履歴を戻ったときに別のモードへ変わらないようにする。トップの URL だけ `localStorage` に記憶した最後のモードで開く。
+メイン領域は 2 つのモードを持ち、サイドバーで選択したビュー (すべて、フォルダ、フィード、保存済み、いいね) が両方の範囲になる。モードは URL の `?mode=digest` で表す。指定のないビューの URL は一覧で開き、履歴を戻ったときに別のモードへ変わらないようにする。トップの URL だけ `localStorage` に記憶した最後のモードで開く。
 
 ### 一覧
 
@@ -185,7 +185,7 @@ deploy は migration を適用してから Worker を更新する。その間に
 
 ### 一面の編成
 
-`POST /api/edition` は `{ ids, size, headlines }` を受け取り、`ids` のうち未読の先頭 `size` 件を編成して配置順に返す。先頭が主記事、`headlines` 件目までが見出しの枠である。
+`POST /api/front-page` は `{ ids, size, headlines }` を受け取り、`ids` のうち未読の先頭 `size` 件を編成して配置順に返す。先頭が主記事、`headlines` 件目までが見出しの枠である。
 
 関心のスコアは記事の埋め込みと関心のシグナルの類似度から求める。シグナルは埋め込みを持つ記事のうち、いいね (重み 1.0)、保存 (0.85)、2 回以上開いたか合計 3 秒以上読んだ記事 (0.7) で、新しい順に最大 500 件を使う。記事ごとに `重み × コサイン類似度` の最大値を取り、ページの中で 0〜1 に正規化する。
 
@@ -230,7 +230,7 @@ Worker のログは `wrangler.toml` の `[observability]` で保存し、cron �
 
 ### 不調なフィード
 
-`GET /api/tree` はフィードごとに `health` を返す。`{ kind: 'ok' }` か、`{ kind: 'failing', status, errorCount, lastError, lastSuccessAt }` の判別共用体である。一時的な失敗で知らせないよう、連続の失敗が 3 回 (`FAILING_ERROR_COUNT`) に達したときだけ不調とする。robots.txt で禁止されたフィードは待っても直らないので、1 回目から不調とする。成功か変更なしの応答で `error_count` は 0 に戻る。
+`GET /api/tree` はフィードごとに `health` を返す。`{ kind: 'ok' }` か、`{ kind: 'failing', status, errorCount, lastError, lastSuccessAt }` の判別共用体である。不調とみなす連続の失敗回数は失敗の種類ごとに `apps/worker/src/crawl/model.ts` の `FAILING_AFTER` で決め、一時的な失敗で知らせないよう通常は 3 回とする。robots.txt で禁止されたフィードは待っても直らないので、1 回目から不調とする。成功か変更なしの応答で `error_count` は 0 に戻る。
 
 `POST /api/feeds/:id/refetch` は cron を待たずにそのフィードを取得する。cron と同じ `fetchFeed` と `saveOutcome` を使い、保存した後の `health` を返す。
 

@@ -8,8 +8,8 @@
   },
   "scripts": {
     "test": "vitest run",
-    "lint": "biome check . && eslint --max-warnings=0 apps/web/src",
-    "lint:fix": "biome check --fix . && eslint --fix --max-warnings=0 apps/web/src",
+    "lint": "biome check . && eslint --max-warnings=0 apps/web/src apps/worker/src",
+    "lint:fix": "biome check --fix . && eslint --fix --max-warnings=0 apps/web/src apps/worker/src",
     "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {
