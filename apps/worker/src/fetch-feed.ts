@@ -57,38 +57,80 @@ export const FEED_ACCEPT =
 
 export const MAX_BODY_BYTES = 10 * 1024 * 1024
 
+export const MAX_REDIRECTS = 5
+const REDIRECTS = new Set([301, 302, 303, 307, 308])
+const PERMANENT_REDIRECTS = new Set([301, 308])
+
 export type CrawlResult =
   | { kind: 'robots-disallowed' }
   | { kind: 'network-error'; message: string }
-  | { kind: 'response'; res: Response; body: Uint8Array }
+  | {
+      kind: 'response'
+      res: Response
+      body: Uint8Array
+      url: string
+      movedTo: string | null
+    }
 
 export async function crawl(
   url: URL,
   headers: Headers,
   crawler: Crawler,
 ): Promise<CrawlResult> {
-  const robots = await crawler.robots(url.origin)
-  if (robots === 'unreachable') {
-    return {
-      kind: 'network-error',
-      message: `robots.txt unreachable at ${url.origin}`,
-    }
-  }
-  if (!isAllowed(robots, crawler.productToken, url.pathname + url.search)) {
-    return { kind: 'robots-disallowed' }
-  }
   headers.set('User-Agent', crawler.userAgent)
-  try {
-    const res = await fetch(url, {
-      headers,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-    return { kind: 'response', res, body: await readCapped(res) }
-  } catch (e) {
-    return {
-      kind: 'network-error',
-      message: e instanceof Error ? e.message : String(e),
+  let current = url
+  let permanent = true
+  for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
+    const robots = await crawler.robots(current.origin)
+    if (robots === 'unreachable') {
+      return {
+        kind: 'network-error',
+        message: `robots.txt unreachable at ${current.origin}`,
+      }
     }
+    if (
+      !isAllowed(
+        robots,
+        crawler.productToken,
+        current.pathname + current.search,
+      )
+    ) {
+      return { kind: 'robots-disallowed' }
+    }
+    try {
+      const res = await fetch(current, {
+        headers,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      })
+      const location = res.headers.get('Location')
+      if (
+        REDIRECTS.has(res.status) &&
+        location !== null &&
+        URL.canParse(location, current)
+      ) {
+        await res.body?.cancel()
+        permanent &&= PERMANENT_REDIRECTS.has(res.status)
+        current = new URL(location, current)
+        continue
+      }
+      return {
+        kind: 'response',
+        res,
+        body: await readCapped(res),
+        url: current.href,
+        movedTo: permanent && hops > 0 ? current.href : null,
+      }
+    } catch (e) {
+      return {
+        kind: 'network-error',
+        message: e instanceof Error ? e.message : String(e),
+      }
+    }
+  }
+  return {
+    kind: 'network-error',
+    message: `more than ${MAX_REDIRECTS} redirects from ${url.href}`,
   }
 }
 
@@ -124,11 +166,12 @@ export async function fetchFeed(
   if (result.kind !== 'response') return result
   const { res, body } = result
 
-  const validators = {
+  const fetched = {
     etag: res.headers.get('ETag'),
     lastModified: res.headers.get('Last-Modified'),
+    movedTo: result.movedTo,
   }
-  if (res.status === 304) return { kind: 'not-modified', ...validators }
+  if (res.status === 304) return { kind: 'not-modified', ...fetched }
   if (!res.ok) {
     return {
       kind: 'http-error',
@@ -138,7 +181,7 @@ export async function fetchFeed(
   }
   const parsed = parseFeed(decodeBody(body, res.headers.get('Content-Type')))
   if (!parsed.ok) return { kind: 'parse-error', message: parsed.message }
-  const base = res.url || target.url
+  const base = result.url
   const feed = {
     ...parsed.feed,
     siteUrl: absoluteUrl(parsed.feed.siteUrl, base),
@@ -147,7 +190,7 @@ export async function fetchFeed(
       url: absoluteUrl(entry.url, base),
     })),
   }
-  return { kind: 'ok', feed, ...validators }
+  return { kind: 'ok', feed, ...fetched }
 }
 
 function absoluteUrl(url: string | null, base: string) {
