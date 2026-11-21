@@ -1,7 +1,9 @@
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import { FeedId, FolderId } from './index.ts'
 
-export const FolderName = z.string().trim().min(1).max(100)
+export const FolderName = z
+  .string()
+  .check(z.trim(), z.minLength(1), z.maxLength(100))
 
 export const FolderChoice = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('none') }),
@@ -12,8 +14,8 @@ export type FolderChoice = z.infer<typeof FolderChoice>
 
 export const FeedCandidate = z.object({
   url: z.string(),
-  title: z.string().nullable(),
-  subscribed: FeedId.nullable(),
+  title: z.nullable(z.string()),
+  subscribed: z.nullable(FeedId),
 })
 export type FeedCandidate = z.infer<typeof FeedCandidate>
 
@@ -35,7 +37,7 @@ export const Discovery = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('feed'), feed: FeedCandidate }),
   z.object({
     kind: z.literal('candidates'),
-    candidates: z.array(FeedCandidate).min(2),
+    candidates: z.array(FeedCandidate).check(z.minLength(2)),
   }),
   ...failures,
 ])
@@ -66,8 +68,8 @@ export const FeedSettings = z.object({
   id: FeedId,
   title: z.string(),
   url: z.string(),
-  folder_id: FolderId.nullable(),
-  entry_count: z.number().int(),
+  folder_id: z.nullable(FolderId),
+  entry_count: z.int(),
 })
 export type FeedSettings = z.infer<typeof FeedSettings>
 
@@ -75,7 +77,7 @@ export const MoveFeedRequest = z.object({ folder: FolderChoice })
 export type MoveFeedRequest = z.infer<typeof MoveFeedRequest>
 
 export const UnsubscribeResult = z.object({
-  removed_entries: z.number().int(),
+  removed_entries: z.int(),
 })
 export type UnsubscribeResult = z.infer<typeof UnsubscribeResult>
 

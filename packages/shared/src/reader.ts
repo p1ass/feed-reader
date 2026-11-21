@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import { EntryId, FeedId, FolderId } from './index.ts'
 
 export type View =
@@ -29,14 +29,21 @@ export function viewPath(view: View): string {
     : view.kind
 }
 
-export const ViewParam = z.string().transform((s, ctx) => {
-  const view = parseView(s)
-  if (!view) {
-    ctx.addIssue({ code: 'custom', message: `unknown view: ${s}` })
-    return z.NEVER
-  }
-  return view
-})
+export const ViewParam = z.pipe(
+  z.string(),
+  z.transform((s, ctx) => {
+    const view = parseView(s)
+    if (!view) {
+      ctx.issues.push({
+        code: 'custom',
+        message: `unknown view: ${s}`,
+        input: s,
+      })
+      return z.NEVER
+    }
+    return view
+  }),
+)
 
 export const SortOrder = z.enum(['newest', 'oldest'])
 export type SortOrder = z.infer<typeof SortOrder>
@@ -48,7 +55,7 @@ const cursorPrefix = { newest: 'n', oldest: 'o' } as const satisfies Record<
 
 export const Cursor = z
   .string()
-  .regex(/^[no]-?\d+\.\d+$/)
+  .check(z.regex(/^[no]-?\d+\.\d+$/))
   .brand<'Cursor'>()
 export type Cursor = z.infer<typeof Cursor>
 
@@ -69,45 +76,49 @@ export function decodeCursor(cursor: Cursor) {
   } as const
 }
 
+const UnreadParam = z.pipe(
+  z._default(z.enum(['0', '1']), '0'),
+  z.transform(v => v === '1'),
+)
+
 export const EntryListQuery = z
   .object({
     view: ViewParam,
-    unread: z
-      .enum(['0', '1'])
-      .default('0')
-      .transform(v => v === '1'),
-    sort: SortOrder.default('newest'),
-    cursor: Cursor.optional(),
-    limit: z.coerce.number().int().min(1).max(100).default(50),
+    unread: UnreadParam,
+    sort: z._default(SortOrder, 'newest'),
+    cursor: z.optional(Cursor),
+    limit: z._default(
+      z.pipe(z.coerce.number(), z.int().check(z.minimum(1), z.maximum(100))),
+      50,
+    ),
   })
-  .refine(q => !q.cursor || decodeCursor(q.cursor).sort === q.sort, {
-    message: 'cursor belongs to the other sort order',
-    path: ['cursor'],
-  })
+  .check(
+    z.refine(q => !q.cursor || decodeCursor(q.cursor).sort === q.sort, {
+      message: 'cursor belongs to the other sort order',
+      path: ['cursor'],
+    }),
+  )
 export type EntryListQuery = z.infer<typeof EntryListQuery>
 
 export const NewEntryCountQuery = z.object({
   view: ViewParam,
-  unread: z
-    .enum(['0', '1'])
-    .default('0')
-    .transform(v => v === '1'),
-  since: z.coerce.number().int(),
+  unread: UnreadParam,
+  since: z.pipe(z.coerce.number(), z.int()),
 })
 
-export const NewEntryCount = z.object({ count: z.number().int() })
+export const NewEntryCount = z.object({ count: z.int() })
 export type NewEntryCount = z.infer<typeof NewEntryCount>
 
 export const EntrySummary = z.object({
   id: EntryId,
   feed_id: FeedId,
   feed_title: z.string(),
-  url: z.string().nullable(),
-  title: z.string().nullable(),
-  title_ja: z.string().nullable(),
-  excerpt: z.string().nullable(),
-  thumbnail_url: z.string().nullable(),
-  sort_at: z.number().int(),
+  url: z.nullable(z.string()),
+  title: z.nullable(z.string()),
+  title_ja: z.nullable(z.string()),
+  excerpt: z.nullable(z.string()),
+  thumbnail_url: z.nullable(z.string()),
+  sort_at: z.int(),
   read: z.boolean(),
   starred: z.boolean(),
   liked: z.boolean(),
@@ -116,17 +127,17 @@ export type EntrySummary = z.infer<typeof EntrySummary>
 
 export const EntryPage = z.object({
   entries: z.array(EntrySummary),
-  next: Cursor.nullable(),
-  as_of: z.number().int(),
+  next: z.nullable(Cursor),
+  as_of: z.int(),
 })
 export type EntryPage = z.infer<typeof EntryPage>
 
-export const EntryDetail = EntrySummary.extend({
-  author: z.string().nullable(),
-  site_url: z.string().nullable(),
-  content_html: z.string().nullable(),
-  fulltext_html: z.string().nullable(),
-  content_ja_html: z.string().nullable(),
+export const EntryDetail = z.extend(EntrySummary, {
+  author: z.nullable(z.string()),
+  site_url: z.nullable(z.string()),
+  content_html: z.nullable(z.string()),
+  fulltext_html: z.nullable(z.string()),
+  content_ja_html: z.nullable(z.string()),
 })
 export type EntryDetail = z.infer<typeof EntryDetail>
 
@@ -156,14 +167,18 @@ export function displayBody(entry: EntryDetail, rendition: Rendition) {
 
 export const EntryStatePatch = z
   .object({
-    read: z.boolean().optional(),
-    starred: z.boolean().optional(),
-    liked: z.boolean().optional(),
+    read: z.optional(z.boolean()),
+    starred: z.optional(z.boolean()),
+    liked: z.optional(z.boolean()),
   })
-  .refine(
-    p =>
-      p.read !== undefined || p.starred !== undefined || p.liked !== undefined,
-    { message: 'read, starred or liked is required' },
+  .check(
+    z.refine(
+      p =>
+        p.read !== undefined ||
+        p.starred !== undefined ||
+        p.liked !== undefined,
+      { message: 'read, starred or liked is required' },
+    ),
   )
 export type EntryStatePatch = z.infer<typeof EntryStatePatch>
 
@@ -176,16 +191,16 @@ export type EntryState = z.infer<typeof EntryState>
 
 export const MarkReadRequest = z.object({
   view: ViewParam,
-  older_than: z.number().int(),
+  older_than: z.int(),
 })
 export type MarkReadRequest = z.input<typeof MarkReadRequest>
 
 export const MarkEntriesReadRequest = z.object({
-  ids: z.array(EntryId).min(1).max(200),
+  ids: z.array(EntryId).check(z.minLength(1), z.maxLength(200)),
 })
 export type MarkEntriesReadRequest = z.infer<typeof MarkEntriesReadRequest>
 
-export const MarkReadResult = z.object({ marked: z.number().int() })
+export const MarkReadResult = z.object({ marked: z.int() })
 
 export const FailingStatus = z.enum([
   'http-error',
@@ -200,19 +215,19 @@ export const FeedHealth = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('failing'),
     status: FailingStatus,
-    errorCount: z.number().int(),
-    lastError: z.string().nullable(),
-    lastSuccessAt: z.number().int().nullable(),
+    errorCount: z.int(),
+    lastError: z.nullable(z.string()),
+    lastSuccessAt: z.nullable(z.int()),
   }),
 ])
 export type FeedHealth = z.infer<typeof FeedHealth>
 
 export const FeedNode = z.object({
   id: FeedId,
-  folder_id: FolderId.nullable(),
+  folder_id: z.nullable(FolderId),
   title: z.string(),
-  site_url: z.string().nullable(),
-  unread: z.number().int(),
+  site_url: z.nullable(z.string()),
+  unread: z.int(),
   health: FeedHealth,
 })
 export type FeedNode = z.infer<typeof FeedNode>
@@ -220,7 +235,7 @@ export type FeedNode = z.infer<typeof FeedNode>
 export const FolderNode = z.object({
   id: FolderId,
   name: z.string(),
-  unread: z.number().int(),
+  unread: z.int(),
   feeds: z.array(FeedNode),
 })
 export type FolderNode = z.infer<typeof FolderNode>
@@ -228,9 +243,9 @@ export type FolderNode = z.infer<typeof FolderNode>
 export const FolderTree = z.object({
   folders: z.array(FolderNode),
   unfiled: z.array(FeedNode),
-  unread: z.number().int(),
-  starred: z.number().int(),
-  liked: z.number().int(),
+  unread: z.int(),
+  starred: z.int(),
+  liked: z.int(),
 })
 export type FolderTree = z.infer<typeof FolderTree>
 
@@ -239,10 +254,12 @@ export const ReadEvent = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('dwell_ms'),
     entry_id: EntryId,
-    value: z.number().int().positive(),
+    value: z.int().check(z.positive()),
   }),
   z.object({ kind: z.literal('click'), entry_id: EntryId }),
 ])
 export type ReadEvent = z.infer<typeof ReadEvent>
 
-export const ReadEventBatch = z.array(ReadEvent).min(1).max(100)
+export const ReadEventBatch = z
+  .array(ReadEvent)
+  .check(z.minLength(1), z.maxLength(100))
