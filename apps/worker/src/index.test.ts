@@ -29,7 +29,7 @@ describe('Worker の認証の境界', () => {
     ).toEqual({ enrich_state: 'failed', enrich_attempts: 5 })
   })
 
-  it('死活監視は Access のトークンがなくても巡回の状態を返す', async () => {
+  it('ヘルスチェックは Access のトークンがなくても巡回の状態を返す', async () => {
     const res = await worker.fetch(
       new Request('https://reader.example/api/health'),
       {
