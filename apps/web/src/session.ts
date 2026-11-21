@@ -5,7 +5,7 @@ import {
   EntrySummary,
 } from '@feed-reader/shared/reader'
 import { useSyncExternalStore } from 'react'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 const decisionKinds = ['skip', 'save', 'like'] as const
 export type DecisionKind = (typeof decisionKinds)[number]
@@ -13,18 +13,18 @@ export type DecisionKind = (typeof decisionKinds)[number]
 const Decision = z.object({
   id: EntryId,
   kind: z.enum(decisionKinds),
-  prior: EntryState.partial(),
+  prior: z.partial(EntryState),
 })
 export type Decision = z.infer<typeof Decision>
 
 const Session = z.object({
   view: z.string(),
-  size: z.number().int(),
-  startedAt: z.number().int(),
-  entries: EntrySummary.array(),
-  decisions: Decision.array(),
-  flipped: EntryId.array(),
-  page: z.number().int(),
+  size: z.int(),
+  startedAt: z.int(),
+  entries: z.array(EntrySummary),
+  decisions: z.array(Decision),
+  flipped: z.array(EntryId),
+  page: z.int(),
 })
 export type Session = z.infer<typeof Session>
 

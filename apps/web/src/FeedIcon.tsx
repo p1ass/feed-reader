@@ -15,6 +15,8 @@ export function FeedIcon({ feedId, title }: { feedId: FeedId; title: string }) {
         <img
           src={`/api/feeds/${feedId}/icon`}
           alt=""
+          loading="lazy"
+          decoding="async"
           onError={() => setFailed(true)}
         />
       )}

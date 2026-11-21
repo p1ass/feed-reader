@@ -24,6 +24,7 @@ import {
 import { api } from './api.ts'
 import { embedQuery } from './embedder.ts'
 import { notifyRetry } from './Notice.tsx'
+import { type Route, showsList, tracksUnread } from './route.ts'
 import { editionSessions } from './session.ts'
 
 export const queryClient = new QueryClient({
@@ -76,6 +77,22 @@ export function reloadFromFirstPage(
       },
   )
   return client.refetchQueries({ queryKey, exact: true })
+}
+
+const allView: View = { kind: 'all' }
+
+export const listQuery = (route: Route) => {
+  const view = route.view ?? allView
+  return {
+    ...entriesQuery(view, route.unread && tracksUnread(view), route.sort),
+    enabled: showsList(route, view) && route.q === '',
+  }
+}
+
+export function prefetchStartup(route: Route) {
+  void queryClient.prefetchQuery(treeQuery)
+  const list = listQuery(route)
+  if (list.enabled) void queryClient.prefetchInfiniteQuery(list)
 }
 
 export const entryQuery = (id: EntryId) =>

@@ -36,6 +36,15 @@ type DocumentWithSanitizer = typeof Document & {
 
 let domPurify: Promise<typeof import('dompurify').default> | undefined
 
+const loadDomPurify = () => {
+  domPurify ??= import('dompurify').then(m => m.default)
+  return domPurify
+}
+
+export function preloadSanitizer() {
+  if (!(Document as DocumentWithSanitizer).parseHTML) void loadDomPurify()
+}
+
 async function parseSanitized(html: string): Promise<Document> {
   const native = (Document as DocumentWithSanitizer).parseHTML
   if (native) {
@@ -46,8 +55,7 @@ async function parseSanitized(html: string): Promise<Document> {
       },
     })
   }
-  domPurify ??= import('dompurify').then(m => m.default)
-  const purify = await domPurify
+  const purify = await loadDomPurify()
   const clean = purify.sanitize(html, {
     FORBID_TAGS: [...blockedElements, ...foreignElements.map(e => e.name)],
     FORBID_ATTR: blockedAttributes,

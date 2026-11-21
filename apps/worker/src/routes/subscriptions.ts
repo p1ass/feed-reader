@@ -211,7 +211,7 @@ export function subscriptionRoutes(
     ])
     const row = results.at(-1)?.results[0]
     if (!row) return c.json({ error: 'not found' }, 404)
-    return c.json(z.object({ folder_id: FolderId.nullable() }).parse(row))
+    return c.json(z.object({ folder_id: z.nullable(FolderId) }).parse(row))
   })
 
   app.post('/feeds/:id/refetch', async c => {

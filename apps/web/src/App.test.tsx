@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
@@ -72,6 +72,22 @@ function renderApp() {
 }
 
 describe('記事のシート', () => {
+  it('行を押し始めた時点で本文を取得しておき、離した瞬間に読み込み中を挟まず記事を表示する', async () => {
+    const sent = stubApi([summary(101, 'First post')])
+    history.replaceState(null, '', '/all')
+    renderApp()
+    const row = await screen.findByRole('link', { name: /First post/ })
+
+    fireEvent.pointerDown(row)
+    await waitFor(() =>
+      expect(sent.map(r => r.path)).toContain('/api/entries/101'),
+    )
+    await act(async () => {})
+    fireEvent.click(row)
+
+    expect(screen.queryByRole('heading', { name: 'First post' })).not.toBe(null)
+  })
+
   it('Esc で閉じると URL が一覧に戻り、開いていた記事の行にフォーカスが戻る', async () => {
     stubApi([summary(101, 'First post'), summary(102, 'Second post')])
     history.replaceState(null, '', '/all')
