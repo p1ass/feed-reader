@@ -230,7 +230,7 @@ Worker のログは `wrangler.toml` の `[observability]` で保存し、cron �
 
 ### 不調なフィード
 
-`GET /api/tree` はフィードごとに `health` を返す。`{ kind: 'ok' }` か、`{ kind: 'failing', status, errorCount, lastError, lastSuccessAt }` の判別共用体である。一時的な失敗で知らせないよう、連続の失敗が 3 回 (`FAILING_ERROR_COUNT`) に達したときだけ不調とする。robots.txt で禁止されたフィードは待っても直らないので、1 回目から不調とする。成功か変更なしの応答で `error_count` は 0 に戻る。
+`GET /api/tree` はフィードごとに `health` を返す。`{ kind: 'ok' }` か、`{ kind: 'failing', status, errorCount, lastError, lastSuccessAt }` の判別共用体である。不調とみなす連続の失敗回数は失敗の種類ごとに `apps/worker/src/crawl/model.ts` の `FAILING_AFTER` で決め、一時的な失敗で知らせないよう通常は 3 回とする。robots.txt で禁止されたフィードは待っても直らないので、1 回目から不調とする。成功か変更なしの応答で `error_count` は 0 に戻る。
 
 `POST /api/feeds/:id/refetch` は cron を待たずにそのフィードを取得する。cron と同じ `fetchFeed` と `saveOutcome` を使い、保存した後の `health` を返す。
 

@@ -88,15 +88,16 @@ worker/routes/enrich.ts translated ?? fulltext ?? row.content_html
 worker/poll.ts          content_ja_html IS NULL AND fulltext_html IS NULL
 ```
 
-良い例: 規則を `entries/model.ts` に TypeScript の関数と SQL の式の組で置き、ほかの概念はそれを参照する。
+良い例: TypeScript の規則は Worker と web が共有するので `packages/shared/src/entries.ts` に、SQL の式は `apps/worker/src/entries/model.ts` に 1 つずつ置き、ほかの概念はそれを参照する。
 
 ```ts
-export const DISPLAYED_BODY_SQL =
-  'coalesce(e.content_ja_html, e.fulltext_html, e.content_html)'
-
-export function displayedBody(body: EntryBodies): string | null {
-  return body.content_ja_html ?? body.fulltext_html ?? body.content_html
+// packages/shared/src/entries.ts
+export function displayedBody(entry: EntryBodies, rendition: Rendition = 'translated') {
+  return (rendition === 'translated' ? entry.content_ja_html : null) ?? entry.fulltext_html ?? entry.content_html
 }
+
+// apps/worker/src/entries/model.ts
+export const DISPLAYED_BODY_SQL = 'coalesce(e.content_ja_html, e.fulltext_html, e.content_html)'
 ```
 
 ## 概念のパッケージと固定のモジュール名
@@ -108,12 +109,12 @@ export function displayedBody(body: EntryBodies): string | null {
 | モジュール | 置くもの | ほかの概念からの参照 |
 | --- | --- | --- |
 | `model.ts` | 型、定数、純粋な規則の関数。I/O をしない。規則そのものを表す SQL の式もここに置く | 可 |
-| `service.ts` | ほかの概念と cron に公開する操作。D1 や fetch を引数で受け取る | 可 |
+| `service.ts` | ほかの概念と cron に公開する操作。D1 や fetch を引数で受け取る。`d1.ts` の関数をそのまま公開するときは re-export だけを書く | 可 |
 | `d1.ts` | D1 の SQL と行のスキーマ | 不可 |
-| `routes.ts` | Hono のルート。入力の検証と応答の組み立てだけをし、判断は `model.ts` と `service.ts` に任せる | 不可（`index.ts` だけが参照する） |
+| `routes.ts` | Hono のルート。入力の検証と応答の組み立てだけをし、判断は `model.ts` と `service.ts` に任せる | 不可（`api.ts` だけが参照する） |
 | その他 | 概念の中だけで使う実装（`crawl/parse.ts` など）。名前は概念の語にする | 不可 |
 
-`index.ts` はルートと cron を組み立てる入口で、各概念の `routes.ts` を参照してよい。`cron.ts` は各概念の `service.ts` が公開する段階を順に実行する。
+`api.ts` は各概念の `routes.ts` を 1 つの Hono のアプリに組み立てる。テストで複数の概念にまたがる振る舞いを確かめるときも `apiRoutes` を通す。`index.ts` は `api.ts` に認証を付けて公開し、cron を起動する入口である。`cron.ts` は各概念の `service.ts` が公開する段階を順に実行し、結果を監視の概念に記録する。
 
 基盤のモジュールは、概念ではなく扱う技術の名前にする。現在は次のものがある。
 
@@ -121,7 +122,8 @@ export function displayedBody(body: EntryBodies): string | null {
 | --- | --- |
 | `access.ts` | Cloudflare Access の認証 |
 | `request.ts` | リクエストの本文とパラメーターの検証 |
-| `html.ts` | HTML の文字列から属性、文字参照、テキストを取り出す |
+| `html.ts` | HTML の文字列から属性、文字参照、テキスト、URL を取り出す |
+| `xml.ts` | フィードと OPML の XML の解析 |
 | `response.ts` | 上限付きの応答の本文の読み込み |
 | `testing/` | テストだけが使う D1 の実装 |
 
@@ -177,7 +179,7 @@ Worker、web、enricher の間の API の定義と、複数のアプリで同じ
 
 ### SQL
 
-- SQL は概念の `d1.ts` に置く。ほかの概念のテーブルを読み書きする必要があれば、その概念の `service.ts` に関数を追加して呼ぶ。
+- SQL は概念の `d1.ts` に置く。ほかの概念のテーブルを読み書きする必要があれば、その概念の `service.ts` に関数を追加して呼ぶ。1 つの `db.batch` に含める書き込みは、各概念の関数が `D1PreparedStatement` を返し、呼び出し側がまとめる（重複排除の統合が `entry-states/service.ts` の `moveEntryStates` を使う例）。
 - 規則そのものを表す SQL の式（表示する本文の選択、ビューの条件）は `model.ts` に置き、TypeScript の同じ規則と並べる。
 - 書き込みは、読み込んだ後に状態が変わっても安全なように条件付きの `UPDATE` か `ON CONFLICT` で書く。
 

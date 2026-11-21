@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { enrichRoutes } from './routes/enrich.ts'
+import { enrichRoutes } from './enrich/routes.ts'
 import { d1 } from './testing/d1.ts'
 
 function migration(file: string) {
@@ -28,7 +28,7 @@ describe('migration 0007 の要約の導入', () => {
 
     sqlite.exec(migration('0007_entry_summary.sql'))
 
-    const res = await enrichRoutes.request(
+    const res = await enrichRoutes().request(
       '/lease',
       {
         method: 'POST',
