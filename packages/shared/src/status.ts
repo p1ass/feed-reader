@@ -23,6 +23,17 @@ export function cronState(record: CronRecord, now: number): CronState {
   return { kind: 'ok' }
 }
 
+export const AppStatus = CronRecord.extend({
+  enrich: z.object({
+    pending: z.number().int(),
+    failed: z.number().int(),
+  }),
+})
+export type AppStatus = z.infer<typeof AppStatus>
+
+export const RetryEnrichResult = z.object({ retried: z.number().int() })
+export type RetryEnrichResult = z.infer<typeof RetryEnrichResult>
+
 export const Health = z.object({
   ok: z.boolean(),
   lastCronAt: z.number().int().nullable(),

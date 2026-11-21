@@ -206,11 +206,17 @@ cron は毎回の最後に `app_state` の `last_cron_at` と `last_cron_error` 
 
 監視専用の schedule は追加しない。Actions の実行時間に上限があるので、2 時間おきに実行している enrich のワークフローの最後に `/api/health` を確認するステップを置く。`if: always()` なので加工が失敗しても実行し、加工の後に置くので加工を妨げない。200 以外ならジョブを失敗させ、GitHub が所有者へメールで知らせる。
 
+### 稼働状況と加工の再試行
+
+`GET /api/status` は `{ lastCronAt, lastCronError, enrich: { pending, failed } }` を返す。`POST /api/status/enrich/retry` は `failed` の記事を `pending` に戻し、`enrich_attempts` を 0 にする。次の enricher の実行で再びリースされる。どちらも Access で保護する。`/api/enrich/` 以下は enricher のトークンで認証するために Access の対象外なので、この 2 つはそこに置かない。
+
 Worker のログは `wrangler.toml` の `[observability]` で保存し、cron の各段階のログとエラーをダッシュボードで確認できる。
 
 ### 不調なフィード
 
 `GET /api/tree` はフィードごとに `health` を返す。`{ kind: 'ok' }` か、`{ kind: 'failing', status, errorCount, lastError, lastSuccessAt }` の判別共用体である。一時的な失敗で知らせないよう、連続の失敗が 3 回 (`FAILING_ERROR_COUNT`) に達したときだけ不調とする。robots.txt で禁止されたフィードは待っても直らないので、1 回目から不調とする。成功か変更なしの応答で `error_count` は 0 に戻る。
+
+`POST /api/feeds/:id/refetch` は cron を待たずにそのフィードを取得する。cron と同じ `fetchFeed` と `saveOutcome` を使い、保存した後の `health` を返す。
 
 サイドバーは不調なフィードの行に印を付け、理由を「フィードを取得できません (HTTP 410)」「サイトに接続できません」「フィードの形式を読み取れません」「robots.txt で取得が禁止されています」のような平易な言葉で添える。折りたたんだフォルダは、中に不調なフィードがあればフォルダの行に印を付ける。
 

@@ -1,4 +1,5 @@
 import { FeedId, FolderId } from '@feed-reader/shared'
+import type { FeedHealth } from '@feed-reader/shared/reader'
 import {
   DiscoverRequest,
   type Discovery,
@@ -15,6 +16,7 @@ import {
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import { discover, type Found, failureOf, parseHttpUrl } from '../discover.ts'
+import { FeedHealthRow, HEALTH_COLUMNS } from '../feed-health.ts'
 import type { Crawler } from '../fetch-feed.ts'
 import { fetchFeed } from '../fetch-feed.ts'
 import { DueFeed, saveOutcome } from '../poll.ts'
@@ -210,6 +212,32 @@ export function subscriptionRoutes(
     const row = results.at(-1)?.results[0]
     if (!row) return c.json({ error: 'not found' }, 404)
     return c.json(z.object({ folder_id: FolderId.nullable() }).parse(row))
+  })
+
+  app.post('/feeds/:id/refetch', async c => {
+    const id = param(c, FeedIdParam, 'id')
+    if (id instanceof Response) return id
+    const db = c.env.DB
+    const row = await db
+      .prepare(
+        'SELECT id, url, etag, last_modified, interval_sec, error_count FROM feeds WHERE id = ?',
+      )
+      .bind(id)
+      .first()
+    if (!row) return c.json({ error: 'not found' }, 404)
+    const feed = DueFeed.parse(row)
+    const outcome = await fetchFeed(
+      { url: feed.url, etag: feed.etag, lastModified: feed.last_modified },
+      crawlerFor(c.env.USER_AGENT),
+      now,
+    )
+    await saveOutcome(db, feed, outcome, now())
+    const saved = await db
+      .prepare(`SELECT ${HEALTH_COLUMNS} FROM feeds WHERE id = ?`)
+      .bind(id)
+      .first()
+    const health: FeedHealth = FeedHealthRow.parse(saved)
+    return c.json(health)
   })
 
   app.delete('/feeds/:id', async c => {
