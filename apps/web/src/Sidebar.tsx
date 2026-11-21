@@ -1,11 +1,11 @@
 import {
   type FeedNode,
   type FolderTree,
-  feedHasError,
   type View,
   viewPath,
 } from '@feed-reader/shared/reader'
 import { FeedIcon } from './FeedIcon.tsx'
+import { failureReason } from './Health.tsx'
 import { Link } from './Link.tsx'
 import type { Route } from './route.ts'
 import { SettingsButton } from './Settings.tsx'
@@ -30,7 +30,12 @@ export function Sidebar({
   onClose: () => void
 }) {
   const [collapsed, toggleFolder] = useCollapsedFolders()
-  const item = (view: View, label: string, count: number, extra?: FeedNode) => {
+  const item = (
+    view: View,
+    label: string,
+    count: number,
+    { feed, alert }: { feed?: FeedNode; alert?: string } = {},
+  ) => {
     const active = viewPath(view) === viewPath(current)
     return (
       <Link
@@ -38,14 +43,14 @@ export function Sidebar({
         className="nav-item"
         aria-current={active ? 'page' : undefined}
       >
-        {extra && <FeedIcon feedId={extra.id} title={extra.title} />}
+        {feed && <FeedIcon feedId={feed.id} title={feed.title} />}
         <span className="nav-label">{label}</span>
-        {extra && feedHasError(extra) && (
+        {alert && (
           <span
             className="feed-error"
             role="img"
-            aria-label="取得エラー"
-            title={`${extra.last_fetch_status}: ${extra.last_error ?? ''}`}
+            aria-label={alert}
+            title={alert}
           />
         )}
         <Count n={count} />
@@ -54,7 +59,13 @@ export function Sidebar({
   }
   const feedItem = (feed: FeedNode) => (
     <li key={feed.id}>
-      {item({ kind: 'feed', id: feed.id }, feed.title, feed.unread, feed)}
+      {item({ kind: 'feed', id: feed.id }, feed.title, feed.unread, {
+        feed,
+        alert:
+          feed.health.kind === 'failing'
+            ? failureReason(feed.health)
+            : undefined,
+      })}
     </li>
   )
   return (
@@ -101,6 +112,13 @@ export function Sidebar({
                   { kind: 'folder', id: folder.id },
                   folder.name,
                   folder.unread,
+                  {
+                    alert:
+                      !expanded &&
+                      folder.feeds.some(f => f.health.kind === 'failing')
+                        ? '不調なフィードがあります'
+                        : undefined,
+                  },
                 )}
               </div>
               <div className="folder-body" id={listId} inert={!expanded}>

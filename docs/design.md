@@ -59,7 +59,10 @@ pending --lease--> leased --complete--> done
 ```
 folders(id, name UNIQUE, position)
 feeds(id, folder_id, url UNIQUE, title, site_url, is_aggregator,
-      etag, last_modified, next_fetch_at, interval_sec, error_count, last_error, created_at)
+      etag, last_modified, next_fetch_at, interval_sec, error_count, last_error,
+      last_fetch_status, last_fetched_at,
+      last_success_at,     -- 最後に ok か not-modified で取得できた時刻
+      created_at)
 entries(id, feed_id, guid, url, title, author, published_at,
         canonical_url,       -- 重複の判定に使う正規化済みの URL。NULL 以外は一意
         canonical_version,   -- canonical_url を導出した規則の版
@@ -188,6 +191,16 @@ deploy は migration を適用してから Worker を更新する。その間に
 ベクトル検索は Vectorize を使わず、Worker が entry_embeddings を全件読み込んで内積を計算する。ベクトルは正規化済みなので内積がコサイン類似度になる。D1 は BLOB を数値の配列で返して遅いので、`hex(vec)` で受け取って復号する。ローカルの wrangler dev で 3 万件に増やしたコピーを計測すると、ハイブリッド検索の応答は 290〜610ms だった。1 秒に近づいたら Vectorize か Worker 内のキャッシュを検討する。
 
 検索はキーワードの結果を先に表示し、ブラウザでモデルを読み込み終えたらハイブリッドの結果に差し替える。モデル (約 130MB) は検索欄を開いたときに Web Worker で読み込み、ブラウザのキャッシュに保存する。類似記事はその記事自身のベクトルで上位 5 件を表示し、類似度 0.95 以上は「同じ話題」として別枠で表示する。
+
+## 監視と不調の表示
+
+利用者は 1 人なので、壊れたことを知らせる先はいつも見ているサイドバーにする。
+
+### 不調なフィード
+
+`GET /api/tree` はフィードごとに `health` を返す。`{ kind: 'ok' }` か、`{ kind: 'failing', status, errorCount, lastError, lastSuccessAt }` の判別共用体である。一時的な失敗で知らせないよう、連続の失敗が 3 回 (`FAILING_ERROR_COUNT`) に達したときだけ不調とする。robots.txt で禁止されたフィードは待っても直らないので、1 回目から不調とする。成功か変更なしの応答で `error_count` は 0 に戻る。
+
+サイドバーは不調なフィードの行に印を付け、理由を「フィードを取得できません (HTTP 410)」「サイトに接続できません」「フィードの形式を読み取れません」「robots.txt で取得が禁止されています」のような平易な言葉で添える。折りたたんだフォルダは、中に不調なフィードがあればフォルダの行に印を付ける。
 
 ## 実装の順序
 
