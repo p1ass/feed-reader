@@ -22,15 +22,23 @@ function closePopover(e: MouseEvent<HTMLElement>) {
   e.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
 }
 
+type CopyOutcome = { kind: 'idle' | 'copied' | 'failed' }
+
+const copyLabels = {
+  idle: 'リンクをコピー',
+  copied: 'コピーしました',
+  failed: 'コピーできませんでした',
+} as const satisfies Record<CopyOutcome['kind'], string>
+
 export function ShareButton({ title, url }: { title: string; url: string }) {
   const id = useId()
-  const [copied, setCopied] = useState(false)
+  const [outcome, setOutcome] = useState<CopyOutcome>({ kind: 'idle' })
 
   useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), 1500)
+    if (outcome.kind === 'idle') return
+    const timer = setTimeout(() => setOutcome({ kind: 'idle' }), 1500)
     return () => clearTimeout(timer)
-  }, [copied])
+  }, [outcome])
 
   const onShare = (e: MouseEvent) => {
     if (typeof navigator.share !== 'function') return
@@ -40,8 +48,8 @@ export function ShareButton({ title, url }: { title: string; url: string }) {
 
   const copy = () => {
     navigator.clipboard.writeText(url).then(
-      () => setCopied(true),
-      () => {},
+      () => setOutcome({ kind: 'copied' }),
+      () => setOutcome({ kind: 'failed' }),
     )
   }
 
@@ -70,8 +78,11 @@ export function ShareButton({ title, url }: { title: string; url: string }) {
           </a>
         ))}
         <button type="button" className="share-item" onClick={copy}>
-          {copied ? 'コピーしました' : 'リンクをコピー'}
+          {copyLabels[outcome.kind]}
         </button>
+        <p className="visually-hidden" role="status">
+          {outcome.kind === 'idle' ? '' : copyLabels[outcome.kind]}
+        </p>
       </div>
     </>
   )
