@@ -7,6 +7,20 @@ export default [
     languageOptions: { parser: tsParser },
     linterOptions: { reportUnusedDisableDirectives: 'error' },
     plugins: { 'react-hooks': reactHooks },
-    rules: reactHooks.configs.flat.recommended.rules,
+    rules: {
+      ...reactHooks.configs.flat.recommended.rules,
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['../*/api.ts', './*/api.ts'],
+              message:
+                'ほかの概念の api.ts は参照しない。その概念の queries.ts を通す',
+            },
+          ],
+        },
+      ],
+    },
   },
 ]
