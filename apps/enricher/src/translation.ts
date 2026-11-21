@@ -1,5 +1,6 @@
-import { parseHTML } from 'linkedom'
+import { parseFragment } from './html.ts'
 import { addsJapanese } from './lang.ts'
+import type { Plamo } from './plamo.ts'
 
 const INLINE = new Set([
   'a',
@@ -74,13 +75,6 @@ export type TranslationStats = {
   blocks: number
   translated: number
   keptEnglish: number
-}
-
-export function parseFragment(html: string) {
-  const { document } = parseHTML(
-    `<!doctype html><html><body>${html}</body></html>`,
-  )
-  return document
 }
 
 export function extractBlocks(root: Element): Block[] {
@@ -231,12 +225,50 @@ export async function translateHtml(
   return { html: document.body.firstElementChild?.innerHTML ?? '', stats }
 }
 
-export function htmlToText(html: string): string {
-  const document = parseFragment(html)
-  for (const el of Array.from(
-    document.body.querySelectorAll('script, style, noscript, template'),
-  )) {
-    el.remove()
+export type EntryToTranslate = {
+  title: string
+  feedTitle: string
+  bodyHtml: string
+  namesToKeep: string[]
+}
+
+export type TranslatedEntry = {
+  titleJa: string | null
+  body: { html: string; stats: TranslationStats }
+}
+
+const AUDIENCE = 'Translate for Japanese software engineers.'
+
+export async function translateEntry(
+  plamo: Plamo,
+  entry: EntryToTranslate,
+): Promise<TranslatedEntry> {
+  const context = `Blog post "${entry.title}" from ${entry.feedTitle}. ${AUDIENCE}`
+  const keep = entry.namesToKeep.length
+    ? ` Keep these names in English: ${entry.namesToKeep.join(', ')}.`
+    : ''
+  const [titleJa, body] = await Promise.all([
+    // 文脈に同じタイトルがあるとモデルが英語のまま出力することがあるので、再試行では文脈から除外する
+    translateTitle(plamo, entry.title, [
+      context + keep,
+      `Title of a blog post from ${entry.feedTitle}. ${AUDIENCE}${keep}`,
+    ]),
+    translateHtml(entry.bodyHtml, (source, attempt) =>
+      plamo.translate(source, context, attempt),
+    ),
+  ])
+  return { titleJa, body }
+}
+
+async function translateTitle(
+  plamo: Plamo,
+  title: string,
+  contexts: string[],
+): Promise<string | null> {
+  if (!title) return null
+  for (const [attempt, context] of contexts.entries()) {
+    const out = await plamo.translate(title, context, attempt)
+    if (out && addsJapanese(title, out)) return out
   }
-  return (document.body.textContent ?? '').replace(/\s+/g, ' ').trim()
+  return null
 }

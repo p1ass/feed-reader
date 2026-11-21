@@ -6,7 +6,7 @@ import {
 } from '@feed-reader/shared/robots'
 import { Readability } from '@mozilla/readability'
 import { parseHTML } from 'linkedom'
-import { htmlToText } from './blocks.ts'
+import { htmlToText } from './html.ts'
 
 const TIMEOUT_MS = 20_000
 const MAX_BYTES = 5_000_000

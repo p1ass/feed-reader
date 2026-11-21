@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
+import { namesToKeep } from '../src/glossary.ts'
+import { parseFragment } from '../src/html.ts'
+import { addsJapanese } from '../src/lang.ts'
+import { createPlamo } from '../src/plamo.ts'
 import {
   type Block,
   extractBlocks,
   isValidTranslation,
-  parseFragment,
-} from '../src/blocks.ts'
-import { namesToKeep } from '../src/glossary.ts'
-import { addsJapanese } from '../src/lang.ts'
-import { createPlamo } from '../src/plamo.ts'
+} from '../src/translation.ts'
 
 type Case = {
   entry: number

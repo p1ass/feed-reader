@@ -147,7 +147,7 @@ Worker、web、enricher の間の API の定義と、複数のアプリで同じ
 
 ### enricher
 
-`apps/enricher/src/` は 1 本の処理の流れなので、ディレクトリを分けず、domain.md の加工の表の概念ごとに 1 ファイルを置く。`run.ts` が各概念の関数を順に呼ぶ。
+`apps/enricher/src/` は 1 本の処理の流れなので、ディレクトリを分けず、domain.md の加工の表の概念ごとに 1 ファイル（`fulltext.ts`、`lang.ts`、`translation.ts`、`summary.ts`、`embedding.ts`）を置く。`run.ts` が各概念の関数を順に呼び、`main.ts` が環境変数から依存を組み立てる。外部との境界は、Worker の API を呼ぶ `api.ts`、翻訳のモデルを呼ぶ `plamo.ts`、HTML を解析する `html.ts` に置く。
 
 ### 機械的な検査
 

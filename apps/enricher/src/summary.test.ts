@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSummarizer } from './summarize.ts'
+import { createSummarizer } from './summary.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 

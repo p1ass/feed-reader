@@ -71,7 +71,8 @@
 | 全文 | `fulltext` | | 元記事から抽出した本文 | enricher `fulltext` |
 | 翻訳 | `translate` | 翻訳 | 英語の記事のタイトルと本文を日本語にすること | enricher `translation` |
 | 要約 | `summary` | 要約 | 小型 LLM で生成した 1 文。一覧では抜粋より優先する | enricher `summary` |
-| 埋め込み | `Embedding` | | 記事か検索語の 256 次元のベクトル | worker `embeddings`、shared `embeddings` |
+| 言語の判定 | `detectLang` | | 本文の文字種から ja、en、other を判定すること。英語だけを翻訳する | enricher `lang` |
+| 埋め込み | `Embedding` | | 記事か検索語の 256 次元のベクトル | worker `embeddings`、shared `embeddings`、enricher `embedding` |
 
 ## 検索と推薦
 
