@@ -323,7 +323,7 @@ describe('読み込みの失敗からの再試行', () => {
         return Response.json({ entries: [], next: null, as_of: 0 })
       if (path === '/api/entries/101') return details.shift()
       if (path === '/api/entries/101/similar')
-        return Response.json({ related: [], duplicates: [] })
+        return Response.json({ related: [] })
     })
     renderAppAt('/all/entries/101')
 

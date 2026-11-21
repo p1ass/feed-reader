@@ -39,7 +39,7 @@ describe('いいねのキー操作', () => {
         return Response.json({ read: true, starred: false, liked: body.liked })
       }
       if (path === '/api/entries/101/similar')
-        return Response.json({ related: [], duplicates: [] })
+        return Response.json({ related: [] })
       if (path === '/api/entries/101')
         return Response.json({
           ...entry,
@@ -120,7 +120,7 @@ describe('読み終えた記事の評価', () => {
           })
         }
         if (path === '/api/entries/101/similar')
-          return Response.json({ related: [], duplicates: [] })
+          return Response.json({ related: [] })
         if (path === '/api/entries/101')
           return Response.json({
             ...entry,

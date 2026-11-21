@@ -5,7 +5,6 @@ import { escapeHtml } from '../html.ts'
 export const RESULT_LIMIT = 50
 export const SIMILAR_LIMIT = 5
 export const SEM_MIN = 0.35
-export const DUPLICATE_MIN = 0.95
 const RRF_K = 60
 const SNIPPET_LENGTH = 120
 const SNIPPET_LEAD = 30

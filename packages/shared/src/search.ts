@@ -27,6 +27,5 @@ export type SimilarEntry = z.infer<typeof SimilarEntry>
 
 export const SimilarEntries = z.object({
   related: z.array(SimilarEntry),
-  duplicates: z.array(SimilarEntry),
 })
 export type SimilarEntries = z.infer<typeof SimilarEntries>

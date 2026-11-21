@@ -35,22 +35,11 @@ function SimilarList({ entries }: { entries: EntrySummary[] }) {
 
 export function SimilarEntries({ entryId }: { entryId: EntryId }) {
   const { data } = useQuery(similarQuery(entryId))
-  if (!data || (data.related.length === 0 && data.duplicates.length === 0))
-    return null
+  if (!data || data.related.length === 0) return null
   return (
     <aside className="related" aria-label="関連記事">
-      {data.duplicates.length > 0 && (
-        <section>
-          <h2 className="related-heading">同じ話題</h2>
-          <SimilarList entries={data.duplicates} />
-        </section>
-      )}
-      {data.related.length > 0 && (
-        <section>
-          <h2 className="related-heading">関連記事</h2>
-          <SimilarList entries={data.related} />
-        </section>
-      )}
+      <h2 className="related-heading">関連記事</h2>
+      <SimilarList entries={data.related} />
     </aside>
   )
 }

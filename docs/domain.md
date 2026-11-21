@@ -79,7 +79,7 @@
 | 概念 | 英語 | 画面の語 | 意味 | パッケージ |
 | --- | --- | --- | --- | --- |
 | 検索 | `search` | 検索 | キーワード検索とベクトル検索を RRF で統合した結果 | worker `search`、shared `search`、web `search` |
-| 類似記事 | `SimilarEntries` | 関連する記事、同じ話題 | 記事自身のベクトルで検索した類似度の高い記事 | worker `search`、shared `search`、web `search` |
+| 類似記事 | `SimilarEntries` | 関連記事 | 記事自身のベクトルで検索した類似度の高い記事 | worker `search`、shared `search`、web `search` |
 | 一面の編成 | `FrontPageArrangement` | | 関心のスコアで記事を一面の枠に配置した結果 | worker `front-page`、shared `front-page`、web `digest` |
 | 関心のシグナル | `Signal` | | いいね、保存、よく読んだ記事のベクトルと重み | worker `front-page` |
 

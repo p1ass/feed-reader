@@ -16,8 +16,7 @@ function openArticle(article: { url: string; titleJa: string }) {
       })
     if (path.startsWith('/api/entries?'))
       return Response.json({ entries: [], next: null, as_of: 0 })
-    if (path === '/api/entries/7/similar')
-      return Response.json({ related: [], duplicates: [] })
+    if (path === '/api/entries/7/similar') return Response.json({ related: [] })
     if (path === '/api/entries/7')
       return Response.json({
         id: 7,

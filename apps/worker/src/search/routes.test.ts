@@ -254,18 +254,17 @@ describe('fuseRankings で複数の順位を統合する', () => {
 })
 
 describe('GET /entries/:id/similar で類似記事を返す', () => {
-  it('ほぼ同じ記事は関連ではなく重複として返す', async () => {
+  it('ほぼ同じ内容の記事も関連の先頭に返す', async () => {
     sqlite.exec(
       "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
     )
     addEntry(1, 10, '元の記事', '<p>a</p>', 1000, vec(1, 0))
-    addEntry(2, 10, '同じ話題の別記事', '<p>b</p>', 2000, vec(0.97, 0.243))
+    addEntry(2, 10, 'ほぼ同じ内容の記事', '<p>b</p>', 2000, vec(0.97, 0.243))
     addEntry(3, 10, '関連する記事', '<p>c</p>', 3000, vec(0.866, 0.5))
 
-    const { duplicates, related } = await similar(1)
+    const { related } = await similar(1)
 
-    expect(duplicates).toMatchObject([{ id: 2 }])
-    expect(related).toMatchObject([{ id: 3 }])
+    expect(related).toMatchObject([{ id: 2 }, { id: 3 }])
   })
 
   it('自分以外で近い記事を 5 件まで、近い順に関連として返す', async () => {
@@ -298,6 +297,6 @@ describe('GET /entries/:id/similar で類似記事を返す', () => {
     addEntry(1, 10, '関連する記事', '<p>a</p>', 1000, vec(1, 0))
     addEntry(30, 10, '未処理', '<p>e</p>', 2000)
 
-    expect(await similar(30)).toEqual({ related: [], duplicates: [] })
+    expect(await similar(30)).toEqual({ related: [] })
   })
 })
