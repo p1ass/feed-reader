@@ -1,7 +1,7 @@
 import type { SearchResult } from '@feed-reader/shared/search'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
-import type { EmbedderState } from './embedder.ts'
+import { type EmbedderState, startEmbedder } from './embedder.ts'
 import { navigate, type Route } from './route.ts'
 
 export const SEARCH_INPUT_ID = 'search'
@@ -50,6 +50,7 @@ export function SearchField({ route }: { route: Route }) {
         autoComplete="off"
         enterKeyHint="search"
         value={text}
+        onFocus={startEmbedder}
         onChange={e => {
           setText(e.target.value)
           push(e.target.value, DEBOUNCE_MS)
