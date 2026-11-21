@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { parseFragment } from './html.ts'
 import {
   extractBlocks,
   isValidTranslation,
-  parseFragment,
   type Translate,
   translateHtml,
-} from './blocks.ts'
+} from './translation.ts'
 
 const sources = (html: string) =>
   extractBlocks(parseFragment(html).body).map(b => b.source)
