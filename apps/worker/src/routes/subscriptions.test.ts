@@ -256,6 +256,78 @@ describe('フィードの再取得 POST /feeds/:id/refetch', () => {
   })
 })
 
+describe('フィードの移転', () => {
+  it('恒久的なリダイレクトだけを経てフィードを取得できたら、フィードの URL を移転先に更新する', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (3, 'http://blog.example/feed', 'Blog', 0)",
+    )
+    site['http://blog.example/feed'] = () =>
+      new Response(null, {
+        status: 301,
+        headers: { Location: 'https://blog.example/feed' },
+      })
+    site['https://blog.example/feed'] = () =>
+      new Response(null, {
+        status: 308,
+        headers: { Location: '/feed.atom' },
+      })
+    site['https://blog.example/feed.atom'] = () => atom('Blog')
+
+    await request('/feeds/3/refetch', send('POST'))
+
+    expect(sqlite.prepare('SELECT url FROM feeds WHERE id = 3').get()).toEqual({
+      url: 'https://blog.example/feed.atom',
+    })
+  })
+
+  it('一時的なリダイレクトを経たときはフィードの URL を変えない', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (3, 'http://blog.example/feed', 'Blog', 0)",
+    )
+    site['http://blog.example/feed'] = () =>
+      new Response(null, {
+        status: 301,
+        headers: { Location: 'https://blog.example/feed' },
+      })
+    site['https://blog.example/feed'] = () =>
+      new Response(null, {
+        status: 302,
+        headers: { Location: '/feed.atom' },
+      })
+    site['https://blog.example/feed.atom'] = () => atom('Blog')
+
+    await request('/feeds/3/refetch', send('POST'))
+
+    expect(sqlite.prepare('SELECT url FROM feeds WHERE id = 3').get()).toEqual({
+      url: 'http://blog.example/feed',
+    })
+  })
+
+  it('移転先の URL を別のフィードとして購読していれば、URL を変えずに取得結果を保存する', async () => {
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES
+        (3, 'http://blog.example/feed', 'Blog', 0),
+        (4, 'https://blog.example/feed.atom', 'Blog (https)', 0);
+    `)
+    site['http://blog.example/feed'] = () =>
+      new Response(null, {
+        status: 301,
+        headers: { Location: 'https://blog.example/feed.atom' },
+      })
+    site['https://blog.example/feed.atom'] = () => atom('Blog')
+
+    const res = await request('/feeds/3/refetch', send('POST'))
+
+    expect(await res.json()).toEqual({ kind: 'ok' })
+    expect(
+      sqlite.prepare('SELECT id, url FROM feeds ORDER BY id').all(),
+    ).toEqual([
+      { id: 3, url: 'http://blog.example/feed' },
+      { id: 4, url: 'https://blog.example/feed.atom' },
+    ])
+  })
+})
+
 describe('購読の解除 DELETE /feeds/:id', () => {
   it('フィードと一緒に削除された記事の件数を返す', async () => {
     sqlite.exec(`

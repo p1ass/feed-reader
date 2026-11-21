@@ -35,6 +35,59 @@ describe('フィードの取得 fetchFeed', () => {
     vi.unstubAllGlobals()
   })
 
+  it('リダイレクトされたフィードの相対 URL は移転先の URL を基準に解決する', async () => {
+    vi.stubGlobal('fetch', async (input: URL) =>
+      String(input) === 'https://old.example/feed.xml'
+        ? new Response(null, {
+            status: 301,
+            headers: { Location: 'https://new.example/blog/feed.xml' },
+          })
+        : new Response(
+            `<feed xmlns="http://www.w3.org/2005/Atom"><title>Blog</title>
+<entry><id>p1</id><title>相対</title><link href="post/1" rel="alternate"/></entry></feed>`,
+          ),
+    )
+
+    const outcome = await fetchFeed(
+      { url: 'https://old.example/feed.xml', etag: null, lastModified: null },
+      { userAgent: 'test/1.0', productToken: 'test', robots: async () => [] },
+      () => 0,
+    )
+
+    expect(outcome).toMatchObject({
+      kind: 'ok',
+      movedTo: 'https://new.example/blog/feed.xml',
+      feed: { entries: [{ url: 'https://new.example/blog/post/1' }] },
+    })
+  })
+
+  it('リダイレクトが上限の 5 回を超えると接続の失敗とする', async () => {
+    vi.stubGlobal(
+      'fetch',
+      async (input: URL) =>
+        new Response(null, {
+          status: 301,
+          headers: {
+            Location:
+              String(input) === 'https://a.example/feed'
+                ? 'https://a.example/loop'
+                : 'https://a.example/feed',
+          },
+        }),
+    )
+
+    const outcome = await fetchFeed(
+      { url: 'https://a.example/feed', etag: null, lastModified: null },
+      { userAgent: 'test/1.0', productToken: 'test', robots: async () => [] },
+      () => 0,
+    )
+
+    expect(outcome).toEqual({
+      kind: 'network-error',
+      message: 'more than 5 redirects from https://a.example/feed',
+    })
+  })
+
   it('相対パスで配信された記事の URL はフィードの URL を基準に絶対 URL へ変換する', async () => {
     vi.stubGlobal(
       'fetch',
