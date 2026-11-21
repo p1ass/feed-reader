@@ -44,6 +44,39 @@ export const entriesQuery = (view: View, unread: boolean, sort: SortOrder) =>
     refetchOnWindowFocus: false,
   })
 
+export const newEntryCountQuery = (
+  view: View,
+  unread: boolean,
+  since: number | undefined,
+) =>
+  queryOptions({
+    queryKey: ['new-entries', viewPath(view), unread, since],
+    queryFn: () => api.newEntryCount(view, unread, since ?? 0),
+    enabled: since !== undefined,
+    initialData: { count: 0 },
+    staleTime: 2 * 60_000,
+    refetchInterval: 2 * 60_000,
+    refetchOnWindowFocus: 'always',
+  })
+
+export function reloadFromFirstPage(
+  client: QueryClient,
+  view: View,
+  unread: boolean,
+  sort: SortOrder,
+) {
+  const { queryKey } = entriesQuery(view, unread, sort)
+  client.setQueryData(
+    queryKey,
+    data =>
+      data && {
+        pages: data.pages.slice(0, 1),
+        pageParams: data.pageParams.slice(0, 1),
+      },
+  )
+  return client.refetchQueries({ queryKey, exact: true })
+}
+
 export const entryQuery = (id: EntryId) =>
   queryOptions({
     queryKey: ['entry', id],
