@@ -3,12 +3,13 @@ import {
   CANONICAL_URL_VERSION,
   canonicalUrl,
 } from '@feed-reader/shared/canonical-url'
+import { z } from 'zod'
 import type { ParsedEntry } from './feed/parse.ts'
 import { type Crawler, fetchFeed } from './fetch-feed.ts'
 import { derivePreview, PREVIEW_VERSION } from './preview.ts'
 import { type FetchOutcome, schedule } from './schedule.ts'
 
-export const DueFeed = Feed.pick({
+export const DueFeed = z.object(Feed.shape).pick({
   id: true,
   url: true,
   etag: true,

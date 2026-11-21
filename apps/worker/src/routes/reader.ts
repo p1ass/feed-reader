@@ -27,10 +27,10 @@ const asBool = {
   starred: z.coerce.boolean(),
   liked: z.coerce.boolean(),
 }
-export const SummaryRow = EntrySummary.extend(asBool)
-const DetailRow = EntryDetail.extend(asBool)
-const StateRow = EntryState.extend(asBool)
-const FeedFields = FeedNode.omit({ health: true })
+export const SummaryRow = z.object(EntrySummary.shape).extend(asBool)
+const DetailRow = z.object(EntryDetail.shape).extend(asBool)
+const StateRow = z.object(EntryState.shape).extend(asBool)
+const FeedFields = z.object(FeedNode.shape).omit({ health: true })
 
 export function viewFilter(view: View): { sql: string; params: unknown[] } {
   switch (view.kind) {
@@ -54,12 +54,12 @@ export const summaryColumns = `e.id, e.feed_id, f.title AS feed_title, e.url, e.
 export const fromEntries = `FROM entries e JOIN feeds f ON f.id = e.feed_id
   LEFT JOIN entry_states s ON s.entry_id = e.id`
 
-export function parseOr400<T extends z.ZodType>(
+export function parseOr400<T extends z.core.$ZodType>(
   c: Context,
   schema: T,
   input: unknown,
 ): z.infer<T> | Response {
-  const result = schema.safeParse(input)
+  const result = z.safeParse(schema, input)
   return result.success
     ? result.data
     : c.json({ error: z.prettifyError(result.error) }, 400)
@@ -97,7 +97,8 @@ export function readerRoutes(now: () => number = Date.now) {
       health: FeedHealthRow.parse(row),
     }))
     const tree: FolderTree = {
-      folders: Folder.array()
+      folders: z
+        .array(Folder)
         .parse(folders?.results)
         .map(folder => {
           const children = feedNodes.filter(f => f.folder_id === folder.id)

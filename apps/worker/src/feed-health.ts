@@ -9,7 +9,7 @@ export const HEALTH_COLUMNS =
 
 export const FeedHealthRow = z
   .object({
-    last_fetch_status: FetchStatus.nullable(),
+    last_fetch_status: z.nullable(FetchStatus),
     error_count: z.number().int(),
     last_error: z.string().nullable(),
     last_success_at: z.number().int().nullable(),
