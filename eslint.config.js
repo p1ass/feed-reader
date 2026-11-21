@@ -9,4 +9,28 @@ export default [
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.flat.recommended.rules,
   },
+  {
+    files: ['apps/worker/src/**/*.ts'],
+    languageOptions: { parser: tsParser },
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '../*/*',
+                '!../*/model.ts',
+                '!../*/service.ts',
+                '!../testing/d1.ts',
+              ],
+              message:
+                'ほかの概念からは model.ts と service.ts だけを import する (docs/guidelines.md)',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]
