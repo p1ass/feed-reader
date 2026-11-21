@@ -57,3 +57,27 @@ function matches(pattern: string, path: string) {
     .join('.*')
   return new RegExp(`^${regex}${anchored ? '$' : ''}`).test(path)
 }
+
+export type RobotsLookup = Robots | 'unreachable'
+
+export function productToken(userAgent: string): string {
+  return userAgent.split('/')[0] ?? userAgent
+}
+
+export async function fetchRobots(
+  origin: string,
+  userAgent: string,
+  timeoutMs: number,
+): Promise<RobotsLookup> {
+  try {
+    const res = await fetch(`${origin}/robots.txt`, {
+      headers: { 'User-Agent': userAgent },
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    if (res.ok) return parseRobots(await res.text())
+    if (res.status >= 400 && res.status < 500) return []
+    return 'unreachable'
+  } catch {
+    return 'unreachable'
+  }
+}

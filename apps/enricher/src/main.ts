@@ -1,9 +1,9 @@
 import { createWorkerApi } from './api.ts'
-import { createEmbedder } from './embed.ts'
+import { createEmbedder } from './embedding.ts'
 import { createPageFetcher } from './fulltext.ts'
 import { createPlamo } from './plamo.ts'
 import { run } from './run.ts'
-import { createSummarizer } from './summarize.ts'
+import { createSummarizer } from './summary.ts'
 
 const env = process.env
 const required = (name: string) => {

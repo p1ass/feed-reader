@@ -1,10 +1,12 @@
 import type { CompleteRequest, LeasedEntry } from '@feed-reader/shared/enrich'
+import { displayedBody } from '@feed-reader/shared/entries'
 import type { WorkerApi } from './api.ts'
-import { htmlToText, translateHtml } from './blocks.ts'
 import { type FullTextOutcome, pickBody } from './fulltext.ts'
 import { namesToKeep } from './glossary.ts'
-import { addsJapanese, detectLang } from './lang.ts'
+import { htmlToText } from './html.ts'
+import { detectLang } from './lang.ts'
 import type { Plamo } from './plamo.ts'
+import { translateEntry } from './translation.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MIN_SUMMARY_SOURCE_CHARS = 200
@@ -115,22 +117,12 @@ async function enrichOne(
 
     if (lang === 'en' && started - published <= config.translateDays * DAY_MS) {
       const t = deps.now()
-      const audience = 'Translate for Japanese software engineers.'
-      const context = `Blog post "${title}" from ${entry.feed_title}. ${audience}`
-      const names = namesToKeep(title, bodyHtml)
-      const keep = names.length
-        ? ` Keep these names in English: ${names.join(', ')}.`
-        : ''
-      const [titleJa, body] = await Promise.all([
-        // 文脈に同じタイトルがあるとモデルが英語のまま出力することがあるので、再試行では文脈から除外する
-        translateTitle(deps.plamo, title, [
-          context + keep,
-          `Title of a blog post from ${entry.feed_title}. ${audience}${keep}`,
-        ]),
-        translateHtml(bodyHtml, (source, attempt) =>
-          deps.plamo.translate(source, context, attempt),
-        ),
-      ])
+      const { titleJa, body } = await translateEntry(deps.plamo, {
+        title,
+        feedTitle: entry.feed_title,
+        bodyHtml,
+        namesToKeep: namesToKeep(title, bodyHtml),
+      })
       ms.translate = deps.now() - t
       result.title_ja = titleJa
       if (body.stats.translated > 0) result.content_ja_html = body.html
@@ -141,7 +133,13 @@ async function enrichOne(
       }
     }
 
-    const displayedText = htmlToText(result.content_ja_html ?? bodyHtml)
+    const displayedText = htmlToText(
+      displayedBody({
+        content_ja_html: result.content_ja_html ?? null,
+        fulltext_html: fulltextHtml,
+        content_html: entry.content_html,
+      }) ?? '',
+    )
     if (
       started - published <= config.summaryDays * DAY_MS &&
       [...displayedText].length >= MIN_SUMMARY_SOURCE_CHARS
@@ -171,17 +169,4 @@ async function enrichOne(
   }
   ms.total = deps.now() - started
   return report
-}
-
-async function translateTitle(
-  plamo: Plamo,
-  title: string,
-  contexts: string[],
-): Promise<string | null> {
-  if (!title) return null
-  for (const [attempt, context] of contexts.entries()) {
-    const out = await plamo.translate(title, context, attempt)
-    if (out && addsJapanese(title, out)) return out
-  }
-  return null
 }
