@@ -64,8 +64,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('操作の失敗の知らせ', () => {
-  it('保存に失敗すると知らせを表示し、再試行で同じ変更を送り直して保存する', async () => {
+describe('操作の失敗の通知', () => {
+  it('保存に失敗すると通知を表示し、再試行で同じ変更を送り直して保存する', async () => {
     const puts = [
       new Response(null, { status: 500 }),
       Response.json({ read: false, starred: true, liked: false }),
@@ -103,7 +103,7 @@ describe('操作の失敗の知らせ', () => {
     ])
   })
 
-  it('いいねに失敗すると、いいねできなかったことを知らせる', async () => {
+  it('いいねに失敗すると、いいねできなかったことを通知する', async () => {
     serve((method, path) => {
       if (path.startsWith('/api/entries?'))
         return Response.json({
@@ -123,7 +123,7 @@ describe('操作の失敗の知らせ', () => {
     )
   })
 
-  it('一面で既読にした記事の送信に失敗すると知らせを表示し、再試行で同じ記事を送り直す', async () => {
+  it('一面で既読にした記事の送信に失敗すると通知を表示し、再試行で同じ記事を送り直す', async () => {
     localStorage.setItem('feed-reader:digest-layout', 'front')
     const reads = [
       new Response(null, { status: 500 }),
@@ -166,7 +166,7 @@ describe('操作の失敗の知らせ', () => {
     )
   })
 
-  it('すべて既読に失敗すると知らせを表示し、再試行で同じ範囲を既読にする', async () => {
+  it('すべて既読に失敗すると通知を表示し、再試行で同じ範囲を既読にする', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const marks = [
       new Response(null, { status: 500 }),
@@ -206,7 +206,7 @@ describe('操作の失敗の知らせ', () => {
     )
   })
 
-  it('閉じるを押すと知らせを消す', async () => {
+  it('閉じるを押すと通知を消す', async () => {
     serve((method, path) => {
       if (path.startsWith('/api/entries?'))
         return Response.json({
@@ -228,7 +228,7 @@ describe('操作の失敗の知らせ', () => {
     expect(status.textContent).toBe('')
   })
 
-  it('知らせは数秒で消えるが、フォーカスがある間は消えない', async () => {
+  it('通知は数秒で消えるが、フォーカスがある間は消えない', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     serve((method, path) => {
       if (path.startsWith('/api/entries?'))
@@ -256,7 +256,7 @@ describe('操作の失敗の知らせ', () => {
     expect(status.textContent).toBe('')
   })
 
-  it('ダイジェストの件数を変えて準備し直すのに失敗すると知らせを表示し、再試行で準備し直す', async () => {
+  it('ダイジェストの件数を変えて準備し直すのに失敗すると通知を表示し、再試行で準備し直す', async () => {
     const starts = [
       Response.json({ entries: [summary(1, 'Post 1')], next: null, as_of: 0 }),
       new Response(null, { status: 500 }),

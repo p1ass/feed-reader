@@ -74,7 +74,7 @@ describe('不調の確認', () => {
     expect(within(panel).getByText('3 日前から取得できていません')).toBeTruthy()
   })
 
-  it('再取得して取得できると、一覧の再読み込みを待たずに取得できたことを表示し、サイドバーの知らせを消す', async () => {
+  it('再取得して取得できると、一覧の再読み込みを待たずに取得できたことを表示し、サイドバーの不調の表示を消す', async () => {
     let refetched = false
     vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
       if (path === '/api/feeds/3/refetch' && init?.method === 'POST') {
@@ -127,7 +127,7 @@ describe('不調の確認', () => {
     ).toBeNull()
   })
 
-  it('再取得しても取得できなければ、まだ取得できないことを知らせる', async () => {
+  it('再取得しても取得できなければ、まだ取得できないことを表示する', async () => {
     vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
       if (path === '/api/feeds/3/refetch' && init?.method === 'POST')
         return Response.json({
@@ -275,7 +275,7 @@ describe('不調の確認', () => {
     expect(await screen.findByText('4 件を次の加工で再試行します')).toBeTruthy()
   })
 
-  it('巡回が 20 分を超えて完了していなければ、止まっていることと最後に完了した時刻を知らせる', async () => {
+  it('巡回が 20 分を超えて完了していなければ、止まっていることと最後に完了した時刻を表示する', async () => {
     vi.stubGlobal('fetch', async (path: string) => {
       if (path === '/api/tree')
         return Response.json({
