@@ -306,6 +306,62 @@ describe('GET /entries/:id で記事の詳細を返す', () => {
   })
 })
 
+describe('GET /entries/new-count で一覧を読み込んだあとに届いた記事を数える', () => {
+  it('since より後に届いた記事だけを数え、公開日時では判定しない', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0)",
+    )
+    addEntry(1, 10, 9000, 1000)
+    addEntry(2, 10, 100, 2000)
+    addEntry(3, 10, 200, 3000)
+    addEntry(4, 10, 300, 4000)
+
+    const result = await json(
+      readerRoutes(() => 10_000),
+      '/entries/new-count?view=all&since=2000',
+    )
+
+    expect(result).toEqual({ count: 2 })
+  })
+
+  it('ビューの範囲外のフィードに届いた記事は数えない', async () => {
+    sqlite.exec(`
+      INSERT INTO folders (id, name, position) VALUES (1, 'Tech', 0);
+      INSERT INTO feeds (id, folder_id, url, title, created_at) VALUES
+        (10, 1, 'https://a.example/feed', 'A', 0),
+        (11, NULL, 'https://b.example/feed', 'B', 0);
+    `)
+    addEntry(1, 10, null, 3000)
+    addEntry(2, 11, null, 3000)
+    addEntry(3, 11, null, 3000)
+
+    const result = await json(
+      readerRoutes(() => 10_000),
+      '/entries/new-count?view=folder/1&since=2000',
+    )
+
+    expect(result).toEqual({ count: 1 })
+  })
+
+  it('未読のみでは、届いたあとに既読にした記事を数えない', async () => {
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES (10, 'https://a.example/feed', 'A', 0);
+      INSERT INTO entries (id, feed_id, guid, created_at) VALUES (1, 10, 'g1', 3000), (2, 10, 'g2', 3000);
+      INSERT INTO entry_states (entry_id, read_at) VALUES (1, 4000);
+    `)
+    const app = readerRoutes(() => 10_000)
+
+    const unreadOnly = await json(
+      app,
+      '/entries/new-count?view=all&unread=1&since=2000',
+    )
+    const all = await json(app, '/entries/new-count?view=all&since=2000')
+
+    expect(unreadOnly).toEqual({ count: 1 })
+    expect(all).toEqual({ count: 2 })
+  })
+})
+
 describe('POST /mark-read でビューの記事を一括で既読にする', () => {
   it('一覧を読み込んだ時点より前に届いたビュー内の記事だけを既読にする', async () => {
     sqlite.exec(`
