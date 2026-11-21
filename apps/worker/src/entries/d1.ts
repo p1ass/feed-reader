@@ -21,6 +21,7 @@ import {
   DISPLAYED_BODY_SQL,
   ENTRY_JOINS,
   FEED_BODY_DISPLAYED_SQL,
+  SORT_AT_SQL,
   scopeConditions,
 } from './model.ts'
 
@@ -34,7 +35,7 @@ const DetailRow = z.object(EntryDetail.shape).extend(asBool)
 const BodyRow = z.object({ id: z.number(), body: z.string().nullable() })
 
 const SUMMARY_COLUMNS = `e.id, e.feed_id, f.title AS feed_title, e.url, e.title, e.title_ja, coalesce(e.summary, e.excerpt) AS excerpt, e.thumbnail_url,
-  coalesce(e.published_at, e.created_at) AS sort_at,
+  ${SORT_AT_SQL} AS sort_at,
   s.read_at IS NOT NULL AS read, s.starred_at IS NOT NULL AS starred, s.liked_at IS NOT NULL AS liked`
 
 export type PageRequest = {
@@ -55,7 +56,7 @@ export async function entryPage(
   if (req.cursor) {
     const { sortAt, id } = decodeCursor(req.cursor)
     conditions.push({
-      sql: `(coalesce(e.published_at, e.created_at), e.id) ${after} (?, ?)`,
+      sql: `(${SORT_AT_SQL}, e.id) ${after} (?, ?)`,
       params: [sortAt, id],
     })
   }

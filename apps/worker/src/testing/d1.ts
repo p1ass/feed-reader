@@ -12,11 +12,15 @@ export function migratedSqlite() {
 }
 
 class Statement {
-  constructor(
-    private readonly db: DatabaseSync,
-    private readonly sql: string,
-    private readonly params: SQLInputValue[] = [],
-  ) {}
+  private readonly db: DatabaseSync
+  private readonly sql: string
+  private readonly params: SQLInputValue[]
+
+  constructor(db: DatabaseSync, sql: string, params: SQLInputValue[] = []) {
+    this.db = db
+    this.sql = sql
+    this.params = params
+  }
 
   bind(...params: unknown[]) {
     return new Statement(this.db, this.sql, params as SQLInputValue[])

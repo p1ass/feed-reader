@@ -29,7 +29,7 @@ export function frontPageRoutes() {
     const candidateIds = candidates.map(c => c.id)
     const [vectors, signals] = await Promise.all([
       vectorsOf(db, candidateIds),
-      signalsExcept(db, candidateIds),
+      signalsExcept(db, candidateIds, Date.now()),
     ])
     const arrangement = FrontPageArrangement.parse({
       stories: place(scoreStories(candidates, vectors, signals), req.headlines),

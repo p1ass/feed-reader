@@ -2,7 +2,7 @@ import type { EntryId, EntrySummary } from '@feed-reader/shared/entries'
 import type { ArrangedStory } from '@feed-reader/shared/front-page'
 import { dot } from '../embeddings/model.ts'
 
-export type Signal = { weight: number; vec: Float32Array }
+export type Signal = { id: EntryId; weight: number; vec: Float32Array }
 
 export const MIN_SIGNALS = 5
 export const SIGNAL_LIMIT = 500
