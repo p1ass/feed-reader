@@ -219,6 +219,7 @@ export function EntryList({
   fetchNextPage,
   newCount,
   onShowNew,
+  onRetry,
 }: {
   view: View
   route: Route
@@ -229,6 +230,7 @@ export function EntryList({
   fetchNextPage: () => void
   newCount: number
   onShowNew: () => Promise<unknown>
+  onRetry: () => void
 }) {
   const now = useNow()
   const client = useQueryClient()
@@ -360,7 +362,12 @@ export function EntryList({
         )}
         {status === 'pending' && <p className="placeholder">読み込み中</p>}
         {status === 'error' && (
-          <p className="placeholder">読み込めませんでした</p>
+          <div className="placeholder">
+            <p>読み込めませんでした</p>
+            <button type="button" className="tool" onClick={onRetry}>
+              再試行
+            </button>
+          </div>
         )}
         {status === 'success' && entries.length === 0 && (
           <p className="placeholder">

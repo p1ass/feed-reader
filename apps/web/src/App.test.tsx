@@ -327,3 +327,26 @@ describe('キーボードショートカット', () => {
     ).toBeNull()
   })
 })
+
+describe('未読のみの切り替え', () => {
+  it('記憶した未読のみで開いた未読の指定がない URL でも、未読のみを解除できる', async () => {
+    stubApi([summary(101, 'First post')])
+    history.replaceState(null, '', '/all')
+    const first = renderApp()
+    const user = userEvent.setup()
+    await user.click(
+      screen.getByRole('switch', { name: '未読のみ', hidden: true }),
+    )
+    first.unmount()
+    history.replaceState(null, '', '/all')
+    renderApp()
+
+    await user.click(
+      screen.getByRole('switch', { name: '未読のみ', hidden: true }),
+    )
+
+    expect(
+      screen.getByRole('switch', { name: '未読のみ', hidden: true }),
+    ).toHaveProperty('checked', false)
+  })
+})

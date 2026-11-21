@@ -215,6 +215,47 @@ describe('フィードの購読 POST /feeds', () => {
   })
 })
 
+describe('フィードの再取得 POST /feeds/:id/refetch', () => {
+  it('取得できると不調が解消した状態を返し、届いた記事を保存する', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, last_fetch_status, error_count, last_error, created_at) VALUES (3, 'https://blog.example/feed.atom', 'Blog', 'http-error', 3, 'HTTP 503', 0)",
+    )
+    site['https://blog.example/feed.atom'] = () =>
+      new Response(
+        `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Blog</title>
+<entry><id>a</id><title>復旧後の記事</title><updated>2027-01-01T00:00:00Z</updated></entry>
+</feed>`,
+        { headers: { 'Content-Type': 'application/atom+xml' } },
+      )
+
+    const res = await request('/feeds/3/refetch', send('POST'))
+
+    expect(await res.json()).toEqual({ kind: 'ok' })
+    expect(
+      sqlite.prepare('SELECT title FROM entries WHERE feed_id = 3').all(),
+    ).toEqual([{ title: '復旧後の記事' }])
+  })
+
+  it('取得できなければ失敗の回数を 1 増やした不調を返し、最後に取得できた時刻は変えない', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, last_fetch_status, error_count, last_error, last_success_at, created_at) VALUES (3, 'https://blog.example/feed.atom', 'Blog', 'http-error', 3, 'HTTP 410', 5000, 0)",
+    )
+    site['https://blog.example/feed.atom'] = () =>
+      new Response('gone', { status: 410 })
+
+    const res = await request('/feeds/3/refetch', send('POST'))
+
+    expect(await res.json()).toEqual({
+      kind: 'failing',
+      status: 'http-error',
+      errorCount: 4,
+      lastError: 'HTTP 410',
+      lastSuccessAt: 5000,
+    })
+  })
+})
+
 describe('購読の解除 DELETE /feeds/:id', () => {
   it('フィードと一緒に削除された記事の件数を返す', async () => {
     sqlite.exec(`
