@@ -133,17 +133,32 @@ Worker、web、enricher の間の API の定義と、複数のアプリで同じ
 
 ### web
 
-`apps/web/src/` の直下には `main.tsx`、`App.tsx`、概念のディレクトリだけを置く。概念のディレクトリは次の固定の名前のモジュールと、`PascalCase.tsx` のコンポーネントで構成する。
+`apps/web/src/` の直下には `main.tsx`、`App.tsx`、`styles.css`、`test/`、概念のディレクトリだけを置く。`App.tsx` と `main.tsx` は各概念の公開されたモジュールを組み立てる入口である。概念のディレクトリは次の固定の名前のモジュールと、`PascalCase.tsx` のコンポーネントで構成する。必要のないモジュールは作らない。
 
 | モジュール | 置くもの | ほかの概念からの参照 |
 | --- | --- | --- |
 | `model.ts` | 型と純粋な規則の関数 | 可 |
-| `queries.ts` | TanStack Query の query と mutation | 可 |
+| `queries.ts` | TanStack Query の query と mutation、キャッシュの更新、`api.ts` をほかの概念に公開する操作（閲覧イベントの送信など） | 可 |
 | `store.ts` | `localStorage` と `sessionStorage` に保存する端末の状態 | 可 |
+| `navigation.ts` | History API による画面の場所の読み書きと購読。`route/` だけが持つ | 可 |
 | `api.ts` | Worker の API の呼び出し | 不可。ほかの概念は `queries.ts` を通す |
 | `*.tsx` | コンポーネント | 可 |
+| その他 | 概念の中だけで使う実装（`entries/sanitize.ts`、`search/embedder.ts`）。名前は概念の語にする | 不可 |
 
-`ui/` は特定の概念に属さない画面の部品（知らせ、リンク、エラーの境界、キーボードの操作、時刻の表記）を置く基盤のディレクトリである。
+記事の状態の変更のように、1 つの操作が複数の概念のキャッシュに及ぶときは、判断を 1 つの概念（`entry-states/queries.ts`）に置き、各概念のキャッシュの更新はその概念の `queries.ts` か `store.ts` が公開する関数（`patchEntries`、`patchSearchHits`、`digestSessions.patchEntry`）に任せる。
+
+`ui/` は特定の概念に属さない基盤のディレクトリで、どの概念からも参照してよい。モジュールは概念ではなく扱う技術の名前にする。
+
+| モジュール | 役割 |
+| --- | --- |
+| `request.ts` | Worker の API の fetch、JSON の変換、zod の検証。各概念の `api.ts` はこれだけを使う |
+| `query-client.ts` | TanStack Query のクライアント |
+| `stored-state.ts` | `localStorage` に保存する React の状態 |
+| `viewport.ts` | 画面の幅による配置の判定 |
+| `keys.ts` | キーボードの操作 |
+| `time.ts` | 時刻の表記 |
+| `standalone.ts`、`boot.ts` | ホーム画面のアプリの制約への対応と起動時の処理 |
+| `*.tsx` | 知らせ、リンク、モーダル、メニュー、エラーの境界、フィードのアイコン |
 
 ### enricher
 

@@ -1,87 +1,50 @@
 import type { EntryId } from '@feed-reader/shared/entries'
-import { type View, viewPath } from '@feed-reader/shared/views'
+import { listScope, viewPath } from '@feed-reader/shared/views'
 import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { EditionView } from './Edition.tsx'
-import { EntryList } from './EntryList.tsx'
-import { startEmbedder, useEmbedder } from './embedder.ts'
-import { MainHeader } from './Header.tsx'
-import { useKeys } from './keys.ts'
-import { NoticeRegion } from './Notice.tsx'
+import { Digest } from './digest/Digest.tsx'
+import { EntryList } from './entries/EntryList.tsx'
 import {
-  hybridSearchQuery,
-  keywordSearchQuery,
   listQuery,
   newEntryCountQuery,
   reloadFromFirstPage,
-  treeQuery,
-  useMarkViewRead,
-} from './queries.ts'
-import {
-  closeEntry,
-  navigate,
-  paneOf,
-  showsList,
-  tracksUnread,
-  useRoute,
-} from './route.ts'
-import {
-  pickResults,
-  SEARCH_INPUT_ID,
-  SearchField,
-  searchStatus,
-} from './Search.tsx'
-import { Sheet } from './Sheet.tsx'
-import { Sidebar, SidebarGlyph, viewTitle } from './Sidebar.tsx'
-import { useIsWide, useSidebarOpen } from './storage.ts'
-
-const allView: View = { kind: 'all' }
-const REFRESH_AFTER_HIDDEN_MS = 3 * 60_000
-
-function useRefreshAfterAway(enabled: boolean) {
-  const client = useQueryClient()
-  useEffect(() => {
-    if (!enabled) return
-    let hiddenAt: number | null = null
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        hiddenAt = Date.now()
-        return
-      }
-      if (hiddenAt !== null && Date.now() - hiddenAt >= REFRESH_AFTER_HIDDEN_MS)
-        void client.invalidateQueries({ queryKey: ['entries'] })
-      hiddenAt = null
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [client, enabled])
-}
+  useRefreshAfterAway,
+} from './entries/queries.ts'
+import { Sheet } from './entries/Sheet.tsx'
+import { useMarkViewRead } from './entry-states/queries.ts'
+import { MainHeader } from './route/MainHeader.tsx'
+import { paneOf, showsList, viewOf } from './route/model.ts'
+import { closeEntry, navigate, useRoute } from './route/navigation.ts'
+import { useSearch } from './search/queries.ts'
+import { SEARCH_INPUT_ID, SearchField } from './search/SearchField.tsx'
+import { viewTitle } from './subscriptions/model.ts'
+import { treeQuery } from './subscriptions/queries.ts'
+import { Sidebar, SidebarGlyph } from './subscriptions/Sidebar.tsx'
+import { useSidebarOpen } from './subscriptions/store.ts'
+import { useKeys } from './ui/keys.ts'
+import { NoticeRegion } from './ui/Notice.tsx'
+import { useIsWide } from './ui/viewport.ts'
 
 export function App() {
   const route = useRoute()
-  const view = route.view ?? allView
+  const view = viewOf(route)
   const { data: tree } = useQuery(treeQuery)
   const searching = route.q !== ''
   const listing = showsList(route, view)
-  const unreadOnly = route.unread && tracksUnread(view)
+  const scope = listScope(view, route.unread)
   const list = useInfiniteQuery(listQuery(route))
-  const embedder = useEmbedder()
-  const keyword = useQuery(keywordSearchQuery(route.q, view))
-  const hybrid = useQuery(
-    hybridSearchQuery(route.q, view, embedder.kind === 'ready'),
-  )
-  const results = pickResults(keyword, hybrid)
+  const search = useSearch(route.q, view)
   const entries = searching
-    ? (results?.data.hits ?? [])
+    ? search.hits
     : (list.data?.pages.flatMap(p => p.entries) ?? [])
   const asOf = list.data?.pages[0]?.as_of
   const client = useQueryClient()
   const { data: arrivals } = useQuery({
-    ...newEntryCountQuery(view, unreadOnly, asOf),
+    ...newEntryCountQuery(scope, asOf),
     enabled: listing && !searching && asOf !== undefined,
   })
   const markRead = useMarkViewRead()
@@ -92,10 +55,6 @@ export function App() {
   const sheetOpen = route.entryId !== null
   const openIndex = entries.findIndex(e => e.id === route.entryId)
   useRefreshAfterAway(!sheetOpen)
-
-  useEffect(() => {
-    if (searching) startEmbedder()
-  }, [searching])
 
   useEffect(() => {
     document.title = title ? `${title} - Feed Reader` : 'Feed Reader'
@@ -115,7 +74,7 @@ export function App() {
     if (openIndex < 0 || !target) return
     navigate(
       { ...route, view, entryId: target.id, original: false },
-      { replace: true },
+      { history: 'replace' },
     )
   }
 
@@ -146,9 +105,7 @@ export function App() {
             view={view}
             title={title}
             search={<SearchField route={route} />}
-            searchStatus={
-              searching ? searchStatus(embedder, results, hybrid.isError) : null
-            }
+            searchStatus={search.summary}
             leading={
               sidebarOpen ? null : (
                 <button
@@ -166,26 +123,22 @@ export function App() {
           />
           {listing ? (
             <EntryList
-              key={`${viewPath(view)}:${unreadOnly}:${route.sort}`}
+              key={`${viewPath(view)}:${scope.unreadOnly}:${route.sort}`}
               view={view}
               route={route}
               entries={entries}
               searching={searching}
-              status={
-                searching ? (results ? 'success' : keyword.status) : list.status
-              }
+              status={searching ? search.status : list.status}
               hasNextPage={!searching && list.hasNextPage}
               fetchNextPage={() => {
                 if (!list.isFetchingNextPage) void list.fetchNextPage()
               }}
               newCount={searching ? 0 : arrivals.count}
-              onShowNew={() =>
-                reloadFromFirstPage(client, view, unreadOnly, route.sort)
-              }
-              onRetry={() => void (searching ? keyword : list).refetch()}
+              onShowNew={() => reloadFromFirstPage(client, scope, route.sort)}
+              onRetry={() => (searching ? search.retry() : void list.refetch())}
             />
           ) : (
-            <EditionView
+            <Digest
               key={viewPath(view)}
               view={view}
               active={!sheetOpen}
