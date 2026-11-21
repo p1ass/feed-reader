@@ -13,10 +13,13 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react'
-import { trackClick } from '../entry-states/reading.ts'
-import { entryQuery, markPassedRead, useSetEntryState } from '../queries.ts'
-import { navigate, type Route } from '../route/navigation.ts'
-import { useMarkOnScroll } from '../storage.ts'
+import {
+  markPassedRead,
+  trackClick,
+  useSetEntryState,
+} from '../entry-states/queries.ts'
+import type { Route } from '../route/model.ts'
+import { navigate } from '../route/navigation.ts'
 import { FeedIcon } from '../ui/FeedIcon.tsx'
 import { type KeyMap, useKeys } from '../ui/keys.ts'
 import { Link } from '../ui/Link.tsx'
@@ -28,8 +31,10 @@ import {
   relativeTime,
   useNow,
 } from '../ui/time.ts'
+import { entryQuery } from './queries.ts'
 import { SwipeRow } from './SwipeRow.tsx'
 import { preloadSanitizer } from './sanitize.ts'
+import { useMarkOnScroll } from './store.ts'
 
 type ListEntry = EntrySummary & { snippet_html?: string }
 

@@ -1,14 +1,12 @@
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
+import { storeTheme, type Theme } from './store.ts'
 
 const themes = [
   { value: 'system', label: 'システム' },
   { value: 'light', label: 'ライト' },
   { value: 'dark', label: 'ダーク' },
-] as const
-type Theme = (typeof themes)[number]['value']
-
-const storageKey = 'feed-reader:theme'
+] as const satisfies readonly { value: Theme; label: string }[]
 
 function storedTheme(): Theme {
   const theme = document.documentElement.dataset.theme
@@ -33,10 +31,7 @@ function applyTheme(theme: Theme) {
           ? 'all'
           : 'not all'
   }
-  try {
-    if (theme === 'system') localStorage.removeItem(storageKey)
-    else localStorage.setItem(storageKey, theme)
-  } catch {}
+  storeTheme(theme)
 }
 
 export function ThemeSwitch() {

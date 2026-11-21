@@ -1,34 +1,32 @@
+import { SortOrder } from '@feed-reader/shared/entries'
 import { acceptsUnreadFilter, type View } from '@feed-reader/shared/views'
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  type ToggleEvent,
-  useId,
-} from 'react'
-import { useViewActions } from '../subscriptions/Subscriptions.tsx'
+import { type ReactNode, useId } from 'react'
+import { useViewActions } from '../subscriptions/ViewActions.tsx'
 import { Link } from '../ui/Link.tsx'
-import { type Mode, navigate, type Route, showsList } from './navigation.ts'
+import { OverflowMenu } from '../ui/OverflowMenu.tsx'
+import { Mode, type Route, showsList } from './model.ts'
+import { navigate } from './navigation.ts'
 
-const modeLabels = [
-  ['list', '一覧'],
-  ['digest', 'ダイジェスト'],
-] as const satisfies readonly (readonly [Mode, string])[]
+const modeLabels = {
+  list: '一覧',
+  digest: 'ダイジェスト',
+} as const satisfies Record<Mode, string>
 
-const sortOrders = [
-  ['newest', '新しい順'],
-  ['oldest', '古い順'],
-] as const
+const sortLabels = {
+  newest: '新しい順',
+  oldest: '古い順',
+} as const satisfies Record<SortOrder, string>
 
 function ModeSwitch({ route, view }: { route: Route; view: View }) {
   return (
     <nav className="segmented mode-switch" aria-label="表示モード">
-      {modeLabels.map(([mode, label]) => (
+      {Mode.options.map(mode => (
         <Link
           key={mode}
           to={{ ...route, view, mode, entryId: null, original: false, q: '' }}
           aria-current={route.mode === mode ? 'page' : undefined}
         >
-          {label}
+          {modeLabels[mode]}
         </Link>
       ))}
     </nav>
@@ -65,7 +63,7 @@ function DisplayMenu({ route, view }: { route: Route; view: View }) {
         )}
         <fieldset className="segmented">
           <legend className="visually-hidden">並び順</legend>
-          {sortOrders.map(([sort, label]) => (
+          {SortOrder.options.map(sort => (
             <label key={sort}>
               <input
                 type="radio"
@@ -73,94 +71,11 @@ function DisplayMenu({ route, view }: { route: Route; view: View }) {
                 checked={route.sort === sort}
                 onChange={() => to({ sort })}
               />
-              {label}
+              {sortLabels[sort]}
             </label>
           ))}
         </fieldset>
       </div>
-    </>
-  )
-}
-
-type MenuItem = {
-  label: string
-  hint?: string
-  danger?: boolean
-  run: () => void
-}
-
-function menuItems(menu: HTMLElement) {
-  return [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-}
-
-function onMenuKey(e: KeyboardEvent<HTMLDivElement>) {
-  const items = menuItems(e.currentTarget)
-  const at = items.indexOf(document.activeElement as HTMLElement)
-  const target = {
-    ArrowDown: items[(at + 1) % items.length],
-    ArrowUp: items[(at - 1 + items.length) % items.length],
-    Home: items[0],
-    End: items.at(-1),
-  }[e.key]
-  if (!target) return
-  e.preventDefault()
-  target.focus()
-}
-
-function focusFirstItem(e: ToggleEvent<HTMLDivElement>) {
-  if (e.newState === 'open') menuItems(e.currentTarget)[0]?.focus()
-}
-
-function OverflowMenu({
-  items,
-  dialog,
-}: {
-  items: MenuItem[]
-  dialog: ReactNode
-}) {
-  const id = useId()
-  return (
-    <>
-      <button
-        type="button"
-        className="tool icon-tool"
-        popoverTarget={id}
-        aria-haspopup="menu"
-        aria-label="その他の操作"
-        title="その他の操作"
-      >
-        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-          <circle cx="4.5" cy="10" r="1.6" fill="currentColor" />
-          <circle cx="10" cy="10" r="1.6" fill="currentColor" />
-          <circle cx="15.5" cy="10" r="1.6" fill="currentColor" />
-        </svg>
-      </button>
-      <div
-        id={id}
-        popover="auto"
-        className="menu"
-        role="menu"
-        aria-label="その他の操作"
-        onKeyDown={onMenuKey}
-        onToggle={focusFirstItem}
-      >
-        {items.map(item => (
-          <button
-            key={item.label}
-            type="button"
-            role="menuitem"
-            className={item.danger ? 'menu-item danger' : 'menu-item'}
-            onClick={e => {
-              e.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
-              item.run()
-            }}
-          >
-            {item.label}
-            {item.hint && <kbd className="menu-hint">{item.hint}</kbd>}
-          </button>
-        ))}
-      </div>
-      {dialog}
     </>
   )
 }

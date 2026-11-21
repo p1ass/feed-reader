@@ -8,14 +8,19 @@ import {
 } from '@feed-reader/shared/entries'
 import { useQuery } from '@tanstack/react-query'
 import { type MouseEvent, useEffect, useRef } from 'react'
-import { trackClick, trackOpen, useDwell } from '../entry-states/reading.ts'
-import { entryQuery, useSetEntryState } from '../queries.ts'
+import {
+  trackClick,
+  trackOpen,
+  useDwell,
+  useSetEntryState,
+} from '../entry-states/queries.ts'
 import { useRoute } from '../route/navigation.ts'
-import { Related } from '../search/SimilarEntries.tsx'
+import { SimilarEntries } from '../search/SimilarEntries.tsx'
 import { FeedIcon } from '../ui/FeedIcon.tsx'
 import { useKeys } from '../ui/keys.ts'
 import { Link } from '../ui/Link.tsx'
 import { fullTime } from '../ui/time.ts'
+import { entryQuery } from './queries.ts'
 import { ShareButton } from './Share.tsx'
 import { sanitizeHtml } from './sanitize.ts'
 
@@ -216,7 +221,7 @@ export function Article({ entryId }: { entryId: EntryId }) {
           {translated && (
             <Link
               to={{ ...route, original: !route.original }}
-              replace
+              history="replace"
               className="tool"
               aria-current={route.original ? 'true' : undefined}
             >
@@ -244,7 +249,7 @@ export function Article({ entryId }: { entryId: EntryId }) {
           />
         )}
       </section>
-      <Related entryId={entry.id} />
+      <SimilarEntries entryId={entry.id} />
     </article>
   )
 }

@@ -1,21 +1,23 @@
 import type { ComponentProps, MouseEvent } from 'react'
-import { navigate, type Route, routeHref } from '../route/navigation.ts'
+import type { Route } from '../route/model.ts'
+import { routeHref } from '../route/model.ts'
+import { type HistoryChange, navigate } from '../route/navigation.ts'
 
 export function Link({
   to,
-  replace,
+  history,
   children,
   ...rest
 }: Omit<ComponentProps<'a'>, 'href' | 'onClick'> & {
   to: Route
-  replace?: boolean
+  history?: HistoryChange
   'data-read'?: boolean
 }) {
   const onClick = (e: MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
       return
     e.preventDefault()
-    navigate(to, { replace })
+    navigate(to, { history })
   }
   return (
     <a href={routeHref(to)} onClick={onClick} {...rest}>

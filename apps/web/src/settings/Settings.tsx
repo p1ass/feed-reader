@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { useMarkOnScroll } from '../storage.ts'
+import { useMarkOnScroll } from '../entries/store.ts'
 import { FolderOrderDialog } from '../subscriptions/FolderOrder.tsx'
 import { ThemeSwitch } from './Theme.tsx'
 
