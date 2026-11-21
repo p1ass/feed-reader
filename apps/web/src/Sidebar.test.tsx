@@ -8,21 +8,23 @@ import { Sidebar } from './Sidebar.tsx'
 
 function renderSidebar(tree: FolderTree) {
   return render(
-    <Sidebar
-      tree={tree}
-      route={{
-        view: null,
-        entryId: null,
-        mode: 'list',
-        unread: false,
-        sort: 'newest',
-        original: false,
-        q: '',
-      }}
-      current={{ kind: 'all' }}
-      open
-      onClose={() => {}}
-    />,
+    <QueryClientProvider client={new QueryClient()}>
+      <Sidebar
+        tree={tree}
+        route={{
+          view: null,
+          entryId: null,
+          mode: 'list',
+          unread: false,
+          sort: 'newest',
+          original: false,
+          q: '',
+        }}
+        current={{ kind: 'all' }}
+        open
+        onClose={() => {}}
+      />
+    </QueryClientProvider>,
   )
 }
 
