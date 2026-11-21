@@ -1565,6 +1565,44 @@ label.candidate:has(:checked) {
   padding: 0 1rem 1rem;
 }
 
+.new-entries {
+  position: sticky;
+  inset-block-start: 0.5rem;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  block-size: 0;
+}
+
+.tool.new-entries-button {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: var(--shadow-surface);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tool.new-entries-button:hover {
+    background: var(--surface);
+    filter: brightness(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .new-entries-button {
+    transition:
+      background-color var(--dur-hover) ease,
+      scale var(--dur-press) var(--ease-out),
+      opacity 200ms ease,
+      translate 240ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 -0.5rem;
+    }
+  }
+}
+
 .day-label {
   position: sticky;
   inset-block-start: 0;

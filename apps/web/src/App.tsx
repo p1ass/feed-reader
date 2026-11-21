@@ -16,6 +16,8 @@ import {
   entriesQuery,
   hybridSearchQuery,
   keywordSearchQuery,
+  newEntryCountQuery,
+  reloadFromFirstPage,
   treeQuery,
   useMarkViewRead,
 } from './queries.ts'
@@ -80,6 +82,11 @@ export function App() {
     ? (results?.data.hits ?? [])
     : (list.data?.pages.flatMap(p => p.entries) ?? [])
   const asOf = list.data?.pages[0]?.as_of
+  const client = useQueryClient()
+  const { data: arrivals } = useQuery({
+    ...newEntryCountQuery(view, unreadOnly, asOf),
+    enabled: listing && !searching && asOf !== undefined,
+  })
   const markRead = useMarkViewRead()
   const title = viewTitle(view, tree)
   const [storedSidebarOpen, setSidebarOpen] = useSidebarOpen()
@@ -174,6 +181,10 @@ export function App() {
               fetchNextPage={() => {
                 if (!list.isFetchingNextPage) void list.fetchNextPage()
               }}
+              newCount={searching ? 0 : arrivals.count}
+              onShowNew={() =>
+                reloadFromFirstPage(client, view, unreadOnly, route.sort)
+              }
               onRetry={() => void (searching ? keyword : list).refetch()}
             />
           ) : (

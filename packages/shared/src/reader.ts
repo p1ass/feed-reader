@@ -86,6 +86,18 @@ export const EntryListQuery = z
   })
 export type EntryListQuery = z.infer<typeof EntryListQuery>
 
+export const NewEntryCountQuery = z.object({
+  view: ViewParam,
+  unread: z
+    .enum(['0', '1'])
+    .default('0')
+    .transform(v => v === '1'),
+  since: z.coerce.number().int(),
+})
+
+export const NewEntryCount = z.object({ count: z.number().int() })
+export type NewEntryCount = z.infer<typeof NewEntryCount>
+
 export const EntrySummary = z.object({
   id: EntryId,
   feed_id: FeedId,

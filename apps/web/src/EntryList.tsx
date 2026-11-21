@@ -217,6 +217,8 @@ export function EntryList({
   status,
   hasNextPage,
   fetchNextPage,
+  newCount,
+  onShowNew,
   onRetry,
 }: {
   view: View
@@ -226,6 +228,8 @@ export function EntryList({
   status: 'pending' | 'error' | 'success'
   hasNextPage: boolean
   fetchNextPage: () => void
+  newCount: number
+  onShowNew: () => Promise<unknown>
   onRetry: () => void
 }) {
   const now = useNow()
@@ -327,6 +331,17 @@ export function EntryList({
     !sheetOpen,
   )
 
+  const showNew = async () => {
+    focusedId.current = null
+    if (scroller.current) scroller.current.scrollTop = 0
+    await onShowNew()
+    requestAnimationFrame(() =>
+      scroller.current
+        ?.querySelector<HTMLElement>('[data-entry-id] > .entry')
+        ?.focus({ preventScroll: true }),
+    )
+  }
+
   const groups = searching
     ? [{ key: 'search', label: '', entries }]
     : groupByDay(entries, now)
@@ -334,6 +349,17 @@ export function EntryList({
   return (
     <div className="list-scroll" ref={scroller}>
       <div className="list-column">
+        {newCount > 0 && (
+          <div className="new-entries">
+            <button
+              type="button"
+              className="tool new-entries-button"
+              onClick={showNew}
+            >
+              新着 {newCount} 件
+            </button>
+          </div>
+        )}
         {status === 'pending' && <p className="placeholder">読み込み中</p>}
         {status === 'error' && (
           <div className="placeholder">
