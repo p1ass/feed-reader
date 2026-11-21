@@ -30,7 +30,6 @@ export function Sheet({
         ref={ref}
         className="sheet"
         role="dialog"
-        aria-modal="true"
         aria-label="記事"
         tabIndex={-1}
       >
