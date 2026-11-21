@@ -9,6 +9,7 @@ import {
   FeedHealth,
   FolderTree,
   MarkReadResult,
+  NewEntryCount,
   type ReadEvent,
   type SortOrder,
   type View,
@@ -75,6 +76,14 @@ export const api = {
     if (cursor) params.set('cursor', cursor)
     if (limit) params.set('limit', String(limit))
     return request(EntryPage, `/entries?${params}`)
+  },
+  newEntryCount: (view: View, unread: boolean, since: number) => {
+    const params = new URLSearchParams({
+      view: viewPath(view),
+      since: String(since),
+    })
+    if (unread) params.set('unread', '1')
+    return request(NewEntryCount, `/entries/new-count?${params}`)
   },
   edition: (req: EditionRequest) =>
     request(Edition, '/edition', json('POST', req)),

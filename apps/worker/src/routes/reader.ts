@@ -11,6 +11,8 @@ import {
   type FolderTree,
   MarkEntriesReadRequest,
   MarkReadRequest,
+  NewEntryCount,
+  NewEntryCountQuery,
   ReadEventBatch,
   type View,
 } from '@feed-reader/shared/reader'
@@ -149,6 +151,20 @@ export function readerRoutes(now: () => number = Date.now) {
           : null,
       as_of: asOf,
     })
+  })
+
+  app.get('/entries/new-count', async c => {
+    const query = parseOr400(c, NewEntryCountQuery, c.req.query())
+    if (query instanceof Response) return query
+    const filter = viewFilter(query.view)
+    const where = [filter.sql, 'e.created_at > ?']
+    if (query.unread) where.push('s.read_at IS NULL')
+    const row = await c.env.DB.prepare(
+      `SELECT count(*) AS count ${fromEntries} WHERE ${where.join(' AND ')}`,
+    )
+      .bind(...filter.params, query.since)
+      .first()
+    return c.json(NewEntryCount.parse(row))
   })
 
   app.get('/entries/:id', async c => {
