@@ -93,7 +93,18 @@ export async function saveOutcome(
   )
   const entries = outcome.kind === 'ok' ? outcome.feed.entries : []
   const siteUrl = outcome.kind === 'ok' ? outcome.feed.siteUrl : null
+  const fetched = outcome.kind === 'ok' || outcome.kind === 'not-modified'
+  const movedTo = fetched ? outcome.movedTo : null
   await db.batch([
+    ...(movedTo === null
+      ? []
+      : [
+          db
+            .prepare(
+              'UPDATE feeds SET url = ?1 WHERE id = ?2 AND NOT EXISTS (SELECT 1 FROM feeds WHERE url = ?1)',
+            )
+            .bind(movedTo, feed.id),
+        ]),
     ...entries.map(entry => {
       const upsert = entryUpsert(feed.id, entry, siteUrl, now)
       return db.prepare(upsert.sql).bind(...upsert.params)
@@ -110,7 +121,7 @@ export async function saveOutcome(
         next.lastError,
         next.status,
         now,
-        outcome.kind === 'ok' || outcome.kind === 'not-modified' ? now : null,
+        fetched ? now : null,
         next.nextFetchAt,
         siteUrl,
         feed.id,

@@ -18,6 +18,7 @@ function okWithPostsAt(publishedAt: (number | null)[]): FetchOutcome {
     },
     etag: null,
     lastModified: null,
+    movedTo: null,
   }
 }
 
@@ -53,6 +54,7 @@ describe('次の取得時刻の決定 schedule', () => {
         feed: { title: null, siteUrl: null, entries: [] },
         etag: '"new"',
         lastModified: null,
+        movedTo: null,
       },
       Date.UTC(2026, 10, 15, 12),
     )
@@ -108,7 +110,7 @@ describe('次の取得時刻の決定 schedule', () => {
         intervalSec: 3600,
         errorCount: 3,
       },
-      { kind: 'not-modified', etag: null, lastModified: null },
+      { kind: 'not-modified', etag: null, lastModified: null, movedTo: null },
       Date.UTC(2026, 10, 15, 12),
     )
 

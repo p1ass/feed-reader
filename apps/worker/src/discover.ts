@@ -56,7 +56,7 @@ export async function discover(
   if (!res.ok) {
     return { kind: 'fetch-error', url: url.href, message: `HTTP ${res.status}` }
   }
-  const pageUrl = res.url || url.href
+  const pageUrl = page.url
   const text = decodeBody(body, res.headers.get('Content-Type'))
   const parsed = parseFeed(text)
   if (parsed.ok) {

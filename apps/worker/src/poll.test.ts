@@ -513,7 +513,12 @@ describe('取得結果の保存 saveOutcome', () => {
         interval_sec: 3600,
         error_count: 0,
       }),
-      { kind: 'not-modified', etag: '"v1"', lastModified: null },
+      {
+        kind: 'not-modified',
+        etag: '"v1"',
+        lastModified: null,
+        movedTo: null,
+      },
       9000,
     )
 
