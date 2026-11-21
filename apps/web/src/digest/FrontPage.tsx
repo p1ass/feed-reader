@@ -87,13 +87,14 @@ export function FrontPage({
 }) {
   const route = useRoute()
   useKeys(
-    {
-      space: onNext,
-      arrowright: onNext,
-      'shift+space': onBack,
-      arrowleft: onBack,
-    },
-    active,
+    active
+      ? {
+          space: onNext,
+          arrowright: onNext,
+          'shift+space': onBack,
+          arrowleft: onBack,
+        }
+      : {},
   )
   const to = (story: ArrangedStory): Route => ({
     ...route,

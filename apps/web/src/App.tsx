@@ -1,5 +1,5 @@
 import type { EntryId } from '@feed-reader/shared/entries'
-import { type View, viewPath } from '@feed-reader/shared/views'
+import { listScope, type View, viewPath } from '@feed-reader/shared/views'
 import {
   useInfiniteQuery,
   useQuery,
@@ -24,7 +24,6 @@ import {
   navigate,
   paneOf,
   showsList,
-  tracksUnread,
   useRoute,
 } from './route/navigation.ts'
 import { startEmbedder, useEmbedder } from './search/embedder.ts'
@@ -67,7 +66,7 @@ export function App() {
   const { data: tree } = useQuery(treeQuery)
   const searching = route.q !== ''
   const listing = showsList(route, view)
-  const unreadOnly = route.unread && tracksUnread(view)
+  const scope = listScope(view, route.unread)
   const list = useInfiniteQuery(listQuery(route))
   const embedder = useEmbedder()
   const keyword = useQuery(keywordSearchQuery(route.q, view))
@@ -81,7 +80,7 @@ export function App() {
   const asOf = list.data?.pages[0]?.as_of
   const client = useQueryClient()
   const { data: arrivals } = useQuery({
-    ...newEntryCountQuery(view, unreadOnly, asOf),
+    ...newEntryCountQuery(scope, asOf),
     enabled: listing && !searching && asOf !== undefined,
   })
   const markRead = useMarkViewRead()
@@ -166,7 +165,7 @@ export function App() {
           />
           {listing ? (
             <EntryList
-              key={`${viewPath(view)}:${unreadOnly}:${route.sort}`}
+              key={`${viewPath(view)}:${scope.unreadOnly}:${route.sort}`}
               view={view}
               route={route}
               entries={entries}
@@ -179,9 +178,7 @@ export function App() {
                 if (!list.isFetchingNextPage) void list.fetchNextPage()
               }}
               newCount={searching ? 0 : arrivals.count}
-              onShowNew={() =>
-                reloadFromFirstPage(client, view, unreadOnly, route.sort)
-              }
+              onShowNew={() => reloadFromFirstPage(client, scope, route.sort)}
               onRetry={() => void (searching ? keyword : list).refetch()}
             />
           ) : (

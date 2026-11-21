@@ -1,5 +1,5 @@
 import { displayTitle, type EntryId } from '@feed-reader/shared/entries'
-import { type View, viewPath } from '@feed-reader/shared/views'
+import { listScope, type View, viewPath } from '@feed-reader/shared/views'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api } from '../api.ts'
@@ -71,7 +71,7 @@ function EndScreen({
   onMore: () => void
   onUndo: (() => void) | null
 }) {
-  useKeys(onUndo ? { arrowleft: onUndo, z: onUndo } : {}, active)
+  useKeys(active && onUndo ? { arrowleft: onUndo, z: onUndo } : {})
   const [finishedAt] = useState(() => Date.now())
   const count = (kind: DecisionKind) =>
     session.decisions.filter(d => d.kind === kind).length
@@ -215,7 +215,8 @@ export function Digest({
   const [size, setSize] = useDigestSize()
   const { mutate: setState } = useSetEntryState()
   const start = useMutation({
-    mutationFn: (n: number) => api.entries(view, true, 'newest', null, n),
+    mutationFn: (n: number) =>
+      api.entries(listScope(view, true), 'newest', null, n),
     onSuccess: (page, n) => digestSessions.start(key, n, page.entries),
     onError: (_error, n) => {
       if (session)

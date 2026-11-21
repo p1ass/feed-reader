@@ -2,7 +2,7 @@ import { displayTitle, type EntrySummary } from '@feed-reader/shared/entries'
 import { type PointerEvent, type ReactNode, useCallback, useRef } from 'react'
 import { trackClick } from '../entry-states/reading.ts'
 import { FeedIcon } from '../ui/FeedIcon.tsx'
-import { useKeys } from '../ui/keys.ts'
+import { type KeyMap, useKeys } from '../ui/keys.ts'
 import { clockTime, dayLabel, useNow } from '../ui/time.ts'
 import type { DecisionKind } from './session.ts'
 
@@ -203,25 +203,23 @@ export function Deck({
 
   const swipe = useSwipe(decide, onOpen)
 
-  useKeys(
-    {
-      arrowright: e => !e.repeat && decide('skip'),
-      space: e => !e.repeat && decide('skip'),
-      arrowup: e => !e.repeat && decide('save'),
-      s: e => !e.repeat && decide('save'),
-      l: e => !e.repeat && decide('like'),
-      enter: onOpen,
-      o: onOpen,
-      arrowleft: undo,
-      z: undo,
-      v: () => {
-        if (!entry.url) return
-        trackClick(entry.id)
-        window.open(entry.url, '_blank', 'noopener,noreferrer')
-      },
+  const deckKeys: KeyMap = {
+    arrowright: e => !e.repeat && decide('skip'),
+    space: e => !e.repeat && decide('skip'),
+    arrowup: e => !e.repeat && decide('save'),
+    s: e => !e.repeat && decide('save'),
+    l: e => !e.repeat && decide('like'),
+    enter: onOpen,
+    o: onOpen,
+    arrowleft: undo,
+    z: undo,
+    v: () => {
+      if (!entry.url) return
+      trackClick(entry.id)
+      window.open(entry.url, '_blank', 'noopener,noreferrer')
     },
-    active,
-  )
+  }
+  useKeys(active ? deckKeys : {})
 
   return (
     <div className="deck">
