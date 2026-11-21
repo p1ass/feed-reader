@@ -9,8 +9,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import { api } from '../api.ts'
-import { treeQuery } from '../queries.ts'
+import { api } from './api.ts'
+import { treeQuery } from './queries.ts'
 
 const EDGE_ZONE_PX = 44
 const EDGE_SPEED_PX_PER_SEC = 480

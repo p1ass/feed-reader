@@ -1,12 +1,13 @@
 import type { FeedNode, FolderTree } from '@feed-reader/shared/subscriptions'
 import { type View, viewPath } from '@feed-reader/shared/views'
-import { failureReason, HealthNotice } from '../monitoring/Health.tsx'
-import type { Route } from '../route/navigation.ts'
+import { AppStatusButton } from '../monitoring/AppStatus.tsx'
+import { failureReason } from '../monitoring/model.ts'
+import { type Route, viewRoute } from '../route/model.ts'
 import { SettingsButton } from '../settings/Settings.tsx'
-import { useCollapsedFolders } from '../storage.ts'
 import { FeedIcon } from '../ui/FeedIcon.tsx'
 import { Link } from '../ui/Link.tsx'
-import { AddFeedButton } from './Subscriptions.tsx'
+import { AddFeedButton } from './AddFeed.tsx'
+import { useCollapsedFolders } from './store.ts'
 
 function Count({ n }: { n: number }) {
   return n > 0 ? <span className="count">{n}</span> : null
@@ -35,7 +36,7 @@ export function Sidebar({
     const active = viewPath(view) === viewPath(current)
     return (
       <Link
-        to={{ ...route, view, entryId: null, original: false, q: '' }}
+        to={viewRoute(route, view)}
         className="nav-item"
         aria-current={active ? 'page' : undefined}
       >
@@ -128,7 +129,7 @@ export function Sidebar({
         )}
       </div>
       <footer className="sidebar-footer">
-        <HealthNotice tree={tree} route={route} />
+        <AppStatusButton tree={tree} route={route} />
         <AddFeedButton route={route} />
         <SettingsButton canReorderFolders={(tree?.folders.length ?? 0) > 1} />
       </footer>
@@ -152,24 +153,4 @@ export function SidebarGlyph() {
       <path d="M8 3.5v13" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   )
-}
-
-export function viewTitle(view: View, tree: FolderTree | undefined) {
-  switch (view.kind) {
-    case 'all':
-      return 'すべて'
-    case 'starred':
-      return '保存済み'
-    case 'liked':
-      return 'いいね'
-    case 'folder':
-      return tree?.folders.find(f => f.id === view.id)?.name ?? ''
-    case 'feed':
-      return (
-        [
-          ...(tree?.folders.flatMap(f => f.feeds) ?? []),
-          ...(tree?.unfiled ?? []),
-        ].find(f => f.id === view.id)?.title ?? ''
-      )
-  }
 }

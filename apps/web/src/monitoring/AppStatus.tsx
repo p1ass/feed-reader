@@ -1,72 +1,24 @@
-import type { FeedHealth } from '@feed-reader/shared/crawl'
-import {
-  type AppStatus,
-  type CronState,
-  cronState,
-} from '@feed-reader/shared/monitoring'
-import type {
-  FeedId,
-  FeedNode,
-  FolderTree,
-} from '@feed-reader/shared/subscriptions'
-import {
-  queryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
+import type { AppStatus, CronState } from '@feed-reader/shared/monitoring'
+import { cronState } from '@feed-reader/shared/monitoring'
+import type { FeedNode, FolderTree } from '@feed-reader/shared/subscriptions'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
-import { api } from '../api.ts'
-import { treeQuery } from '../queries.ts'
-import type { Route } from '../route/navigation.ts'
-import { UnsubscribeDialog } from '../subscriptions/Subscriptions.tsx'
+import type { Route } from '../route/model.ts'
+import { allFeeds } from '../subscriptions/model.ts'
+import { setFeedHealth } from '../subscriptions/queries.ts'
+import { UnsubscribeDialog } from '../subscriptions/UnsubscribeDialog.tsx'
 import { FeedIcon } from '../ui/FeedIcon.tsx'
 import { relativeTime, useNow } from '../ui/time.ts'
+import { api } from './api.ts'
+import {
+  attentionLabel,
+  type Failing,
+  failingFeeds,
+  failureReason,
+} from './model.ts'
+import { statusQuery } from './queries.ts'
 
-type Failing = Extract<FeedHealth, { kind: 'failing' }>
-
-export function failureReason(health: Failing) {
-  switch (health.status) {
-    case 'http-error':
-      return health.lastError
-        ? `フィードを取得できません (${health.lastError})`
-        : 'フィードを取得できません'
-    case 'network-error':
-      return 'サイトに接続できません'
-    case 'parse-error':
-      return 'フィードの形式を読み取れません'
-    case 'robots-disallowed':
-      return 'robots.txt で取得が禁止されています'
-  }
-}
-
-const statusQuery = queryOptions({
-  queryKey: ['status'],
-  queryFn: api.status,
-  staleTime: 60_000,
-})
-
-const allFeeds = (tree: FolderTree | undefined) => [
-  ...(tree?.folders.flatMap(f => f.feeds) ?? []),
-  ...(tree?.unfiled ?? []),
-]
-
-const failingFeeds = (tree: FolderTree | undefined) =>
-  allFeeds(tree).filter(f => f.health.kind === 'failing')
-
-function noticeLabel(
-  cron: CronState | null,
-  failing: number,
-  enrichFailed: number,
-) {
-  if (cron?.kind === 'stale') return '巡回が止まっています'
-  if (cron?.kind === 'failed') return '巡回でエラーが発生しました'
-  if (failing > 0) return `不調なフィード ${failing} 件`
-  if (enrichFailed > 0) return `翻訳・要約に失敗した記事 ${enrichFailed} 件`
-  return null
-}
-
-export function HealthNotice({
+export function AppStatusButton({
   tree,
   route,
 }: {
@@ -78,7 +30,7 @@ export function HealthNotice({
   const [open, setOpen] = useState(false)
   const [unsubscribing, setUnsubscribing] = useState<FeedNode | null>(null)
   const cron = status ? cronState(status, now) : null
-  const label = noticeLabel(
+  const label = attentionLabel(
     cron,
     failingFeeds(tree).length,
     status?.enrich.failed ?? 0,
@@ -97,7 +49,7 @@ export function HealthNotice({
         </button>
       )}
       {open && (
-        <HealthDialog
+        <AppStatusDialog
           tree={tree}
           status={status}
           cron={cron}
@@ -118,7 +70,7 @@ export function HealthNotice({
   )
 }
 
-function HealthDialog({
+function AppStatusDialog({
   tree,
   status,
   cron,
@@ -219,19 +171,6 @@ function CronSection({
   )
 }
 
-function withHealth(tree: FolderTree, id: FeedId, health: FeedHealth) {
-  const update = (feed: FeedNode) =>
-    feed.id === id ? { ...feed, health } : feed
-  return {
-    ...tree,
-    folders: tree.folders.map(folder => ({
-      ...folder,
-      feeds: folder.feeds.map(update),
-    })),
-    unfiled: tree.unfiled.map(update),
-  }
-}
-
 function sinceLastSuccess(health: Failing, now: number) {
   return health.lastSuccessAt === null
     ? '一度も取得できていません'
@@ -250,13 +189,7 @@ function FailingFeedRow({
   const client = useQueryClient()
   const refetch = useMutation({
     mutationFn: () => api.refetchFeed(feed.id),
-    onSuccess: health => {
-      client.setQueryData<FolderTree>(
-        treeQuery.queryKey,
-        tree => tree && withHealth(tree, feed.id, health),
-      )
-      void client.invalidateQueries({ queryKey: treeQuery.queryKey })
-    },
+    onSuccess: health => setFeedHealth(client, feed.id, health),
   })
   const { health } = feed
   const outcome = refetch.isError
@@ -311,7 +244,8 @@ function EnrichSection({ failed }: { failed: number }) {
   const client = useQueryClient()
   const retry = useMutation({
     mutationFn: api.retryEnrich,
-    onSuccess: () => client.invalidateQueries({ queryKey: ['status'] }),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: statusQuery.queryKey }),
   })
   return (
     <section className="health-section health-row">

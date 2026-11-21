@@ -13,7 +13,7 @@
 | 購読 | `subscribe` / `unsubscribe` | フィードを追加、購読解除 | フィードの行を作成するか削除する操作 | worker `subscriptions` |
 | フィードの発見 | `Discovery` | | サイトの URL から購読できるフィードを探した結果 | worker `subscriptions` |
 | フォルダの指定 | `FolderChoice` | | 追加と移動の先。なし、既存、新規のいずれか | shared `subscriptions` |
-| 購読の一覧 | `FolderTree` | サイドバー | フォルダとフィードの木と未読数 | worker `subscriptions`、shared `subscriptions` |
+| 購読の一覧 | `FolderTree` | サイドバー | フォルダとフィードの木と未読数 | worker `subscriptions`、shared `subscriptions`、web `subscriptions` |
 | OPML | `Opml` | | Feedly から移行したときのインポート元 | worker `subscriptions` |
 
 ## 巡回
@@ -26,14 +26,14 @@
 | 取得の状態 | `FetchStatus` | | 最後の取得の結果の種類。`feeds.last_fetch_status` | shared `crawl` |
 | 巡回の予定 | `FetchSchedule` | | 次回の取得時刻、間隔、失敗回数 | worker `crawl` |
 | フィードの解析 | `ParsedFeed` / `ParsedEntry` | | RSS か Atom を解析した結果 | worker `crawl` |
-| フィードの不調 | `FeedHealth` | 不調 | 連続した取得の失敗。種類ごとに不調とみなす回数が決まる | worker `crawl`、shared `crawl` |
+| フィードの不調 | `FeedHealth` | 不調 | 連続した取得の失敗。種類ごとに不調とみなす回数が決まる | worker `crawl`、shared `crawl`、web `monitoring` |
 | robots.txt | `Robots` | | クローラーへの許可と禁止の規則 | shared `robots` |
 
 ## 記事
 
 | 概念 | 英語 | 画面の語 | 意味 | パッケージ |
 | --- | --- | --- | --- | --- |
-| 記事 | `Entry` | 記事 | フィードの 1 項目。`entries` の行 | worker `entries`、shared `entries` |
+| 記事 | `Entry` | 記事 | フィードの 1 項目。`entries` の行 | worker `entries`、shared `entries`、web `entries` |
 | 記事の要約 | `EntrySummary` | | 一覧に表示する記事の項目。本文を含まない | shared `entries` |
 | 記事の詳細 | `EntryDetail` | | シートに表示する本文を含む記事 | shared `entries` |
 | 表示する本文 | `displayedBody` | | 訳文、全文、フィードの本文の優先順で選択した本文 | worker `entries`、shared `entries` |
@@ -53,7 +53,7 @@
 
 | 概念 | 英語 | 画面の語 | 意味 | パッケージ |
 | --- | --- | --- | --- | --- |
-| 記事の状態 | `EntryState` | | 既読、保存、いいねの 3 つのフラグ | worker `entry-states`、shared `entry-states` |
+| 記事の状態 | `EntryState` | | 既読、保存、いいねの 3 つのフラグ | worker `entry-states`、shared `entry-states`、web `entry-states` |
 | 既読 | `read` | 既読 | 読み終えた記事に付けるフラグ | 同上 |
 | 保存 | `starred` | 保存 | あとで読みたい記事に付けるフラグ。DB と API では `starred` | 同上 |
 | いいね | `liked` | いいね | 再読は不要だが良かった記事に付けるフラグ | 同上 |
@@ -78,8 +78,8 @@
 | 概念 | 英語 | 画面の語 | 意味 | パッケージ |
 | --- | --- | --- | --- | --- |
 | 検索 | `search` | 検索 | キーワード検索とベクトル検索を RRF で統合した結果 | worker `search`、shared `search`、web `search` |
-| 類似記事 | `SimilarEntries` | 関連する記事、同じ話題 | 記事自身のベクトルで探した近い記事 | worker `search`、shared `search` |
-| 一面の編成 | `FrontPageArrangement` | | 関心のスコアで記事を一面の枠に配置した結果 | worker `front-page`、shared `front-page` |
+| 類似記事 | `SimilarEntries` | 関連する記事、同じ話題 | 記事自身のベクトルで探した近い記事 | worker `search`、shared `search`、web `search` |
+| 一面の編成 | `FrontPageArrangement` | | 関心のスコアで記事を一面の枠に配置した結果 | worker `front-page`、shared `front-page`、web `digest` |
 | 関心のシグナル | `Signal` | | いいね、保存、よく読んだ記事のベクトルと重み | worker `front-page` |
 
 ## 読書モード
@@ -95,6 +95,14 @@
 | 判断 | `Decision` | スキップ、保存、いいね | デッキで 1 枚ごとに下す判断 | web `digest` |
 | デッキ | `Deck` | デッキ | 1 枚ずつ判断するダイジェストの表示 | web `digest` |
 | 一面 | `FrontPage` | 一面 | 1 画面を 1 ページとして並べるダイジェストの表示 | web `digest` |
+| スクロールで既読 | `markOnScroll` / `markPassedRead` | スクロールで既読 | 一覧で通り過ぎた記事を既読にすること。設定で切り替える | web `entries`、web `entry-states` |
+
+## 設定
+
+| 概念 | 英語 | 画面の語 | 意味 | パッケージ |
+| --- | --- | --- | --- | --- |
+| 設定 | `Settings` | 設定 | 端末ごとに保存する表示と操作の設定のパネル | web `settings` |
+| テーマ | `Theme` | テーマ | システム、ライト、ダークの配色 | web `settings` |
 
 ## 監視
 
@@ -103,11 +111,11 @@
 | cron の記録 | `CronRecord` | | 最後の cron の完了時刻とエラー | worker `monitoring`、shared `monitoring` |
 | cron の状態 | `CronState` | 巡回が止まっています、巡回でエラーが発生しました | cron の記録から判定した正常、停止、失敗 | shared `monitoring` |
 | 死活 | `Health` | | `/api/health` が返す監視用の結果 | worker `monitoring`、shared `monitoring` |
-| 稼働状況 | `AppStatus` | 確認が必要な項目 | cron の記録と加工の件数 | worker `monitoring`、shared `monitoring` |
+| 稼働状況 | `AppStatus` | 確認が必要な項目 | cron の記録と加工の件数 | worker `monitoring`、shared `monitoring`、web `monitoring` |
 | 知らせ | `Notice` | | 画面下部に表示する操作の結果 | web `ui` |
 
 ## アイコン
 
 | 概念 | 英語 | 画面の語 | 意味 | パッケージ |
 | --- | --- | --- | --- | --- |
-| フィードのアイコン | `FeedIcon` | | サイトの favicon。取得結果を D1 に保存する | worker `icons` |
+| フィードのアイコン | `FeedIcon` | | サイトの favicon。取得結果を D1 に保存する | worker `icons`、web `ui` |

@@ -2,27 +2,29 @@ import { displayTitle, type EntryId } from '@feed-reader/shared/entries'
 import { listScope, type View, viewPath } from '@feed-reader/shared/views'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { api } from '../api.ts'
-import { markPassedRead, useSetEntryState } from '../queries.ts'
-import {
-  type DigestLayout,
-  digestSizes,
-  useDigestLayout,
-  useDigestSize,
-  useIsWide,
-} from '../storage.ts'
+import { fetchLatestEntries } from '../entries/queries.ts'
+import { markPassedRead, useSetEntryState } from '../entry-states/queries.ts'
 import { useKeys } from '../ui/keys.ts'
 import { notifyRetry } from '../ui/Notice.tsx'
+import { useIsWide } from '../ui/viewport.ts'
 import { Deck } from './Deck.tsx'
-import { FrontPage, frontLayouts } from './FrontPage.tsx'
+import { FrontPage } from './FrontPage.tsx'
 import {
   type DecisionKind,
-  digestSessions,
+  type DigestLayout,
+  type DigestSession,
+  digestSizes,
+  frontLayouts,
   isDone,
-  type Session,
   settledIds,
+} from './model.ts'
+import { frontPageQuery } from './queries.ts'
+import {
+  digestSessions,
+  useDigestLayout,
   useDigestSession,
-} from './session.ts'
+  useDigestSize,
+} from './store.ts'
 
 const layoutLabels = [
   ['deck', 'デッキ'],
@@ -36,7 +38,7 @@ function formatDuration(ms: number) {
   return m < 60 ? `${m}分${s % 60}秒` : `${Math.floor(m / 60)}時間${m % 60}分`
 }
 
-function Progress({ session }: { session: Session }) {
+function Progress({ session }: { session: DigestSession }) {
   const total = session.entries.length
   const done = session.entries.filter(e => isDone(session, e)).length
   const left = total - done
@@ -66,7 +68,7 @@ function EndScreen({
   onMore,
   onUndo,
 }: {
-  session: Session
+  session: DigestSession
   active: boolean
   onMore: () => void
   onUndo: (() => void) | null
@@ -136,7 +138,7 @@ function FrontPages({
   active,
   view,
 }: {
-  session: Session
+  session: DigestSession
   active: boolean
   view: View
 }) {
@@ -145,19 +147,7 @@ function FrontPages({
   const candidates = session.entries
     .filter(e => !isDone(session, e))
     .map(e => e.id)
-  const arrangement = useQuery({
-    queryKey: [
-      'front-page',
-      session.view,
-      session.startedAt,
-      session.page,
-      layout.size,
-    ],
-    queryFn: () => api.frontPage({ ids: candidates, ...layout }),
-    enabled: candidates.length > 0,
-    staleTime: Number.POSITIVE_INFINITY,
-    refetchOnWindowFocus: false,
-  })
+  const arrangement = useQuery(frontPageQuery(session, layout, candidates))
   if (!arrangement.data && candidates.length === 0) return null
   if (arrangement.isError)
     return (
@@ -215,8 +205,7 @@ export function Digest({
   const [size, setSize] = useDigestSize()
   const { mutate: setState } = useSetEntryState()
   const start = useMutation({
-    mutationFn: (n: number) =>
-      api.entries(listScope(view, true), 'newest', null, n),
+    mutationFn: (n: number) => fetchLatestEntries(listScope(view, true), n),
     onSuccess: (page, n) => digestSessions.start(key, n, page.entries),
     onError: (_error, n) => {
       if (session)

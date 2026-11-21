@@ -1,5 +1,5 @@
 import type { EntryId } from '@feed-reader/shared/entries'
-import { listScope, type View, viewPath } from '@feed-reader/shared/views'
+import { listScope, viewPath } from '@feed-reader/shared/views'
 import {
   useInfiniteQuery,
   useQuery,
@@ -8,74 +8,38 @@ import {
 import { useEffect } from 'react'
 import { Digest } from './digest/Digest.tsx'
 import { EntryList } from './entries/EntryList.tsx'
-import { Sheet } from './entries/Sheet.tsx'
 import {
-  hybridSearchQuery,
-  keywordSearchQuery,
   listQuery,
   newEntryCountQuery,
   reloadFromFirstPage,
-  treeQuery,
-  useMarkViewRead,
-} from './queries.ts'
+  useRefreshAfterAway,
+} from './entries/queries.ts'
+import { Sheet } from './entries/Sheet.tsx'
+import { useMarkViewRead } from './entry-states/queries.ts'
 import { MainHeader } from './route/MainHeader.tsx'
-import {
-  closeEntry,
-  navigate,
-  paneOf,
-  showsList,
-  useRoute,
-} from './route/navigation.ts'
-import { startEmbedder, useEmbedder } from './search/embedder.ts'
-import {
-  pickResults,
-  SEARCH_INPUT_ID,
-  SearchField,
-  searchStatus,
-} from './search/SearchField.tsx'
-import { useIsWide, useSidebarOpen } from './storage.ts'
-import { Sidebar, SidebarGlyph, viewTitle } from './subscriptions/Sidebar.tsx'
+import { paneOf, showsList, viewOf } from './route/model.ts'
+import { closeEntry, navigate, useRoute } from './route/navigation.ts'
+import { useSearch } from './search/queries.ts'
+import { SEARCH_INPUT_ID, SearchField } from './search/SearchField.tsx'
+import { viewTitle } from './subscriptions/model.ts'
+import { treeQuery } from './subscriptions/queries.ts'
+import { Sidebar, SidebarGlyph } from './subscriptions/Sidebar.tsx'
+import { useSidebarOpen } from './subscriptions/store.ts'
 import { useKeys } from './ui/keys.ts'
 import { NoticeRegion } from './ui/Notice.tsx'
-
-const allView: View = { kind: 'all' }
-const REFRESH_AFTER_HIDDEN_MS = 3 * 60_000
-
-function useRefreshAfterAway(enabled: boolean) {
-  const client = useQueryClient()
-  useEffect(() => {
-    if (!enabled) return
-    let hiddenAt: number | null = null
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        hiddenAt = Date.now()
-        return
-      }
-      if (hiddenAt !== null && Date.now() - hiddenAt >= REFRESH_AFTER_HIDDEN_MS)
-        void client.invalidateQueries({ queryKey: ['entries'] })
-      hiddenAt = null
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [client, enabled])
-}
+import { useIsWide } from './ui/viewport.ts'
 
 export function App() {
   const route = useRoute()
-  const view = route.view ?? allView
+  const view = viewOf(route)
   const { data: tree } = useQuery(treeQuery)
   const searching = route.q !== ''
   const listing = showsList(route, view)
   const scope = listScope(view, route.unread)
   const list = useInfiniteQuery(listQuery(route))
-  const embedder = useEmbedder()
-  const keyword = useQuery(keywordSearchQuery(route.q, view))
-  const hybrid = useQuery(
-    hybridSearchQuery(route.q, view, embedder.kind === 'ready'),
-  )
-  const results = pickResults(keyword, hybrid)
+  const search = useSearch(route.q, view)
   const entries = searching
-    ? (results?.data.hits ?? [])
+    ? search.hits
     : (list.data?.pages.flatMap(p => p.entries) ?? [])
   const asOf = list.data?.pages[0]?.as_of
   const client = useQueryClient()
@@ -91,10 +55,6 @@ export function App() {
   const sheetOpen = route.entryId !== null
   const openIndex = entries.findIndex(e => e.id === route.entryId)
   useRefreshAfterAway(!sheetOpen)
-
-  useEffect(() => {
-    if (searching) startEmbedder()
-  }, [searching])
 
   useEffect(() => {
     document.title = title ? `${title} - Feed Reader` : 'Feed Reader'
@@ -114,7 +74,7 @@ export function App() {
     if (openIndex < 0 || !target) return
     navigate(
       { ...route, view, entryId: target.id, original: false },
-      { replace: true },
+      { history: 'replace' },
     )
   }
 
@@ -145,9 +105,7 @@ export function App() {
             view={view}
             title={title}
             search={<SearchField route={route} />}
-            searchStatus={
-              searching ? searchStatus(embedder, results, hybrid.isError) : null
-            }
+            searchStatus={search.summary}
             leading={
               sidebarOpen ? null : (
                 <button
@@ -170,16 +128,14 @@ export function App() {
               route={route}
               entries={entries}
               searching={searching}
-              status={
-                searching ? (results ? 'success' : keyword.status) : list.status
-              }
+              status={searching ? search.status : list.status}
               hasNextPage={!searching && list.hasNextPage}
               fetchNextPage={() => {
                 if (!list.isFetchingNextPage) void list.fetchNextPage()
               }}
               newCount={searching ? 0 : arrivals.count}
               onShowNew={() => reloadFromFirstPage(client, scope, route.sort)}
-              onRetry={() => void (searching ? keyword : list).refetch()}
+              onRetry={() => (searching ? search.retry() : void list.refetch())}
             />
           ) : (
             <Digest

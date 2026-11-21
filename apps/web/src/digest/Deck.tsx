@@ -1,10 +1,10 @@
 import { displayTitle, type EntrySummary } from '@feed-reader/shared/entries'
 import { type PointerEvent, type ReactNode, useCallback, useRef } from 'react'
-import { trackClick } from '../entry-states/reading.ts'
+import { trackClick } from '../entry-states/queries.ts'
 import { FeedIcon } from '../ui/FeedIcon.tsx'
 import { type KeyMap, useKeys } from '../ui/keys.ts'
 import { clockTime, dayLabel, useNow } from '../ui/time.ts'
-import type { DecisionKind } from './session.ts'
+import type { DecisionKind } from './model.ts'
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const easeOut = 'cubic-bezier(0.23, 1, 0.32, 1)'

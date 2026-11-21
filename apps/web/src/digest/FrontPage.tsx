@@ -5,18 +5,12 @@ import type {
 } from '@feed-reader/shared/front-page'
 import type { View } from '@feed-reader/shared/views'
 import type { CSSProperties } from 'react'
-import { type Route, useRoute } from '../route/navigation.ts'
+import type { Route } from '../route/model.ts'
+import { useRoute } from '../route/navigation.ts'
 import { FeedIcon } from '../ui/FeedIcon.tsx'
 import { useKeys } from '../ui/keys.ts'
 import { Link } from '../ui/Link.tsx'
 import { clockTime, dayLabel, useNow } from '../ui/time.ts'
-
-export type FrontLayout = { size: number; headlines: number }
-
-export const frontLayouts = {
-  wide: { size: 12, headlines: 4 },
-  narrow: { size: 9, headlines: 3 },
-} as const satisfies Record<string, FrontLayout>
 
 const tiers = ['lead', 'second', 'small'] as const
 type Tier = (typeof tiers)[number]

@@ -1,60 +1,20 @@
-import { EntryId, EntrySummary } from '@feed-reader/shared/entries'
-import {
-  EntryState,
-  type EntryStatePatch,
-} from '@feed-reader/shared/entry-states'
+import type { EntryId, EntrySummary } from '@feed-reader/shared/entries'
+import type { EntryState } from '@feed-reader/shared/entry-states'
 import { useSyncExternalStore } from 'react'
-import * as z from 'zod/mini'
-
-const decisionKinds = ['skip', 'save', 'like'] as const
-export type DecisionKind = (typeof decisionKinds)[number]
-
-const Decision = z.object({
-  id: EntryId,
-  kind: z.enum(decisionKinds),
-  prior: z.partial(EntryState),
-})
-export type Decision = z.infer<typeof Decision>
-
-const Session = z.object({
-  view: z.string(),
-  size: z.int(),
-  startedAt: z.int(),
-  entries: z.array(EntrySummary),
-  decisions: z.array(Decision),
-  flipped: z.array(EntryId),
-  page: z.int(),
-})
-export type Session = z.infer<typeof Session>
-
-const decisionPatch = {
-  skip: { read: true },
-  save: { starred: true, read: true },
-  like: { liked: true, read: true },
-} as const satisfies Record<DecisionKind, EntryStatePatch>
-
-function decide(entry: EntrySummary, kind: DecisionKind) {
-  const patch: Partial<EntryState> = decisionPatch[kind]
-  const prior: Partial<EntryState> = {}
-  for (const key of ['read', 'starred', 'liked'] as const) {
-    const next = patch[key]
-    if (next !== undefined && entry[key] !== next) prior[key] = entry[key]
-  }
-  return { patch, decision: { id: entry.id, kind, prior } }
-}
-
-export function settledIds(session: Session) {
-  return new Set([...session.decisions.map(d => d.id), ...session.flipped])
-}
-
-export function isDone(session: Session, entry: EntrySummary) {
-  return entry.read || settledIds(session).has(entry.id)
-}
+import { useStoredState } from '../ui/stored-state.ts'
+import {
+  type DecisionKind,
+  type DigestLayout,
+  DigestSession,
+  decide,
+  digestSizes,
+  settledIds,
+} from './model.ts'
 
 const storageKey = (view: string) => `feed-reader:digest:${view}`
 const parsed = new Map<
   string,
-  { raw: string | null; session: Session | null }
+  { raw: string | null; session: DigestSession | null }
 >()
 const listeners = new Set<() => void>()
 
@@ -66,19 +26,21 @@ function read(view: string) {
   }
 }
 
-function load(view: string): Session | null {
+function load(view: string): DigestSession | null {
   const raw = read(view)
   const cached = parsed.get(view)
   if (cached && cached.raw === raw) return cached.session
-  let session: Session | null = null
+  let session: DigestSession | null = null
   try {
-    session = raw ? (Session.safeParse(JSON.parse(raw)).data ?? null) : null
+    session = raw
+      ? (DigestSession.safeParse(JSON.parse(raw)).data ?? null)
+      : null
   } catch {}
   parsed.set(view, { raw, session })
   return session
 }
 
-function save(view: string, session: Session | null) {
+function save(view: string, session: DigestSession | null) {
   const raw = session ? JSON.stringify(session) : null
   parsed.set(view, { raw, session })
   try {
@@ -88,7 +50,10 @@ function save(view: string, session: Session | null) {
   for (const listener of listeners) listener()
 }
 
-function update(view: string, change: (session: Session) => Session) {
+function update(
+  view: string,
+  change: (session: DigestSession) => DigestSession,
+) {
   const session = load(view)
   if (session) save(view, change(session))
 }
@@ -151,4 +116,22 @@ function subscribe(listener: () => void) {
 
 export function useDigestSession(view: string) {
   return useSyncExternalStore(subscribe, () => load(view))
+}
+
+export function useDigestLayout() {
+  return useStoredState<DigestLayout>(
+    'feed-reader:digest-layout',
+    'deck',
+    raw => (raw === 'front' ? 'front' : 'deck'),
+    String,
+  )
+}
+
+export function useDigestSize() {
+  return useStoredState<number>(
+    'feed-reader:digest-size',
+    30,
+    raw => digestSizes.find(n => String(n) === raw) ?? 30,
+    String,
+  )
 }

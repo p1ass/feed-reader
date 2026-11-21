@@ -1,7 +1,8 @@
 import type { EntryId } from '@feed-reader/shared/entries'
 import type { FeedId, FolderId } from '@feed-reader/shared/subscriptions'
 import { describe, expect, it } from 'vitest'
-import { navigate, parseRoute, type Route, routeHref } from './navigation.ts'
+import { type Route, routeHref } from './model.ts'
+import { navigate, parseRoute } from './navigation.ts'
 
 const origin = 'https://reader.example'
 
