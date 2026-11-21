@@ -164,4 +164,67 @@ describe('URLと画面の対応', () => {
 
     expect(parseRoute(new URL('/starred', origin)).sort).toBe('oldest')
   })
+
+  it('未読のみを有効にすると記憶し、未読の指定がないリンクも未読のみで開く', () => {
+    navigate({
+      view: { kind: 'all' },
+      entryId: null,
+      mode: 'list',
+      unread: true,
+      sort: 'newest',
+      original: false,
+      q: '',
+    })
+
+    expect(parseRoute(new URL('/feed/3', origin)).unread).toBe(true)
+  })
+
+  it('未読のみを解除すると、再読み込みしても未読のみに戻らない', () => {
+    navigate({
+      view: { kind: 'all' },
+      entryId: null,
+      mode: 'list',
+      unread: true,
+      sort: 'newest',
+      original: false,
+      q: '',
+    })
+    navigate({
+      view: { kind: 'all' },
+      entryId: null,
+      mode: 'list',
+      unread: false,
+      sort: 'newest',
+      original: false,
+      q: '',
+    })
+
+    expect(location.search).toBe('')
+    expect(parseRoute(new URL(location.href)).unread).toBe(false)
+  })
+
+  it('未読の指定がない URL で記憶していた未読のみを解除しても、解除を記憶する', () => {
+    navigate({
+      view: { kind: 'all' },
+      entryId: null,
+      mode: 'list',
+      unread: true,
+      sort: 'newest',
+      original: false,
+      q: '',
+    })
+    history.replaceState(null, '', '/all')
+
+    navigate({
+      view: { kind: 'all' },
+      entryId: null,
+      mode: 'list',
+      unread: false,
+      sort: 'newest',
+      original: false,
+      q: '',
+    })
+
+    expect(parseRoute(new URL('/all', origin)).unread).toBe(false)
+  })
 })
