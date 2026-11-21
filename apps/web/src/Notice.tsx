@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 
 export type NoticeAction = { label: string; run: () => void }
 export type Notice = { id: number; message: string; action?: NoticeAction }
@@ -75,9 +76,10 @@ function NoticeCard({ notice }: { notice: Notice }) {
 
 export function NoticeRegion() {
   const notice = useSyncExternalStore(subscribe, () => current)
-  return (
+  return createPortal(
     <div className="notice-region" role="status">
       {notice && <NoticeCard key={notice.id} notice={notice} />}
-    </div>
+    </div>,
+    document.body,
   )
 }
