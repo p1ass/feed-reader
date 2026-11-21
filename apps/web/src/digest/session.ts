@@ -51,7 +51,7 @@ export function isDone(session: Session, entry: EntrySummary) {
   return entry.read || settledIds(session).has(entry.id)
 }
 
-const storageKey = (view: string) => `feed-reader:edition:${view}`
+const storageKey = (view: string) => `feed-reader:digest:${view}`
 const parsed = new Map<
   string,
   { raw: string | null; session: Session | null }
@@ -93,7 +93,7 @@ function update(view: string, change: (session: Session) => Session) {
   if (session) save(view, change(session))
 }
 
-export const editionSessions = {
+export const digestSessions = {
   start(view: string, size: number, entries: EntrySummary[]) {
     save(view, {
       view,
@@ -149,6 +149,6 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener)
 }
 
-export function useEditionSession(view: string) {
+export function useDigestSession(view: string) {
   return useSyncExternalStore(subscribe, () => load(view))
 }

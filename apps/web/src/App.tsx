@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { EditionView } from './digest/Edition.tsx'
+import { Digest } from './digest/Digest.tsx'
 import { EntryList } from './entries/EntryList.tsx'
 import { Sheet } from './entries/Sheet.tsx'
 import {
@@ -185,7 +185,7 @@ export function App() {
               onRetry={() => void (searching ? keyword : list).refetch()}
             />
           ) : (
-            <EditionView
+            <Digest
               key={viewPath(view)}
               view={view}
               active={!sheetOpen}

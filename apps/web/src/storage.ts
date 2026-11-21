@@ -97,24 +97,24 @@ export function useMarkOnScroll() {
   return [enabled, set] as const
 }
 
-export type EditionLayout = 'deck' | 'front'
+export type DigestLayout = 'deck' | 'front'
 
-export function useEditionLayout() {
-  return useStoredState<EditionLayout>(
-    'feed-reader:edition-layout',
+export function useDigestLayout() {
+  return useStoredState<DigestLayout>(
+    'feed-reader:digest-layout',
     'deck',
     raw => (raw === 'front' ? 'front' : 'deck'),
     String,
   )
 }
 
-export const editionSizes = [15, 30, 50] as const
+export const digestSizes = [15, 30, 50] as const
 
-export function useEditionSize() {
+export function useDigestSize() {
   return useStoredState<number>(
-    'feed-reader:edition-size',
+    'feed-reader:digest-size',
     30,
-    raw => editionSizes.find(n => String(n) === raw) ?? 30,
+    raw => digestSizes.find(n => String(n) === raw) ?? 30,
     String,
   )
 }

@@ -85,8 +85,8 @@ describe('保存済みといいねの一覧', () => {
   )
 
   it.each([
-    ['保存済み', '/starred?mode=edition'],
-    ['いいね', '/liked?mode=edition'],
+    ['保存済み', '/starred?mode=digest'],
+    ['いいね', '/liked?mode=digest'],
   ])('ダイジェストを指定して%sを開いても一覧で表示する', async (_, url) => {
     stubEntriesApi()
 

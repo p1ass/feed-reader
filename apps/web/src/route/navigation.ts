@@ -3,7 +3,7 @@ import { parseView, type View, viewPath } from '@feed-reader/shared/views'
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 
-export const modes = ['list', 'edition'] as const
+export const modes = ['list', 'digest'] as const
 export type Mode = (typeof modes)[number]
 
 export type Route = {
@@ -111,7 +111,7 @@ export function routeHref(route: Route) {
     ? `/${viewPath(route.view)}${route.entryId === null ? '' : `/entries/${route.entryId}`}`
     : '/'
   const params = new URLSearchParams()
-  if (route.view && route.mode === 'edition') params.set('mode', 'edition')
+  if (route.view && route.mode === 'digest') params.set('mode', 'digest')
   if (route.view && route.q) params.set('q', route.q)
   if (route.unread) params.set('unread', '1')
   if (route.view && route.sort === 'oldest') params.set('sort', 'oldest')
