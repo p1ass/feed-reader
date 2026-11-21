@@ -2061,14 +2061,14 @@ li[data-swipe="save"][data-armed] > .swipe-action {
   overscroll-behavior: contain;
 }
 
-.edition {
+.digest {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-block-size: 0;
 }
 
-.edition-top {
+.digest-top {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -2076,7 +2076,7 @@ li[data-swipe="save"][data-armed] > .swipe-action {
   padding: 0.6rem 1.25rem 0.4rem;
 }
 
-.edition-bar {
+.digest-bar {
   grid-column: 1 / -1;
   block-size: 4px;
   margin-block-end: 0.25rem;
@@ -2085,7 +2085,7 @@ li[data-swipe="save"][data-armed] > .swipe-action {
   background: var(--fill);
 }
 
-.edition-bar > i {
+.digest-bar > i {
   display: block;
   block-size: 100%;
   background: var(--accent);
@@ -2093,14 +2093,14 @@ li[data-swipe="save"][data-armed] > .swipe-action {
   transition: transform 240ms var(--ease-out);
 }
 
-.edition-count {
+.digest-count {
   font-size: 0.82rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.edition-left {
+.digest-left {
   overflow: hidden;
   color: var(--fg-muted);
   font-size: 0.8rem;
@@ -2108,19 +2108,19 @@ li[data-swipe="save"][data-armed] > .swipe-action {
   white-space: nowrap;
 }
 
-.edition-controls {
+.digest-controls {
   grid-column: 3;
   display: flex;
   gap: 0.5rem;
 }
 
-.edition-controls .segmented,
+.digest-controls .segmented,
 .display-menu .segmented,
 .settings-panel .segmented {
   border-radius: var(--radius-pill);
 }
 
-.edition-controls .segmented > label,
+.digest-controls .segmented > label,
 .display-menu .segmented > label,
 .settings-panel .segmented > label {
   padding-inline: 0.7rem;
@@ -2128,7 +2128,7 @@ li[data-swipe="save"][data-armed] > .swipe-action {
   font-size: 0.78rem;
 }
 
-.edition-body {
+.digest-body {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -2138,14 +2138,14 @@ li[data-swipe="save"][data-armed] > .swipe-action {
   overflow: hidden;
 }
 
-.edition-end {
+.digest-end {
   display: grid;
   place-items: center;
   flex: 1;
   overflow-y: auto;
 }
 
-.edition-end-card {
+.digest-end-card {
   display: grid;
   gap: 0.9rem;
   justify-items: center;
@@ -2156,19 +2156,19 @@ li[data-swipe="save"][data-armed] > .swipe-action {
   text-align: center;
 }
 
-.edition-end-card h2 {
+.digest-end-card h2 {
   margin: 0;
   font-size: 1.5rem;
   letter-spacing: -0.01em;
 }
 
-.edition-end-card p {
+.digest-end-card p {
   margin: 0;
   color: var(--fg-muted);
   font-size: 0.9rem;
 }
 
-.edition-tally {
+.digest-tally {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.5rem;
@@ -2176,7 +2176,7 @@ li[data-swipe="save"][data-armed] > .swipe-action {
   margin: 0;
 }
 
-.edition-tally > div {
+.digest-tally > div {
   display: grid;
   gap: 0.1rem;
   padding: 0.5rem;
@@ -2184,20 +2184,20 @@ li[data-swipe="save"][data-armed] > .swipe-action {
   background: var(--fill);
 }
 
-.edition-tally dt {
+.digest-tally dt {
   order: 2;
   color: var(--fg-muted);
   font-size: 0.75rem;
 }
 
-.edition-tally dd {
+.digest-tally dd {
   margin: 0;
   font-size: 1.3rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.edition-kept {
+.digest-kept {
   display: grid;
   gap: 0.3rem;
   inline-size: 100%;
@@ -2208,20 +2208,20 @@ li[data-swipe="save"][data-armed] > .swipe-action {
   text-align: start;
 }
 
-.edition-kept li {
+.digest-kept li {
   display: flex;
   gap: 0.5rem;
 }
 
-.edition-kept span {
+.digest-kept span {
   color: var(--star);
 }
 
-.edition-kept span[data-liked] {
+.digest-kept span[data-liked] {
   color: var(--like);
 }
 
-.edition-end-actions {
+.digest-end-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -2901,20 +2901,20 @@ li[data-swipe="save"][data-armed] > .swipe-action {
     padding-inline: 0.75rem;
   }
 
-  .edition-top {
+  .digest-top {
     padding-inline: calc(0.75rem + var(--safe-left))
       calc(0.75rem + var(--safe-right));
   }
 
-  .edition-left {
+  .digest-left {
     display: none;
   }
 
-  .edition-controls .segmented > label {
+  .digest-controls .segmented > label {
     padding-inline: 0.5rem;
   }
 
-  .edition-body {
+  .digest-body {
     padding: 0.5rem 0.75rem calc(0.5rem + var(--safe-bottom));
   }
 
