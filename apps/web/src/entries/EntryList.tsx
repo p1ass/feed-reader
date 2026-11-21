@@ -4,7 +4,7 @@ import {
   type EntrySummary,
 } from '@feed-reader/shared/entries'
 import type { EntryStatePatch } from '@feed-reader/shared/entry-states'
-import type { View } from '@feed-reader/shared/views'
+import { acceptsUnreadFilter, type View } from '@feed-reader/shared/views'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   type RefObject,
@@ -15,10 +15,10 @@ import {
 } from 'react'
 import { trackClick } from '../entry-states/reading.ts'
 import { entryQuery, markPassedRead, useSetEntryState } from '../queries.ts'
-import { navigate, type Route, tracksUnread } from '../route/navigation.ts'
+import { navigate, type Route } from '../route/navigation.ts'
 import { useMarkOnScroll } from '../storage.ts'
 import { FeedIcon } from '../ui/FeedIcon.tsx'
-import { useKeys } from '../ui/keys.ts'
+import { type KeyMap, useKeys } from '../ui/keys.ts'
 import { Link } from '../ui/Link.tsx'
 import {
   clockTime,
@@ -168,7 +168,7 @@ function EntryRow({
       <Link
         to={{ ...route, view, entryId: entry.id, original: false }}
         className="entry"
-        data-read={(entry.read && tracksUnread(view)) || undefined}
+        data-read={(entry.read && acceptsUnreadFilter(view)) || undefined}
         aria-current={entry.id === route.entryId ? 'true' : undefined}
         onPointerDown={onPress}
       >
@@ -316,29 +316,24 @@ export function EntryList({
     if (entry) act(entry)
   }
 
-  useKeys(
-    {
-      j: () => moveFocus(1),
-      k: () => moveFocus(-1),
-      o: () => open(focusedEntry()),
-      enter: () => open(focusedEntry()),
-      s: () =>
-        withFocused(e =>
-          setState({ id: e.id, patch: { starred: !e.starred } }),
-        ),
-      l: () =>
-        withFocused(e => setState({ id: e.id, patch: { liked: !e.liked } })),
-      m: () =>
-        withFocused(e => setState({ id: e.id, patch: { read: !e.read } })),
-      v: () =>
-        withFocused(e => {
-          if (!e.url) return
-          trackClick(e.id)
-          window.open(e.url, '_blank', 'noopener,noreferrer')
-        }),
-    },
-    !sheetOpen,
-  )
+  const listKeys: KeyMap = {
+    j: () => moveFocus(1),
+    k: () => moveFocus(-1),
+    o: () => open(focusedEntry()),
+    enter: () => open(focusedEntry()),
+    s: () =>
+      withFocused(e => setState({ id: e.id, patch: { starred: !e.starred } })),
+    l: () =>
+      withFocused(e => setState({ id: e.id, patch: { liked: !e.liked } })),
+    m: () => withFocused(e => setState({ id: e.id, patch: { read: !e.read } })),
+    v: () =>
+      withFocused(e => {
+        if (!e.url) return
+        trackClick(e.id)
+        window.open(e.url, '_blank', 'noopener,noreferrer')
+      }),
+  }
+  useKeys(sheetOpen ? {} : listKeys)
 
   const showNew = async () => {
     focusedId.current = null

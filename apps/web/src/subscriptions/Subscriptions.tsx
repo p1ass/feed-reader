@@ -125,8 +125,8 @@ function failureMessage(failure: DiscoveryFailure) {
   }
 }
 
-function initialPick(discovery: Discovery | undefined) {
-  switch (discovery?.kind) {
+function initialPick(discovery: Discovery): string | undefined {
+  switch (discovery.kind) {
     case 'feed':
       return discovery.feed.url
     case 'candidates':
@@ -134,7 +134,10 @@ function initialPick(discovery: Discovery | undefined) {
         discovery.candidates.find(c => c.subscribed === null) ??
         discovery.candidates[0]
       )?.url
-    default:
+    case 'invalid-url':
+    case 'blocked-by-robots':
+    case 'fetch-error':
+    case 'not-found':
       return undefined
   }
 }
@@ -519,12 +522,12 @@ function RenameFolderDialog({
   const rename = useMutation({
     mutationFn: (next: string) => api.renameFolder(folderId, next),
     onSuccess: async result => {
-      if ('kind' in result) return
+      if (result.kind === 'conflict') return
       await invalidate()
       onClose()
     },
   })
-  const taken = rename.data && 'kind' in rename.data
+  const taken = rename.data?.kind === 'conflict'
   const submit = () => {
     if (draft.trim()) rename.mutate(draft.trim())
   }

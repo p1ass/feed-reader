@@ -30,7 +30,7 @@ import {
   SubscribeResult,
   UnsubscribeResult,
 } from '@feed-reader/shared/subscriptions'
-import { type View, viewPath } from '@feed-reader/shared/views'
+import { type ListScope, type View, viewPath } from '@feed-reader/shared/views'
 import * as z from 'zod/mini'
 
 async function request<T extends z.ZodMiniType>(
@@ -66,29 +66,39 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 })
 
-const folderResult = z.union([z.object({ id: z.number() }), FolderConflict])
+export type Delivery = 'standard' | 'keepalive'
+
+const RenameFolderResult = z.union([
+  z.pipe(
+    z.object({ id: z.number() }),
+    z.transform(({ id }) => ({ kind: 'renamed' as const, id })),
+  ),
+  z.pipe(
+    FolderConflict,
+    z.transform(conflict => ({ kind: 'conflict' as const, conflict })),
+  ),
+])
 
 export const api = {
   tree: () => request(FolderTree, '/tree'),
   entries: (
-    view: View,
-    unread: boolean,
+    scope: ListScope,
     sort: SortOrder,
     cursor: Cursor | null,
     limit?: number,
   ) => {
-    const params = new URLSearchParams({ view: viewPath(view), sort })
-    if (unread) params.set('unread', '1')
+    const params = new URLSearchParams({ view: viewPath(scope.view), sort })
+    if (scope.unreadOnly) params.set('unread', '1')
     if (cursor) params.set('cursor', cursor)
     if (limit) params.set('limit', String(limit))
     return request(EntryPage, `/entries?${params}`)
   },
-  newEntryCount: (view: View, unread: boolean, since: number) => {
+  newEntryCount: (scope: ListScope, since: number) => {
     const params = new URLSearchParams({
-      view: viewPath(view),
+      view: viewPath(scope.view),
       since: String(since),
     })
-    if (unread) params.set('unread', '1')
+    if (scope.unreadOnly) params.set('unread', '1')
     return request(NewEntryCount, `/entries/new-count?${params}`)
   },
   frontPage: (req: FrontPageRequest) =>
@@ -110,11 +120,11 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(patch),
     }),
-  markEntriesRead: (ids: EntryId[], keepalive = false) =>
+  markEntriesRead: (ids: EntryId[], { delivery }: { delivery: Delivery }) =>
     request(MarkReadResult, '/entries/read', {
       method: 'POST',
       body: JSON.stringify({ ids }),
-      keepalive,
+      keepalive: delivery === 'keepalive',
     }),
   markRead: (view: View, olderThan: number) =>
     request(MarkReadResult, '/mark-read', {
@@ -140,7 +150,7 @@ export const api = {
   unsubscribe: (id: FeedId) =>
     request(UnsubscribeResult, `/feeds/${id}`, { method: 'DELETE' }),
   renameFolder: (id: FolderId, name: string) =>
-    outcome(folderResult, `/folders/${id}`, json('PATCH', { name })),
+    outcome(RenameFolderResult, `/folders/${id}`, json('PATCH', { name })),
   reorderFolders: async (ids: FolderId[]) => {
     const res = await fetch('/api/folders/order', {
       ...json('PUT', { ids }),

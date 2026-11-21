@@ -1,5 +1,10 @@
 import { EntryId, SortOrder } from '@feed-reader/shared/entries'
-import { parseView, type View, viewPath } from '@feed-reader/shared/views'
+import {
+  acceptsUnreadFilter,
+  parseView,
+  type View,
+  viewPath,
+} from '@feed-reader/shared/views'
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -70,12 +75,8 @@ function storeUnread(unread: boolean) {
 const panes = ['nav', 'list', 'article'] as const
 export type Pane = (typeof panes)[number]
 
-export function tracksUnread(view: View) {
-  return view.kind !== 'starred' && view.kind !== 'liked'
-}
-
 export function showsList(route: Route, view: View) {
-  return route.mode === 'list' || route.q !== '' || !tracksUnread(view)
+  return route.mode === 'list' || route.q !== '' || !acceptsUnreadFilter(view)
 }
 
 export function paneOf(route: Route): Pane {

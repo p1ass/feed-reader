@@ -58,9 +58,8 @@ function keyName(e: KeyboardEvent) {
   return e.shiftKey ? `shift+${key.toLowerCase()}` : key.toLowerCase()
 }
 
-export function useKeys(map: KeyMap, active = true) {
+export function useKeys(map: KeyMap) {
   const handle = useEffectEvent((e: KeyboardEvent) => {
-    if (!active) return
     const action = map[keyName(e)]
     if (!action) return
     e.preventDefault()

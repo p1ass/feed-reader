@@ -12,7 +12,12 @@ import type {
 } from '@feed-reader/shared/entry-states'
 import type { SearchResult } from '@feed-reader/shared/search'
 import type { FeedId, FolderTree } from '@feed-reader/shared/subscriptions'
-import { type View, viewPath } from '@feed-reader/shared/views'
+import {
+  type ListScope,
+  listScope,
+  type View,
+  viewPath,
+} from '@feed-reader/shared/views'
 import {
   type InfiniteData,
   infiniteQueryOptions,
@@ -22,9 +27,9 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query'
-import { api } from './api.ts'
+import { api, type Delivery } from './api.ts'
 import { digestSessions } from './digest/session.ts'
-import { type Route, showsList, tracksUnread } from './route/navigation.ts'
+import { type Route, showsList } from './route/navigation.ts'
 import { embedQuery } from './search/embedder.ts'
 import { notifyRetry } from './ui/Notice.tsx'
 
@@ -37,10 +42,10 @@ export const treeQuery = queryOptions({
   queryFn: api.tree,
 })
 
-export const entriesQuery = (view: View, unread: boolean, sort: SortOrder) =>
+export const entriesQuery = (scope: ListScope, sort: SortOrder) =>
   infiniteQueryOptions({
-    queryKey: ['entries', viewPath(view), unread, sort],
-    queryFn: ({ pageParam }) => api.entries(view, unread, sort, pageParam),
+    queryKey: ['entries', viewPath(scope.view), scope.unreadOnly, sort],
+    queryFn: ({ pageParam }) => api.entries(scope, sort, pageParam),
     initialPageParam: null as Cursor | null,
     getNextPageParam: page => page.next,
     staleTime: Number.POSITIVE_INFINITY,
@@ -48,13 +53,12 @@ export const entriesQuery = (view: View, unread: boolean, sort: SortOrder) =>
   })
 
 export const newEntryCountQuery = (
-  view: View,
-  unread: boolean,
+  scope: ListScope,
   since: number | undefined,
 ) =>
   queryOptions({
-    queryKey: ['new-entries', viewPath(view), unread, since],
-    queryFn: () => api.newEntryCount(view, unread, since ?? 0),
+    queryKey: ['new-entries', viewPath(scope.view), scope.unreadOnly, since],
+    queryFn: () => api.newEntryCount(scope, since ?? 0),
     enabled: since !== undefined,
     initialData: { count: 0 },
     staleTime: 2 * 60_000,
@@ -64,11 +68,10 @@ export const newEntryCountQuery = (
 
 export function reloadFromFirstPage(
   client: QueryClient,
-  view: View,
-  unread: boolean,
+  scope: ListScope,
   sort: SortOrder,
 ) {
-  const { queryKey } = entriesQuery(view, unread, sort)
+  const { queryKey } = entriesQuery(scope, sort)
   client.setQueryData(
     queryKey,
     data =>
@@ -85,7 +88,7 @@ const allView: View = { kind: 'all' }
 export const listQuery = (route: Route) => {
   const view = route.view ?? allView
   return {
-    ...entriesQuery(view, route.unread && tracksUnread(view), route.sort),
+    ...entriesQuery(listScope(view, route.unread), route.sort),
     enabled: showsList(route, view) && route.q === '',
   }
 }
@@ -158,14 +161,19 @@ function applyState(
   digestSessions.patchEntry(id, state)
 }
 
+type Flag = keyof EntryState
+
+const failureMessages = {
+  starred: { on: '保存できませんでした', off: '保存を取り消せませんでした' },
+  liked: { on: 'いいねできませんでした', off: 'いいねを取り消せませんでした' },
+  read: { on: '既読にできませんでした', off: '未読に戻せませんでした' },
+} as const satisfies Record<Flag, { on: string; off: string }>
+
+const failurePriority = ['starred', 'liked', 'read'] as const satisfies Flag[]
+
 function stateFailure(patch: EntryStatePatch) {
-  if (patch.starred !== undefined)
-    return patch.starred ? '保存できませんでした' : '保存を取り消せませんでした'
-  if (patch.liked !== undefined)
-    return patch.liked
-      ? 'いいねできませんでした'
-      : 'いいねを取り消せませんでした'
-  return patch.read ? '既読にできませんでした' : '未読に戻せませんでした'
+  const flag = failurePriority.find(f => patch[f] !== undefined) ?? 'read'
+  return failureMessages[flag][patch[flag] ? 'on' : 'off']
 }
 
 export function useSetEntryState() {
@@ -227,23 +235,23 @@ function decrementUnread(tree: FolderTree, feedId: FeedId): FolderTree {
 const passed = new Set<EntryId>()
 let flushTimer: ReturnType<typeof setTimeout> | undefined
 
-function flushPassed(keepalive = false) {
+function flushPassed(delivery: Delivery) {
   clearTimeout(flushTimer)
   const ids = [...passed]
   passed.clear()
   for (let i = 0; i < ids.length; i += 200) {
     const chunk = ids.slice(i, i + 200)
-    api.markEntriesRead(chunk, keepalive).then(
+    api.markEntriesRead(chunk, { delivery }).then(
       () => queryClient.invalidateQueries({ queryKey: ['tree'] }),
       () => {
         for (const id of chunk) passed.add(id)
-        notifyRetry('既読にできませんでした', () => flushPassed())
+        notifyRetry('既読にできませんでした', () => flushPassed('standard'))
       },
     )
   }
 }
 
-addEventListener('pagehide', () => flushPassed(true))
+addEventListener('pagehide', () => flushPassed('keepalive'))
 
 export function markPassedRead(entry: EntrySummary) {
   if (entry.read || passed.has(entry.id)) return
@@ -254,5 +262,5 @@ export function markPassedRead(entry: EntrySummary) {
     tree => tree && decrementUnread(tree, entry.feed_id),
   )
   clearTimeout(flushTimer)
-  flushTimer = setTimeout(flushPassed, 500)
+  flushTimer = setTimeout(() => flushPassed('standard'), 500)
 }

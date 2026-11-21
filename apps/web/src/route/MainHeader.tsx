@@ -1,4 +1,4 @@
-import type { View } from '@feed-reader/shared/views'
+import { acceptsUnreadFilter, type View } from '@feed-reader/shared/views'
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -7,13 +7,7 @@ import {
 } from 'react'
 import { useViewActions } from '../subscriptions/Subscriptions.tsx'
 import { Link } from '../ui/Link.tsx'
-import {
-  type Mode,
-  navigate,
-  type Route,
-  showsList,
-  tracksUnread,
-} from './navigation.ts'
+import { type Mode, navigate, type Route, showsList } from './navigation.ts'
 
 const modeLabels = [
   ['list', '一覧'],
@@ -56,7 +50,7 @@ function DisplayMenu({ route, view }: { route: Route; view: View }) {
         表示
       </button>
       <div id={id} popover="auto" className="menu display-menu">
-        {tracksUnread(view) && (
+        {acceptsUnreadFilter(view) && (
           <label className="menu-row">
             <span>未読のみ</span>
             <input
@@ -202,7 +196,7 @@ export function MainHeader({
       <h2 className="pane-title">{title}</h2>
       <div className="header-search">{search}</div>
       <div className="header-tools">
-        {tracksUnread(view) && <ModeSwitch route={route} view={view} />}
+        {acceptsUnreadFilter(view) && <ModeSwitch route={route} view={view} />}
         {showsList(route, view) && <DisplayMenu route={route} view={view} />}
         <OverflowMenu
           items={[
