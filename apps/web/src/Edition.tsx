@@ -6,6 +6,7 @@ import { api } from './api.ts'
 import { Deck } from './Deck.tsx'
 import { FrontPage, frontLayouts } from './FrontPage.tsx'
 import { useKeys } from './keys.ts'
+import { notifyRetry } from './Notice.tsx'
 import { markPassedRead, useSetEntryState } from './queries.ts'
 import {
   type DecisionKind,
@@ -159,7 +160,18 @@ function FrontPages({
   })
   if (!edition.data && candidates.length === 0) return null
   if (edition.isError)
-    return <p className="placeholder">一面を読み込めませんでした</p>
+    return (
+      <div className="placeholder">
+        <p>一面を読み込めませんでした</p>
+        <button
+          type="button"
+          className="tool"
+          onClick={() => void edition.refetch()}
+        >
+          再試行
+        </button>
+      </div>
+    )
   if (!edition.data)
     return <p className="placeholder">一面を読み込んでいます</p>
   if (edition.data.stories.length === 0) return null
@@ -202,6 +214,10 @@ export function EditionView({
   const start = useMutation({
     mutationFn: (n: number) => api.entries(view, true, 'newest', null, n),
     onSuccess: (page, n) => editionSessions.start(key, n, page.entries),
+    onError: (_error, n) => {
+      if (session)
+        notifyRetry('ダイジェストを準備できませんでした', () => startSession(n))
+    },
   })
   const { mutate: startSession, isIdle } = start
 
@@ -210,12 +226,19 @@ export function EditionView({
   }, [session, isIdle, startSession, size])
 
   if (!session) {
-    return (
-      <p className="placeholder">
-        {start.isError
-          ? '読み込めませんでした'
-          : 'ダイジェストを準備しています'}
-      </p>
+    return start.isError ? (
+      <div className="placeholder">
+        <p>ダイジェストを準備できませんでした</p>
+        <button
+          type="button"
+          className="tool"
+          onClick={() => startSession(size)}
+        >
+          再試行
+        </button>
+      </div>
+    ) : (
+      <p className="placeholder">ダイジェストを準備しています</p>
     )
   }
 
