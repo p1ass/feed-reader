@@ -442,7 +442,7 @@ function MoveFeedDialog({
   )
 }
 
-function UnsubscribeDialog({
+export function UnsubscribeDialog({
   feedId,
   title,
   route,
@@ -463,7 +463,9 @@ function UnsubscribeDialog({
     mutationFn: () => api.unsubscribe(feedId),
     onSuccess: async () => {
       onClose()
-      goTo(route, { kind: 'all' })
+      if (route.view?.kind === 'feed' && route.view.id === feedId) {
+        goTo(route, { kind: 'all' })
+      }
       await invalidate()
     },
   })

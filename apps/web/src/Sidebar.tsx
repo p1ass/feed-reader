@@ -5,7 +5,7 @@ import {
   viewPath,
 } from '@feed-reader/shared/reader'
 import { FeedIcon } from './FeedIcon.tsx'
-import { failureReason } from './Health.tsx'
+import { failureReason, HealthNotice } from './Health.tsx'
 import { Link } from './Link.tsx'
 import type { Route } from './route.ts'
 import { SettingsButton } from './Settings.tsx'
@@ -132,6 +132,7 @@ export function Sidebar({
         )}
       </div>
       <footer className="sidebar-footer">
+        <HealthNotice tree={tree} route={route} />
         <AddFeedButton route={route} />
         <SettingsButton canReorderFolders={(tree?.folders.length ?? 0) > 1} />
       </footer>
