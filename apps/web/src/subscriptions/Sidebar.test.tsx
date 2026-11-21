@@ -4,7 +4,7 @@ import type {
   FolderTree,
 } from '@feed-reader/shared/subscriptions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Sidebar } from './Sidebar.tsx'
@@ -163,6 +163,36 @@ describe('サイドバーの設定', () => {
     expect(
       screen.getByRole('switch', { name: 'スクロールで既読', hidden: true }),
     ).toHaveProperty('checked', false)
+  })
+})
+
+describe('テーマ', () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.theme
+  })
+
+  it('別のタブでテーマをダークに変えると、このタブもダークに切り替わる', () => {
+    renderSidebar({
+      folders: [],
+      unfiled: [],
+      unread: 0,
+      starred: 0,
+      liked: 0,
+    })
+
+    act(() =>
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: 'feed-reader:theme',
+          newValue: 'dark',
+        }),
+      ),
+    )
+
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(
+      screen.getByRole('radio', { name: 'ダーク', hidden: true }),
+    ).toHaveProperty('checked', true)
   })
 })
 
