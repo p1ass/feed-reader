@@ -44,7 +44,7 @@ describe('記事の一覧', () => {
           content_ja_html: null,
         })
       if (path === '/api/entries/101/similar')
-        return Response.json({ related: [], duplicates: [] })
+        return Response.json({ related: [] })
       if (path.includes('cursor='))
         return Response.json({ entries: [second], next: null, as_of: 0 })
       return Response.json({

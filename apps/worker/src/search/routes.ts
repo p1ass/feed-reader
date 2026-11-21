@@ -13,11 +13,9 @@ import { htmlToText } from '../html.ts'
 import { idParam, jsonBody, parseOr400 } from '../request.ts'
 import { keywordRanking } from './d1.ts'
 import {
-  DUPLICATE_MIN,
   fuseRankings,
   RESULT_LIMIT,
   rankByCosine,
-  type Scored,
   SIMILAR_LIMIT,
   searchTerms,
   snippetHtml,
@@ -76,31 +74,23 @@ export function searchRoutes() {
     const db = c.env.DB
     const vec = await vectorOf(db, id)
     if (!vec) {
-      const empty: SimilarEntries = { related: [], duplicates: [] }
+      const empty: SimilarEntries = { related: [] }
       return c.json(empty)
     }
     const ranked = rankByCosine(
       vec,
       await vectorsInView(db, { kind: 'all' }, id),
     )
-    const duplicates = ranked
-      .filter(s => s.score >= DUPLICATE_MIN)
-      .slice(0, SIMILAR_LIMIT)
-    const related = ranked
-      .filter(s => s.score < DUPLICATE_MIN)
-      .slice(0, SIMILAR_LIMIT)
+    const related = ranked.slice(0, SIMILAR_LIMIT)
     const summaries = await summariesOf(
       db,
-      [...duplicates, ...related].map(s => s.id),
+      related.map(s => s.id),
     )
-    const withSummary = (scored: Scored[]) =>
-      scored.flatMap(s => {
+    const result: SimilarEntries = {
+      related: related.flatMap(s => {
         const summary = summaries.get(s.id)
         return summary ? [{ ...summary, score: s.score }] : []
-      })
-    const result: SimilarEntries = {
-      related: withSummary(related),
-      duplicates: withSummary(duplicates),
+      }),
     }
     return c.json(result)
   })
