@@ -53,6 +53,7 @@ pending --lease--> leased --complete--> done
 - `ETag` と `Last-Modified` で条件付き GET をする。`Retry-After` と失敗回数に応じたバックオフに従う。
 - 間隔は直近の公開ペースから 15 分から 6 時間の範囲で決定する。
 - User-Agent でクローラーを明示し、robots.txt を遵守する。
+- cron は巡回、重複排除のバックフィル、抜粋のバックフィルを独立した段階として順に実行する。ある段階が例外を投げてもログに出力して次の段階へ進み、最後に完了時刻と各段階のエラーを `app_state` に記録する。
 
 ## データ
 
@@ -76,6 +77,7 @@ entries(id, feed_id, guid, url, title, author, published_at,
 entry_states(entry_id PRIMARY KEY, read_at, starred_at, liked_at)
 read_events(id, entry_id, kind, value, at)   -- open / dwell_ms / click / like / dislike
 entries_fts(title, body)                      -- FTS5 trigram
+app_state(key PRIMARY KEY, value)             -- last_cron_at / last_cron_error
 ```
 
 表示する本文は `content_ja_html ?? fulltext_html ?? content_html` の優先順で選択する。
@@ -194,7 +196,17 @@ deploy は migration を適用してから Worker を更新する。その間に
 
 ## 監視と不調の表示
 
-利用者は 1 人なので、壊れたことを知らせる先はいつも見ているサイドバーにする。
+利用者は 1 人なので、壊れたことを知らせる先はいつも見ているサイドバーにする。画面を開かない間に cron が止まった場合は、GitHub Actions の失敗通知のメールで知らせる。
+
+### cron の死活
+
+cron は毎回の最後に `app_state` の `last_cron_at` と `last_cron_error` を書き込む。`last_cron_error` はすべての段階が成功すれば NULL で、失敗した段階があれば `段階名: メッセージ` を改行で連結した値になる。
+
+`GET /api/health` は Access の対象外で、`{ ok, lastCronAt }` を返す。最後の cron の完了から 20 分 (`CRON_STALE_MS`) を超えたとき、エラーが記録されているとき、まだ一度も記録がないときは `ok: false` と HTTP 503 を返す。cron は 5 分おきなので、20 分は 3 回続けて完了しなかったことを意味する。
+
+監視専用の schedule は追加しない。Actions の実行時間に上限があるので、2 時間おきに実行している enrich のワークフローの最後に `/api/health` を確認するステップを置く。`if: always()` なので加工が失敗しても実行し、加工の後に置くので加工を妨げない。200 以外ならジョブを失敗させ、GitHub が所有者へメールで知らせる。
+
+Worker のログは `wrangler.toml` の `[observability]` で保存し、cron の各段階のログとエラーをダッシュボードで確認できる。
 
 ### 不調なフィード
 
