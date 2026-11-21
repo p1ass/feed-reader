@@ -668,6 +668,53 @@ a {
   text-align: center;
 }
 
+.placeholder > p {
+  margin: 0 0 0.75rem;
+}
+
+.notice-region {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: max(1rem, var(--safe-bottom));
+  z-index: 20;
+  display: grid;
+  justify-items: center;
+  padding-inline: 1rem;
+  pointer-events: none;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-inline-size: min(32rem, 100%);
+  padding: 0.4rem 0.4rem 0.4rem 1rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-surface);
+  pointer-events: auto;
+}
+
+.notice-message {
+  flex: 1;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notice {
+    transition:
+      opacity 200ms ease,
+      translate 240ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 0.5rem;
+    }
+  }
+}
+
 .article {
   max-inline-size: 44rem;
   margin-inline: auto;
