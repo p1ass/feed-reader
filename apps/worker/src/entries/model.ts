@@ -3,6 +3,8 @@ import type { ListScope, View } from '@feed-reader/shared/views'
 export const DISPLAYED_BODY_SQL =
   'coalesce(e.content_ja_html, e.fulltext_html, e.content_html)'
 
+export const SORT_AT_SQL = 'coalesce(e.published_at, e.created_at)'
+
 export const FEED_BODY_DISPLAYED_SQL =
   'content_ja_html IS NULL AND fulltext_html IS NULL'
 
