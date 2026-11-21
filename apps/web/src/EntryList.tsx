@@ -217,6 +217,7 @@ export function EntryList({
   status,
   hasNextPage,
   fetchNextPage,
+  onRetry,
 }: {
   view: View
   route: Route
@@ -225,6 +226,7 @@ export function EntryList({
   status: 'pending' | 'error' | 'success'
   hasNextPage: boolean
   fetchNextPage: () => void
+  onRetry: () => void
 }) {
   const now = useNow()
   const client = useQueryClient()
@@ -334,7 +336,12 @@ export function EntryList({
       <div className="list-column">
         {status === 'pending' && <p className="placeholder">読み込み中</p>}
         {status === 'error' && (
-          <p className="placeholder">読み込めませんでした</p>
+          <div className="placeholder">
+            <p>読み込めませんでした</p>
+            <button type="button" className="tool" onClick={onRetry}>
+              再試行
+            </button>
+          </div>
         )}
         {status === 'success' && entries.length === 0 && (
           <p className="placeholder">
