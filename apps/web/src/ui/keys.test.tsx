@@ -33,8 +33,7 @@ function stubApi(listed: ReturnType<typeof summary>[], asOf = 0) {
       return { entries: listed, next: null, as_of: asOf }
     if (method === 'PUT' && /^\/api\/entries\/\d+\/state$/.test(path))
       return { read: true, starred: false, liked: false }
-    if (/^\/api\/entries\/\d+\/similar$/.test(path))
-      return { related: [], duplicates: [] }
+    if (/^\/api\/entries\/\d+\/similar$/.test(path)) return { related: [] }
     const detail = /^\/api\/entries\/(\d+)$/.exec(path)
     const entry = listed.find(e => e.id === Number(detail?.[1]))
     if (entry)

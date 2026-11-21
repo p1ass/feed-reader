@@ -53,7 +53,7 @@ function stubApi(listed: ReturnType<typeof summary>[]) {
     }
     if (method === 'PUT')
       return { read: true, starred: false, liked: false, ...(body as object) }
-    if (path.endsWith('/similar')) return { related: [], duplicates: [] }
+    if (path.endsWith('/similar')) return { related: [] }
     const entry = listed.find(e => path === `/api/entries/${e.id}`)
     if (entry)
       return {

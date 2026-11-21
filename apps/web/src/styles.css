@@ -614,8 +614,6 @@ a {
 }
 
 .related {
-  display: grid;
-  gap: 1.25rem;
   margin-block-start: 3rem;
   padding-block-start: 1.5rem;
   border-block-start: 1px solid var(--separator);
