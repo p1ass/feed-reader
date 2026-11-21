@@ -86,6 +86,7 @@ worker/preview.ts       coalesce(e.content_ja_html, e.fulltext_html, e.content_h
 worker/routes/search.ts coalesce(e.content_ja_html, e.fulltext_html, e.content_html, '')
 worker/routes/enrich.ts translated ?? fulltext ?? row.content_html
 worker/poll.ts          content_ja_html IS NULL AND fulltext_html IS NULL
+worker/migrations       coalesce(new.content_ja_html, new.fulltext_html, new.content_html, '')
 ```
 
 良い例: TypeScript の規則は Worker と web が共有するので `packages/shared/src/entries.ts` に、SQL の式は `apps/worker/src/entries/model.ts` に 1 つずつ置き、ほかの概念はそれを参照する。
