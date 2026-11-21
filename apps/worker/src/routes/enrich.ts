@@ -1,4 +1,3 @@
-import { EntryId } from '@feed-reader/shared'
 import {
   CompleteRequest,
   FailRequest,
@@ -6,6 +5,7 @@ import {
   LeaseRequest,
   type LeaseResponse,
 } from '@feed-reader/shared/enrich'
+import { EntryId } from '@feed-reader/shared/entries'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import {

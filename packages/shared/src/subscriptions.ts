@@ -1,5 +1,44 @@
 import * as z from 'zod/mini'
-import { FeedId, FolderId } from './index.ts'
+import { FeedHealth } from './crawl.ts'
+
+export const FolderId = z.int().brand<'FolderId'>()
+export type FolderId = z.infer<typeof FolderId>
+export const FeedId = z.int().brand<'FeedId'>()
+export type FeedId = z.infer<typeof FeedId>
+
+export const Folder = z.object({
+  id: FolderId,
+  name: z.string(),
+  position: z.int(),
+})
+export type Folder = z.infer<typeof Folder>
+
+export const FeedNode = z.object({
+  id: FeedId,
+  folder_id: z.nullable(FolderId),
+  title: z.string(),
+  site_url: z.nullable(z.string()),
+  unread: z.int(),
+  health: FeedHealth,
+})
+export type FeedNode = z.infer<typeof FeedNode>
+
+export const FolderNode = z.object({
+  id: FolderId,
+  name: z.string(),
+  unread: z.int(),
+  feeds: z.array(FeedNode),
+})
+export type FolderNode = z.infer<typeof FolderNode>
+
+export const FolderTree = z.object({
+  folders: z.array(FolderNode),
+  unfiled: z.array(FeedNode),
+  unread: z.int(),
+  starred: z.int(),
+  liked: z.int(),
+})
+export type FolderTree = z.infer<typeof FolderTree>
 
 export const FolderName = z
   .string()

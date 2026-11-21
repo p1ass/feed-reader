@@ -1,5 +1,5 @@
-import type { EntryId } from '@feed-reader/shared'
-import { displayTitle, type View, viewPath } from '@feed-reader/shared/reader'
+import { displayTitle, type EntryId } from '@feed-reader/shared/entries'
+import { type View, viewPath } from '@feed-reader/shared/views'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api } from './api.ts'
@@ -153,7 +153,7 @@ function FrontPages({
       session.page,
       layout.size,
     ],
-    queryFn: () => api.edition({ ids: candidates, ...layout }),
+    queryFn: () => api.frontPage({ ids: candidates, ...layout }),
     enabled: candidates.length > 0,
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,

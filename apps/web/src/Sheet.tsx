@@ -1,4 +1,4 @@
-import type { EntryId } from '@feed-reader/shared'
+import type { EntryId } from '@feed-reader/shared/entries'
 import { useEffect, useRef, useState } from 'react'
 import { Article } from './Article.tsx'
 import { ErrorBoundary } from './ErrorBoundary.tsx'

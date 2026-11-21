@@ -39,7 +39,7 @@ function stubApi(listed: ReturnType<typeof summary>[]) {
     if (path.startsWith('/api/entries?'))
       return { entries: listed, next: null, as_of: 0 }
     if (path === '/api/entries/read') return { marked: 1 }
-    if (path === '/api/edition') {
+    if (path === '/api/front-page') {
       const { ids, size } = body as { ids: number[]; size: number }
       return {
         stories: ids.slice(0, size).map(id => ({
@@ -291,11 +291,13 @@ describe('ダイジェストの一面', () => {
 
     await screen.findByRole('heading', { name: 'Post 13' })
     expect(screen.queryByRole('heading', { name: 'Post 1' })).toBeNull()
-    expect(sent.filter(s => s.path === '/api/edition').at(-1)?.body).toEqual({
-      ids: [13],
-      size: 12,
-      headlines: 4,
-    })
+    expect(sent.filter(s => s.path === '/api/front-page').at(-1)?.body).toEqual(
+      {
+        ids: [13],
+        size: 12,
+        headlines: 4,
+      },
+    )
     await waitFor(
       () =>
         expect(sent.find(s => s.path === '/api/entries/read')?.body).toEqual({
@@ -358,7 +360,7 @@ describe('ダイジェストの一面', () => {
     await user.click(screen.getByRole('radio', { name: '一面' }))
 
     await waitFor(() =>
-      expect(sent.find(s => s.path === '/api/edition')?.body).toEqual({
+      expect(sent.find(s => s.path === '/api/front-page')?.body).toEqual({
         ids: [2],
         size: 12,
         headlines: 4,

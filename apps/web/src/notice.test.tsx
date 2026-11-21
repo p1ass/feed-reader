@@ -136,7 +136,7 @@ describe('操作の失敗の知らせ', () => {
           next: null,
           as_of: 0,
         })
-      if (path === '/api/edition')
+      if (path === '/api/front-page')
         return Response.json({
           stories: [{ ...summary(1, 'Post 1'), score: 0.5, basis: 'recency' }],
           basis: 'recency',
@@ -382,7 +382,7 @@ describe('読み込みの失敗からの再試行', () => {
           next: null,
           as_of: 0,
         })
-      if (path === '/api/edition') return editions.shift()
+      if (path === '/api/front-page') return editions.shift()
     })
     renderAppAt('/all?mode=edition')
 

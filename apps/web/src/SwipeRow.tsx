@@ -1,4 +1,4 @@
-import type { EntryStatePatch } from '@feed-reader/shared/reader'
+import type { EntryStatePatch } from '@feed-reader/shared/entry-states'
 import {
   type MouseEvent,
   type PointerEvent,

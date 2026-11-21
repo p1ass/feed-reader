@@ -1,12 +1,14 @@
-import type { FeedId, FolderId } from '@feed-reader/shared'
-import type { FolderTree, View } from '@feed-reader/shared/reader'
 import type {
   Discovery,
   DiscoveryFailure,
   FeedCandidate,
+  FeedId,
   FolderChoice,
+  FolderId,
+  FolderTree,
   SubscribeResult,
 } from '@feed-reader/shared/subscriptions'
+import type { View } from '@feed-reader/shared/views'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { api } from './api.ts'

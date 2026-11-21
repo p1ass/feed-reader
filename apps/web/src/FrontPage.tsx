@@ -1,5 +1,9 @@
-import type { Edition, EditionStory } from '@feed-reader/shared/edition'
-import { displayTitle, type View } from '@feed-reader/shared/reader'
+import { displayTitle } from '@feed-reader/shared/entries'
+import type {
+  ArrangedStory,
+  FrontPageArrangement,
+} from '@feed-reader/shared/front-page'
+import type { View } from '@feed-reader/shared/views'
 import type { CSSProperties } from 'react'
 import { FeedIcon } from './FeedIcon.tsx'
 import { useKeys } from './keys.ts'
@@ -22,7 +26,7 @@ function Story({
   tier,
   to,
 }: {
-  story: EditionStory
+  story: ArrangedStory
   tier: Tier
   to: Route
 }) {
@@ -73,7 +77,7 @@ export function FrontPage({
   onNext,
   onBack,
 }: {
-  edition: Edition
+  edition: FrontPageArrangement
   active: boolean
   view: View
   headlines: number
@@ -91,7 +95,7 @@ export function FrontPage({
     },
     active,
   )
-  const to = (story: EditionStory): Route => ({
+  const to = (story: ArrangedStory): Route => ({
     ...route,
     view,
     entryId: story.id,

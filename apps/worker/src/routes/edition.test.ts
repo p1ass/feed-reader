@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { Edition } from '@feed-reader/shared/edition'
-import { EMBEDDING_DIMS } from '@feed-reader/shared/enrich'
+import { EMBEDDING_DIMS } from '@feed-reader/shared/embeddings'
+import { FrontPageArrangement } from '@feed-reader/shared/front-page'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { d1, migratedSqlite } from '../testing/d1.ts'
 import { editionRoutes } from './edition.ts'
@@ -18,12 +18,12 @@ beforeEach(() => {
 
 async function edition(body: unknown) {
   const res = await editionRoutes().request(
-    '/edition',
+    '/front-page',
     { method: 'POST', body: JSON.stringify(body) },
     { DB: d1(sqlite) },
   )
   expect(res.status).toBe(200)
-  return Edition.parse(await res.json())
+  return FrontPageArrangement.parse(await res.json())
 }
 
 function vec(x: number, y: number) {

@@ -1,11 +1,12 @@
-import { FeedId, FolderId } from '@feed-reader/shared'
-import type { FeedHealth } from '@feed-reader/shared/reader'
+import type { FeedHealth } from '@feed-reader/shared/crawl'
 import {
   DiscoverRequest,
   type Discovery,
+  FeedId,
   FeedSettings,
   type FolderChoice,
   type FolderConflict,
+  FolderId,
   MoveFeedRequest,
   RenameFolderRequest,
   ReorderFoldersRequest,

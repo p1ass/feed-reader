@@ -1,21 +1,26 @@
-import { EntryId, Folder } from '@feed-reader/shared'
 import {
   decodeCursor,
   EntryDetail,
+  EntryId,
   EntryListQuery,
-  EntryState,
-  EntryStatePatch,
   EntrySummary,
   encodeCursor,
-  FeedNode,
-  type FolderTree,
-  MarkEntriesReadRequest,
-  MarkReadRequest,
   NewEntryCount,
   NewEntryCountQuery,
+} from '@feed-reader/shared/entries'
+import {
+  EntryState,
+  EntryStatePatch,
+  MarkEntriesReadRequest,
+  MarkReadRequest,
   ReadEventBatch,
-  type View,
-} from '@feed-reader/shared/reader'
+} from '@feed-reader/shared/entry-states'
+import {
+  FeedNode,
+  Folder,
+  type FolderTree,
+} from '@feed-reader/shared/subscriptions'
+import type { View } from '@feed-reader/shared/views'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import { FeedHealthRow, HEALTH_COLUMNS } from '../feed-health.ts'

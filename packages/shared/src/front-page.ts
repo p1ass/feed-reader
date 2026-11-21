@@ -1,26 +1,25 @@
 import * as z from 'zod/mini'
-import { EntryId } from './index.ts'
-import { EntrySummary } from './reader.ts'
+import { EntryId, EntrySummary } from './entries.ts'
 
-export const EditionRequest = z.object({
+export const FrontPageRequest = z.object({
   ids: z.array(EntryId).check(z.minLength(1), z.maxLength(100)),
   size: z.int().check(z.minimum(1), z.maximum(20)),
   headlines: z.int().check(z.minimum(1), z.maximum(6)),
 })
-export type EditionRequest = z.infer<typeof EditionRequest>
+export type FrontPageRequest = z.infer<typeof FrontPageRequest>
 
 export const StoryBasis = z.enum(['similar', 'recency'])
 export type StoryBasis = z.infer<typeof StoryBasis>
 
-export const EditionStory = z.extend(EntrySummary, {
+export const ArrangedStory = z.extend(EntrySummary, {
   score: z.number().check(z.minimum(0), z.maximum(1)),
   basis: StoryBasis,
 })
-export type EditionStory = z.infer<typeof EditionStory>
+export type ArrangedStory = z.infer<typeof ArrangedStory>
 
-export const Edition = z.object({
-  stories: z.array(EditionStory),
+export const FrontPageArrangement = z.object({
+  stories: z.array(ArrangedStory),
   basis: z.enum(['signals', 'recency']),
   signals: z.int(),
 })
-export type Edition = z.infer<typeof Edition>
+export type FrontPageArrangement = z.infer<typeof FrontPageArrangement>

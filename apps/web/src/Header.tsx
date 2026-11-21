@@ -1,4 +1,4 @@
-import type { View } from '@feed-reader/shared/reader'
+import type { View } from '@feed-reader/shared/views'
 import {
   type KeyboardEvent,
   type ReactNode,

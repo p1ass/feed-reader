@@ -1,5 +1,8 @@
-import { FetchStatus } from '@feed-reader/shared'
-import { FailingStatus, type FeedHealth } from '@feed-reader/shared/reader'
+import {
+  FailingStatus,
+  type FeedHealth,
+  FetchStatus,
+} from '@feed-reader/shared/crawl'
 import { z } from 'zod'
 
 export const FAILING_ERROR_COUNT = 3

@@ -1,5 +1,8 @@
-import type { EntryId } from '@feed-reader/shared'
-import { displayTitle, type EntrySummary } from '@feed-reader/shared/reader'
+import {
+  displayTitle,
+  type EntryId,
+  type EntrySummary,
+} from '@feed-reader/shared/entries'
 import { useQuery } from '@tanstack/react-query'
 import { FeedIcon } from './FeedIcon.tsx'
 import { Link } from './Link.tsx'

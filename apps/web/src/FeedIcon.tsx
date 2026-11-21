@@ -1,4 +1,4 @@
-import type { FeedId } from '@feed-reader/shared'
+import type { FeedId } from '@feed-reader/shared/subscriptions'
 import { useState } from 'react'
 
 export function FeedIcon({ feedId, title }: { feedId: FeedId; title: string }) {

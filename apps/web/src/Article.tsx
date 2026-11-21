@@ -1,11 +1,11 @@
-import type { EntryId } from '@feed-reader/shared'
 import {
-  displayBody,
+  displayedBody,
   displayTitle,
   type EntryDetail,
+  type EntryId,
   hasTranslation,
   type Rendition,
-} from '@feed-reader/shared/reader'
+} from '@feed-reader/shared/entries'
 import { useQuery } from '@tanstack/react-query'
 import { type MouseEvent, useEffect, useRef } from 'react'
 import { FeedIcon } from './FeedIcon.tsx'
@@ -27,7 +27,7 @@ function Body({
   rendition: Rendition
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const html = displayBody(entry, rendition)
+  const html = displayedBody(entry, rendition) ?? ''
   useEffect(() => {
     const el = ref.current
     if (!el) return

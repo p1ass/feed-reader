@@ -1,4 +1,4 @@
-import type { FetchStatus } from '@feed-reader/shared'
+import type { FetchStatus } from '@feed-reader/shared/crawl'
 import type { ParsedFeed } from './feed/parse.ts'
 
 export type FetchOutcome =

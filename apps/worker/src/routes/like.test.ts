@@ -1,4 +1,5 @@
-import { EntryPage, FolderTree } from '@feed-reader/shared/reader'
+import { EntryPage } from '@feed-reader/shared/entries'
+import { FolderTree } from '@feed-reader/shared/subscriptions'
 import { describe, expect, it } from 'vitest'
 import { d1, migratedSqlite } from '../testing/d1.ts'
 import { readerRoutes } from './reader.ts'

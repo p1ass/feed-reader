@@ -1,4 +1,4 @@
-import { EntryId } from '@feed-reader/shared'
+import { EntryId } from '@feed-reader/shared/entries'
 import { isTrackingPixel } from '@feed-reader/shared/tracking'
 import { z } from 'zod'
 import { decodeEntities, htmlToText } from './search/text.ts'

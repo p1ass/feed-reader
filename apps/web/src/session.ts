@@ -1,9 +1,8 @@
-import { EntryId } from '@feed-reader/shared'
+import { EntryId, EntrySummary } from '@feed-reader/shared/entries'
 import {
   EntryState,
   type EntryStatePatch,
-  EntrySummary,
-} from '@feed-reader/shared/reader'
+} from '@feed-reader/shared/entry-states'
 import { useSyncExternalStore } from 'react'
 import * as z from 'zod/mini'
 

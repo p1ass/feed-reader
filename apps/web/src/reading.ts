@@ -1,4 +1,4 @@
-import type { EntryId } from '@feed-reader/shared'
+import type { EntryId } from '@feed-reader/shared/entries'
 import { useEffect } from 'react'
 import { sendEvents } from './api.ts'
 

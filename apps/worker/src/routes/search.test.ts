@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { EMBEDDING_DIMS } from '@feed-reader/shared/enrich'
+import { EMBEDDING_DIMS } from '@feed-reader/shared/embeddings'
 import { SearchResult, SimilarEntries } from '@feed-reader/shared/search'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fuseRankings } from '../search/rank.ts'

@@ -1,4 +1,4 @@
-import { CronRecord } from '@feed-reader/shared/status'
+import { CronRecord } from '@feed-reader/shared/monitoring'
 import { z } from 'zod'
 import { backfillCanonicalUrls, CANONICAL_BACKFILL_LIMIT } from './dedupe.ts'
 import type { Crawler } from './fetch-feed.ts'

@@ -1,17 +1,18 @@
-import type { EntryId, FeedId } from '@feed-reader/shared'
-import {
-  type Cursor,
-  type EntryDetail,
-  type EntryPage,
-  type EntryState,
-  type EntryStatePatch,
-  type EntrySummary,
-  type FolderTree,
-  type SortOrder,
-  type View,
-  viewPath,
-} from '@feed-reader/shared/reader'
+import type {
+  Cursor,
+  EntryDetail,
+  EntryId,
+  EntryPage,
+  EntrySummary,
+  SortOrder,
+} from '@feed-reader/shared/entries'
+import type {
+  EntryState,
+  EntryStatePatch,
+} from '@feed-reader/shared/entry-states'
 import type { SearchResult } from '@feed-reader/shared/search'
+import type { FeedId, FolderTree } from '@feed-reader/shared/subscriptions'
+import { type View, viewPath } from '@feed-reader/shared/views'
 import {
   type InfiniteData,
   infiniteQueryOptions,

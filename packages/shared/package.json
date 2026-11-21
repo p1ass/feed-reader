@@ -3,16 +3,19 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./robots": "./src/robots.ts",
     "./canonical-url": "./src/canonical-url.ts",
-    "./edition": "./src/edition.ts",
+    "./crawl": "./src/crawl.ts",
+    "./embeddings": "./src/embeddings.ts",
     "./enrich": "./src/enrich.ts",
-    "./reader": "./src/reader.ts",
+    "./entries": "./src/entries.ts",
+    "./entry-states": "./src/entry-states.ts",
+    "./front-page": "./src/front-page.ts",
+    "./monitoring": "./src/monitoring.ts",
+    "./robots": "./src/robots.ts",
     "./search": "./src/search.ts",
-    "./status": "./src/status.ts",
+    "./subscriptions": "./src/subscriptions.ts",
     "./tracking": "./src/tracking.ts",
-    "./subscriptions": "./src/subscriptions.ts"
+    "./views": "./src/views.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

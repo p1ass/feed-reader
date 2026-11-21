@@ -1,4 +1,4 @@
-import { FeedId } from '@feed-reader/shared'
+import { FeedId } from '@feed-reader/shared/subscriptions'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { resolveIcon } from '../icons.ts'
