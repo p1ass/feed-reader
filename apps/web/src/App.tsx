@@ -11,6 +11,7 @@ import { EntryList } from './EntryList.tsx'
 import { startEmbedder, useEmbedder } from './embedder.ts'
 import { MainHeader } from './Header.tsx'
 import { useKeys } from './keys.ts'
+import { NoticeRegion } from './Notice.tsx'
 import {
   entriesQuery,
   hybridSearchQuery,
@@ -184,6 +185,7 @@ export function App() {
               onShowNew={() =>
                 reloadFromFirstPage(client, view, unreadOnly, route.sort)
               }
+              onRetry={() => void (searching ? keyword : list).refetch()}
             />
           ) : (
             <EditionView
@@ -203,6 +205,7 @@ export function App() {
           />
         )}
       </section>
+      <NoticeRegion />
     </div>
   )
 }

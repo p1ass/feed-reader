@@ -1,4 +1,4 @@
-import type { FolderId } from '@feed-reader/shared'
+import type { FeedId, FolderId } from '@feed-reader/shared'
 import type { FolderTree } from '@feed-reader/shared/reader'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
@@ -8,21 +8,23 @@ import { Sidebar } from './Sidebar.tsx'
 
 function renderSidebar(tree: FolderTree) {
   return render(
-    <Sidebar
-      tree={tree}
-      route={{
-        view: null,
-        entryId: null,
-        mode: 'list',
-        unread: false,
-        sort: 'newest',
-        original: false,
-        q: '',
-      }}
-      current={{ kind: 'all' }}
-      open
-      onClose={() => {}}
-    />,
+    <QueryClientProvider client={new QueryClient()}>
+      <Sidebar
+        tree={tree}
+        route={{
+          view: null,
+          entryId: null,
+          mode: 'list',
+          unread: false,
+          sort: 'newest',
+          original: false,
+          q: '',
+        }}
+        current={{ kind: 'all' }}
+        open
+        onClose={() => {}}
+      />
+    </QueryClientProvider>,
   )
 }
 
@@ -62,6 +64,77 @@ describe('サイドバーのフォルダ', () => {
     expect(
       screen.getByRole('button', { name: 'Techを折りたたむ' }),
     ).toHaveProperty('ariaExpanded', 'true')
+  })
+})
+
+describe('サイドバーの不調なフィード', () => {
+  it('不調なフィードには取得できない理由を平易な言葉で添える', () => {
+    renderSidebar({
+      folders: [],
+      unfiled: [
+        {
+          id: 3 as FeedId,
+          folder_id: null,
+          title: 'Blog',
+          site_url: null,
+          unread: 0,
+          health: {
+            kind: 'failing',
+            status: 'http-error',
+            errorCount: 3,
+            lastError: 'HTTP 410',
+            lastSuccessAt: null,
+          },
+        },
+      ],
+      unread: 0,
+      starred: 0,
+      liked: 0,
+    })
+
+    expect(
+      screen.getByRole('img', { name: 'フィードを取得できません (HTTP 410)' }),
+    ).toBeTruthy()
+  })
+
+  it('折りたたんだフォルダに不調なフィードがあるとフォルダの行に印を付ける', async () => {
+    renderSidebar({
+      folders: [
+        {
+          id: 7 as FolderId,
+          name: 'Tech',
+          unread: 0,
+          feeds: [
+            {
+              id: 3 as FeedId,
+              folder_id: 7 as FolderId,
+              title: 'Blog',
+              site_url: null,
+              unread: 0,
+              health: {
+                kind: 'failing',
+                status: 'parse-error',
+                errorCount: 3,
+                lastError: 'not a feed',
+                lastSuccessAt: null,
+              },
+            },
+          ],
+        },
+      ],
+      unfiled: [],
+      unread: 0,
+      starred: 0,
+      liked: 0,
+    })
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Techを折りたたむ' }))
+
+    expect(
+      screen.getByRole('img', { name: '不調なフィードがあります' }),
+    ).toBeTruthy()
   })
 })
 

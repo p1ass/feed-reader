@@ -6,6 +6,7 @@ import {
   EntryPage,
   EntryState,
   type EntryStatePatch,
+  FeedHealth,
   FolderTree,
   MarkReadResult,
   NewEntryCount,
@@ -15,6 +16,7 @@ import {
   viewPath,
 } from '@feed-reader/shared/reader'
 import { SearchResult, SimilarEntries } from '@feed-reader/shared/search'
+import { AppStatus, RetryEnrichResult } from '@feed-reader/shared/status'
 import {
   Discovery,
   FeedSettings,
@@ -124,6 +126,11 @@ export const api = {
       `/feeds/${id}`,
       json('PATCH', { folder }),
     ),
+  refetchFeed: (id: FeedId) =>
+    request(FeedHealth, `/feeds/${id}/refetch`, { method: 'POST' }),
+  status: () => request(AppStatus, '/status'),
+  retryEnrich: () =>
+    request(RetryEnrichResult, '/status/enrich/retry', { method: 'POST' }),
   unsubscribe: (id: FeedId) =>
     request(UnsubscribeResult, `/feeds/${id}`, { method: 'DELETE' }),
   renameFolder: (id: FolderId, name: string) =>

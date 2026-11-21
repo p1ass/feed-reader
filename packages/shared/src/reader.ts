@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { EntryId, FeedId, FetchStatus, FolderId } from './index.ts'
+import { EntryId, FeedId, FolderId } from './index.ts'
 
 export type View =
   | { kind: 'all' }
@@ -187,24 +187,35 @@ export type MarkEntriesReadRequest = z.infer<typeof MarkEntriesReadRequest>
 
 export const MarkReadResult = z.object({ marked: z.number().int() })
 
+export const FailingStatus = z.enum([
+  'http-error',
+  'network-error',
+  'parse-error',
+  'robots-disallowed',
+])
+export type FailingStatus = z.infer<typeof FailingStatus>
+
+export const FeedHealth = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('ok') }),
+  z.object({
+    kind: z.literal('failing'),
+    status: FailingStatus,
+    errorCount: z.number().int(),
+    lastError: z.string().nullable(),
+    lastSuccessAt: z.number().int().nullable(),
+  }),
+])
+export type FeedHealth = z.infer<typeof FeedHealth>
+
 export const FeedNode = z.object({
   id: FeedId,
   folder_id: FolderId.nullable(),
   title: z.string(),
   site_url: z.string().nullable(),
   unread: z.number().int(),
-  last_fetch_status: FetchStatus.nullable(),
-  last_error: z.string().nullable(),
+  health: FeedHealth,
 })
 export type FeedNode = z.infer<typeof FeedNode>
-
-export function feedHasError(feed: FeedNode) {
-  return (
-    feed.last_fetch_status !== null &&
-    feed.last_fetch_status !== 'ok' &&
-    feed.last_fetch_status !== 'not-modified'
-  )
-}
 
 export const FolderNode = z.object({
   id: FolderId,

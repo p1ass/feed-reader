@@ -131,7 +131,7 @@ function OriginalLink({ entry, url }: { entry: EntryDetail; url: string }) {
 
 export function Article({ entryId }: { entryId: EntryId }) {
   const route = useRoute()
-  const { data: entry, status } = useQuery(entryQuery(entryId))
+  const { data: entry, status, refetch } = useQuery(entryQuery(entryId))
   const { mutate: setState } = useSetEntryState()
   const opened = useRef<EntryId | null>(null)
   useDwell(entryId)
@@ -157,7 +157,15 @@ export function Article({ entryId }: { entryId: EntryId }) {
   }, [entry, entryId, setState])
 
   if (status === 'pending') return <p className="placeholder">読み込み中</p>
-  if (!entry) return <p className="placeholder">記事を読み込めませんでした</p>
+  if (!entry)
+    return (
+      <div className="placeholder">
+        <p>記事を読み込めませんでした</p>
+        <button type="button" className="tool" onClick={() => void refetch()}>
+          再試行
+        </button>
+      </div>
+    )
 
   const translated = hasTranslation(entry)
   const rendition: Rendition =

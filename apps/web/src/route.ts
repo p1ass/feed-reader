@@ -23,6 +23,7 @@ export type Route = {
 
 const sortKey = 'feed-reader:sort'
 const modeKey = 'feed-reader:mode'
+const unreadKey = 'feed-reader:unread'
 
 function isMode(value: unknown): value is Mode {
   return modes.includes(value as Mode)
@@ -57,6 +58,20 @@ function storeSort(sort: SortOrder) {
   } catch {}
 }
 
+function storedUnread() {
+  try {
+    return sessionStorage.getItem(unreadKey) === '1'
+  } catch {
+    return false
+  }
+}
+
+function storeUnread(unread: boolean) {
+  try {
+    sessionStorage.setItem(unreadKey, unread ? '1' : '0')
+  } catch {}
+}
+
 const panes = ['nav', 'list', 'article'] as const
 export type Pane = (typeof panes)[number]
 
@@ -86,7 +101,9 @@ export function parseRoute(url: URL): Route {
     view,
     entryId: view ? (EntryId.safeParse(Number(m?.[2])).data ?? null) : null,
     mode: modeOf(url.searchParams.get('mode'), view !== null),
-    unread: url.searchParams.get('unread') === '1',
+    unread: url.searchParams.has('unread')
+      ? url.searchParams.get('unread') === '1'
+      : storedUnread(),
     sort:
       SortOrder.safeParse(url.searchParams.get('sort')).data ?? storedSort(),
     original: url.searchParams.get('original') === '1',
@@ -148,10 +165,15 @@ function subscribe(listener: () => void) {
 
 export function navigate(route: Route, { replace = false } = {}) {
   const href = routeHref(route)
-  if (href === `${location.pathname}${location.search}`) return
-  if (route.sort !== current.route.sort) storeSort(route.sort)
-  if (route.mode !== current.route.mode) storeMode(route.mode)
-  const opensSheet = current.route.entryId === null && route.entryId !== null
+  const from = snapshot()
+  if (route.sort !== from.sort) storeSort(route.sort)
+  if (route.mode !== from.mode) storeMode(route.mode)
+  if (route.unread !== from.unread) storeUnread(route.unread)
+  if (href === `${location.pathname}${location.search}`) {
+    current = { href: '', route: from }
+    return notify()
+  }
+  const opensSheet = from.entryId === null && route.entryId !== null
   commit(route, () => {
     if (replace) history.replaceState(history.state, '', href)
     else history.pushState(opensSheet ? { sheet: true } : null, '', href)

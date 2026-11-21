@@ -50,3 +50,34 @@ describe('migration 0007 の要約の導入', () => {
     ).toEqual({ enrich_state: 'done', enrich_attempts: 2, enriched_at: 500 })
   })
 })
+
+describe('migration 0008 のフィードの取得状況の記録', () => {
+  it('最後の取得が成功か変更なしだったフィードだけ、その時刻を最後に取得できた時刻とする', () => {
+    const sqlite = new DatabaseSync(':memory:')
+    sqlite.exec(migration('0001_init.sql'))
+    sqlite.exec(migration('0002_enrich.sql'))
+    sqlite.exec(migration('0003_feed_icons.sql'))
+    sqlite.exec(migration('0004_liked.sql'))
+    sqlite.exec(migration('0005_entry_preview.sql'))
+    sqlite.exec(migration('0006_canonical_url.sql'))
+    sqlite.exec(migration('0007_entry_summary.sql'))
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, last_fetch_status, last_fetched_at, created_at) VALUES
+        (1, 'https://a.example/feed', 'A', 'ok', 100, 0),
+        (2, 'https://b.example/feed', 'B', 'not-modified', 200, 0),
+        (3, 'https://c.example/feed', 'C', 'http-error', 300, 0),
+        (4, 'https://d.example/feed', 'D', NULL, NULL, 0);
+    `)
+
+    sqlite.exec(migration('0008_feed_health.sql'))
+
+    expect(
+      sqlite.prepare('SELECT id, last_success_at FROM feeds ORDER BY id').all(),
+    ).toEqual([
+      { id: 1, last_success_at: 100 },
+      { id: 2, last_success_at: 200 },
+      { id: 3, last_success_at: null },
+      { id: 4, last_success_at: null },
+    ])
+  })
+})

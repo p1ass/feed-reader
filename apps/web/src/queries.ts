@@ -23,6 +23,7 @@ import {
 } from '@tanstack/react-query'
 import { api } from './api.ts'
 import { embedQuery } from './embedder.ts'
+import { notifyRetry } from './Notice.tsx'
 import { editionSessions } from './session.ts'
 
 export const queryClient = new QueryClient({
@@ -139,25 +140,37 @@ function applyState(
   editionSessions.patchEntry(id, state)
 }
 
+function stateFailure(patch: EntryStatePatch) {
+  if (patch.starred !== undefined)
+    return patch.starred ? '保存できませんでした' : '保存を取り消せませんでした'
+  if (patch.liked !== undefined)
+    return patch.liked
+      ? 'いいねできませんでした'
+      : 'いいねを取り消せませんでした'
+  return patch.read ? '既読にできませんでした' : '未読に戻せませんでした'
+}
+
 export function useSetEntryState() {
   const client = useQueryClient()
-  return useMutation({
+  const mutation = useMutation({
     scope: { id: 'entry-state' },
     mutationFn: ({ id, patch }: { id: EntryId; patch: EntryStatePatch }) =>
       api.setState(id, patch),
     onMutate: ({ id, patch }) => applyState(client, id, patch),
     onSuccess: (state, { id }) => applyState(client, id, state),
-    onError: (_error, { id }) => {
+    onError: (_error, change) => {
       void client.invalidateQueries({ queryKey: ['entries'] })
-      void client.invalidateQueries({ queryKey: ['entry', id] })
+      void client.invalidateQueries({ queryKey: ['entry', change.id] })
+      notifyRetry(stateFailure(change.patch), () => mutation.mutate(change))
     },
     onSettled: () => client.invalidateQueries({ queryKey: ['tree'] }),
   })
+  return mutation
 }
 
 export function useMarkViewRead() {
   const client = useQueryClient()
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: ({
       view,
       olderThan,
@@ -166,7 +179,12 @@ export function useMarkViewRead() {
       olderThan: number | undefined
     }) => api.markRead(view, olderThan ?? Date.now()),
     onSuccess: () => client.invalidateQueries(),
+    onError: (_error, request) =>
+      notifyRetry('すべて既読にできませんでした', () =>
+        mutation.mutate(request),
+      ),
   })
+  return mutation
 }
 
 function decrementUnread(tree: FolderTree, feedId: FeedId): FolderTree {
@@ -196,9 +214,13 @@ function flushPassed(keepalive = false) {
   const ids = [...passed]
   passed.clear()
   for (let i = 0; i < ids.length; i += 200) {
-    api.markEntriesRead(ids.slice(i, i + 200), keepalive).then(
+    const chunk = ids.slice(i, i + 200)
+    api.markEntriesRead(chunk, keepalive).then(
       () => queryClient.invalidateQueries({ queryKey: ['tree'] }),
-      () => queryClient.invalidateQueries(),
+      () => {
+        for (const id of chunk) passed.add(id)
+        notifyRetry('既読にできませんでした', () => flushPassed())
+      },
     )
   }
 }
