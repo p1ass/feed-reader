@@ -1,4 +1,4 @@
-import { truncateAndNormalize } from '@feed-reader/shared/enrich'
+import { truncateAndNormalize } from '@feed-reader/shared/embeddings'
 import {
   env,
   type FeatureExtractionPipeline,

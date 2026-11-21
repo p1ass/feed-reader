@@ -1,21 +1,22 @@
-import { Feed, type FetchStatus } from '@feed-reader/shared'
 import {
   CANONICAL_URL_VERSION,
   canonicalUrl,
 } from '@feed-reader/shared/canonical-url'
+import type { FetchStatus } from '@feed-reader/shared/crawl'
+import { FeedId } from '@feed-reader/shared/subscriptions'
 import { z } from 'zod'
 import type { ParsedEntry } from './feed/parse.ts'
 import { type Crawler, fetchFeed } from './fetch-feed.ts'
 import { derivePreview, PREVIEW_VERSION } from './preview.ts'
 import { type FetchOutcome, schedule } from './schedule.ts'
 
-export const DueFeed = z.object(Feed.shape).pick({
-  id: true,
-  url: true,
-  etag: true,
-  last_modified: true,
-  interval_sec: true,
-  error_count: true,
+export const DueFeed = z.object({
+  id: FeedId,
+  url: z.string(),
+  etag: z.string().nullable(),
+  last_modified: z.string().nullable(),
+  interval_sec: z.number().int(),
+  error_count: z.number().int(),
 })
 export type DueFeed = ReturnType<typeof DueFeed.parse>
 

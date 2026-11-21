@@ -1,10 +1,10 @@
-import type { EntryId } from '@feed-reader/shared'
 import {
   displayTitle,
-  type EntryStatePatch,
+  type EntryId,
   type EntrySummary,
-  type View,
-} from '@feed-reader/shared/reader'
+} from '@feed-reader/shared/entries'
+import type { EntryStatePatch } from '@feed-reader/shared/entry-states'
+import type { View } from '@feed-reader/shared/views'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   type RefObject,

@@ -1,5 +1,6 @@
-import { EnrichState } from '@feed-reader/shared'
 import { z } from 'zod'
+
+const EnrichState = z.enum(['pending', 'leased', 'done', 'failed'])
 
 export type EnrichStatus =
   | { state: 'pending'; attempts: number }

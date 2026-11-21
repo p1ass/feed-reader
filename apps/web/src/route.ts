@@ -1,10 +1,5 @@
-import { EntryId } from '@feed-reader/shared'
-import {
-  parseView,
-  SortOrder,
-  type View,
-  viewPath,
-} from '@feed-reader/shared/reader'
+import { EntryId, SortOrder } from '@feed-reader/shared/entries'
+import { parseView, type View, viewPath } from '@feed-reader/shared/views'
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 

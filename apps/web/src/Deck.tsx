@@ -1,4 +1,4 @@
-import { displayTitle, type EntrySummary } from '@feed-reader/shared/reader'
+import { displayTitle, type EntrySummary } from '@feed-reader/shared/entries'
 import { type PointerEvent, type ReactNode, useCallback, useRef } from 'react'
 import { FeedIcon } from './FeedIcon.tsx'
 import { useKeys } from './keys.ts'

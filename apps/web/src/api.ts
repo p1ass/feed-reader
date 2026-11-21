@@ -1,30 +1,36 @@
-import type { EntryId, FeedId, FolderId } from '@feed-reader/shared'
-import { Edition, type EditionRequest } from '@feed-reader/shared/edition'
+import { FeedHealth } from '@feed-reader/shared/crawl'
 import {
   type Cursor,
   EntryDetail,
+  type EntryId,
   EntryPage,
+  NewEntryCount,
+  type SortOrder,
+} from '@feed-reader/shared/entries'
+import {
   EntryState,
   type EntryStatePatch,
-  FeedHealth,
-  FolderTree,
   MarkReadResult,
-  NewEntryCount,
   type ReadEvent,
-  type SortOrder,
-  type View,
-  viewPath,
-} from '@feed-reader/shared/reader'
+} from '@feed-reader/shared/entry-states'
+import {
+  FrontPageArrangement,
+  type FrontPageRequest,
+} from '@feed-reader/shared/front-page'
+import { AppStatus, RetryEnrichResult } from '@feed-reader/shared/monitoring'
 import { SearchResult, SimilarEntries } from '@feed-reader/shared/search'
-import { AppStatus, RetryEnrichResult } from '@feed-reader/shared/status'
 import {
   Discovery,
+  type FeedId,
   FeedSettings,
   type FolderChoice,
   FolderConflict,
+  type FolderId,
+  FolderTree,
   SubscribeResult,
   UnsubscribeResult,
 } from '@feed-reader/shared/subscriptions'
+import { type View, viewPath } from '@feed-reader/shared/views'
 import * as z from 'zod/mini'
 
 async function request<T extends z.ZodMiniType>(
@@ -85,8 +91,8 @@ export const api = {
     if (unread) params.set('unread', '1')
     return request(NewEntryCount, `/entries/new-count?${params}`)
   },
-  edition: (req: EditionRequest) =>
-    request(Edition, '/edition', json('POST', req)),
+  frontPage: (req: FrontPageRequest) =>
+    request(FrontPageArrangement, '/front-page', json('POST', req)),
   entry: (id: EntryId) => request(EntryDetail, `/entries/${id}`),
   similar: (id: EntryId) => request(SimilarEntries, `/entries/${id}/similar`),
   search: (q: string, view: View) =>

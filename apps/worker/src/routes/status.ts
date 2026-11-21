@@ -3,7 +3,7 @@ import {
   cronState,
   type Health,
   type RetryEnrichResult,
-} from '@feed-reader/shared/status'
+} from '@feed-reader/shared/monitoring'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { readCronRecord } from '../cron.ts'

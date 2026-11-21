@@ -1,9 +1,9 @@
-import { EntryId } from '@feed-reader/shared'
+import { EntryId } from '@feed-reader/shared/entries'
 import {
-  Edition,
-  EditionRequest,
-  type EditionStory,
-} from '@feed-reader/shared/edition'
+  type ArrangedStory,
+  FrontPageArrangement,
+  FrontPageRequest,
+} from '@feed-reader/shared/front-page'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { dot, vectorFromHex } from '../search/rank.ts'
@@ -26,7 +26,7 @@ const UNEMBEDDED_PENALTY = 0.8
 const VectorRow = z.object({ id: EntryId, vec: z.string() })
 const SignalRow = VectorRow.extend({ weight: z.number() })
 
-async function loadCandidates(db: D1Database, req: EditionRequest) {
+async function loadCandidates(db: D1Database, req: FrontPageRequest) {
   const ids = [...new Set(req.ids)]
   const { results } = await db
     .prepare(
@@ -113,9 +113,9 @@ function scoreStories(
   candidates: Candidate[],
   vectors: Map<EntryId, Float32Array>,
   signals: Signal[],
-): EditionStory[] {
+): ArrangedStory[] {
   const recency = recencyScores(candidates)
-  const byRecency = (c: Candidate, factor = 1): EditionStory => ({
+  const byRecency = (c: Candidate, factor = 1): ArrangedStory => ({
     ...c,
     score: (recency.get(c.id) ?? 0) * factor,
     basis: 'recency',
@@ -140,11 +140,11 @@ function scoreStories(
   })
 }
 
-function place(stories: EditionStory[], headlines: number) {
+function place(stories: ArrangedStory[], headlines: number) {
   const ranked = [...stories].sort(
     (a, b) => b.score - a.score || b.sort_at - a.sort_at,
   )
-  const lead: EditionStory[] = []
+  const lead: ArrangedStory[] = []
   const feeds = new Set<number>()
   for (const story of ranked) {
     if (lead.length < headlines && !feeds.has(story.feed_id)) {
@@ -161,8 +161,8 @@ function place(stories: EditionStory[], headlines: number) {
 export function editionRoutes() {
   const app = new Hono<Env>()
 
-  app.post('/edition', async c => {
-    const req = parseOr400(c, EditionRequest, await jsonBody(c))
+  app.post('/front-page', async c => {
+    const req = parseOr400(c, FrontPageRequest, await jsonBody(c))
     if (req instanceof Response) return req
     const db = c.env.DB
     const candidates = await loadCandidates(db, req)
@@ -171,7 +171,7 @@ export function editionRoutes() {
       loadVectors(db, ids),
       loadSignals(db, ids),
     ])
-    const edition = Edition.parse({
+    const edition = FrontPageArrangement.parse({
       stories: place(scoreStories(candidates, vectors, signals), req.headlines),
       basis: signals.length < MIN_SIGNALS ? 'recency' : 'signals',
       signals: signals.length,

@@ -1,15 +1,8 @@
 import * as z from 'zod/mini'
-import { EntryId } from './index.ts'
+import { EMBEDDING_DIMS } from './embeddings.ts'
+import { EntryId } from './entries.ts'
 
-export const EMBEDDING_DIMS = 256
-
-export function truncateAndNormalize(v: number[]): number[] {
-  const head = v.slice(0, EMBEDDING_DIMS)
-  const norm = Math.hypot(...head)
-  return head.map(x => x / norm)
-}
-export const ENRICH_LANGS = ['ja', 'en', 'other'] as const
-export const EnrichLang = z.enum(ENRICH_LANGS)
+export const EnrichLang = z.enum(['ja', 'en', 'other'])
 export type EnrichLang = z.infer<typeof EnrichLang>
 
 export const LeaseRequest = z.object({

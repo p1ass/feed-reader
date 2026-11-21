@@ -1,5 +1,4 @@
-import type { FolderId } from '@feed-reader/shared'
-import type { FolderTree } from '@feed-reader/shared/reader'
+import type { FolderId, FolderTree } from '@feed-reader/shared/subscriptions'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   type PointerEvent,

@@ -1,5 +1,5 @@
-import { EntryId } from '@feed-reader/shared'
 import type { CompleteRequest, LeasedEntry } from '@feed-reader/shared/enrich'
+import { EntryId } from '@feed-reader/shared/entries'
 import { describe, expect, it, vi } from 'vitest'
 import type { WorkerApi } from './api.ts'
 import type { Plamo } from './plamo.ts'

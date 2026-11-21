@@ -1,4 +1,4 @@
-import { EMBEDDING_DIMS } from '@feed-reader/shared/enrich'
+import { EMBEDDING_DIMS } from '@feed-reader/shared/embeddings'
 
 export const SEM_MIN = 0.35
 export const DUPLICATE_MIN = 0.95

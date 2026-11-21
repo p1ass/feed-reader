@@ -1,5 +1,5 @@
-import type { EntryId } from '@feed-reader/shared'
-import { type View, viewPath } from '@feed-reader/shared/reader'
+import type { EntryId } from '@feed-reader/shared/entries'
+import { type View, viewPath } from '@feed-reader/shared/views'
 import {
   useInfiniteQuery,
   useQuery,

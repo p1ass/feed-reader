@@ -1,4 +1,5 @@
-import type { EntryId, FeedId, FolderId } from '@feed-reader/shared'
+import type { EntryId } from '@feed-reader/shared/entries'
+import type { FeedId, FolderId } from '@feed-reader/shared/subscriptions'
 import { describe, expect, it } from 'vitest'
 import { navigate, parseRoute, type Route, routeHref } from './route.ts'
 

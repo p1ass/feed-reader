@@ -1,11 +1,11 @@
-import { EntryId } from '@feed-reader/shared'
-import type { View } from '@feed-reader/shared/reader'
+import { EntryId } from '@feed-reader/shared/entries'
 import {
   type SearchHit,
   SearchQuery,
   SemanticSearchRequest,
   type SimilarEntries,
 } from '@feed-reader/shared/search'
+import type { View } from '@feed-reader/shared/views'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import {

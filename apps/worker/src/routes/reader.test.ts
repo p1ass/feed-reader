@@ -1,10 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
-import {
-  EntryDetail,
-  EntryPage,
-  EntryState,
-  FolderTree,
-} from '@feed-reader/shared/reader'
+import { EntryDetail, EntryPage } from '@feed-reader/shared/entries'
+import { EntryState } from '@feed-reader/shared/entry-states'
+import { FolderTree } from '@feed-reader/shared/subscriptions'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { d1, migratedSqlite } from '../testing/d1.ts'
 import { readerRoutes } from './reader.ts'

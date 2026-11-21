@@ -1,8 +1,9 @@
-import { EntryId, FeedId } from '@feed-reader/shared'
 import {
   CANONICAL_URL_VERSION,
   canonicalUrl,
 } from '@feed-reader/shared/canonical-url'
+import { EntryId } from '@feed-reader/shared/entries'
+import { FeedId } from '@feed-reader/shared/subscriptions'
 import { z } from 'zod'
 
 export const CANONICAL_BACKFILL_LIMIT = 500

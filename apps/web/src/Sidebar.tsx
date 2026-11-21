@@ -1,9 +1,5 @@
-import {
-  type FeedNode,
-  type FolderTree,
-  type View,
-  viewPath,
-} from '@feed-reader/shared/reader'
+import type { FeedNode, FolderTree } from '@feed-reader/shared/subscriptions'
+import { type View, viewPath } from '@feed-reader/shared/views'
 import { FeedIcon } from './FeedIcon.tsx'
 import { failureReason, HealthNotice } from './Health.tsx'
 import { Link } from './Link.tsx'
