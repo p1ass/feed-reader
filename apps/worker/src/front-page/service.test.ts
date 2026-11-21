@@ -42,6 +42,8 @@ describe('signalsExcept で関心のシグナルを集める', () => {
 
     const signals = await signalsExcept(d1(sqlite), [], 1000)
 
-    expect(signals).toEqual([{ weight: 1, vec: new Float32Array(vec(1, 0)) }])
+    expect(signals).toEqual([
+      { id: 1, weight: 1, vec: new Float32Array(vec(1, 0)) },
+    ])
   })
 })

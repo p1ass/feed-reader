@@ -14,7 +14,12 @@ const OLDER = 5
 const HEADLINES = 4
 
 type Positive = { id: EntryId; markedAt: number }
-type Replay = { candidates: number; interest: number; recency: number }
+type Replay = {
+  candidates: number
+  interest: number
+  recency: number
+  signalFeed: number
+}
 
 const PositiveRow = z.object({ id: EntryId, marked_at: z.number() })
 const IdRow = z.object({ id: EntryId })
@@ -81,13 +86,21 @@ async function replay(positive: Positive): Promise<Replay | undefined> {
   if (signals.length < MIN_SIGNALS) return undefined
   const positionOf = (stories: ArrangedStory[]) =>
     stories.findIndex(s => s.id === positive.id) + 1
+  const byRecency = place(scoreStories(candidates, vectors, []), HEADLINES)
+  const signalEntries = await summariesOf(
+    db,
+    signals.map(s => s.id),
+  )
+  const signalFeeds = new Set([...signalEntries.values()].map(e => e.feed_id))
+  const hasSignal = (s: ArrangedStory) => Number(signalFeeds.has(s.feed_id))
   return {
     candidates: candidates.length,
     interest: positionOf(
       place(scoreStories(candidates, vectors, signals), HEADLINES),
     ),
-    recency: positionOf(
-      place(scoreStories(candidates, vectors, []), HEADLINES),
+    recency: positionOf(byRecency),
+    signalFeed: positionOf(
+      [...byRecency].sort((a, b) => hasSignal(b) - hasSignal(a)),
     ),
   }
 }
@@ -113,7 +126,8 @@ for (const positive of all) {
 
 const methods = {
   関心: replays.map(r => r.interest),
-  新しさ: replays.map(r => r.recency),
+  シグナルのあるフィードを優先: replays.map(r => r.signalFeed),
+  シグナルなしの採点: replays.map(r => r.recency),
 }
 
 console.log(

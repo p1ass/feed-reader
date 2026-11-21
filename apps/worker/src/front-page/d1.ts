@@ -1,9 +1,9 @@
-import type { EntryId } from '@feed-reader/shared/entries'
+import { EntryId } from '@feed-reader/shared/entries'
 import { z } from 'zod'
 import { vectorFromHex } from '../embeddings/model.ts'
 import { SIGNAL_LIMIT, type Signal } from './model.ts'
 
-const SignalRow = z.object({ weight: z.number(), vec: z.string() })
+const SignalRow = z.object({ id: EntryId, weight: z.number(), vec: z.string() })
 
 export async function signalsExcept(
   db: D1Database,
@@ -29,5 +29,5 @@ export async function signalsExcept(
     .all()
   return SignalRow.array()
     .parse(results)
-    .map(r => ({ weight: r.weight, vec: vectorFromHex(r.vec) }))
+    .map(r => ({ id: r.id, weight: r.weight, vec: vectorFromHex(r.vec) }))
 }
