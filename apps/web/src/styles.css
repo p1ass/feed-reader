@@ -1368,9 +1368,7 @@ label.candidate:has(:checked) {
 }
 
 .menu {
-  inset: auto;
   min-inline-size: 13rem;
-  margin: 0.375rem 0;
   padding: 0.375rem;
   border: 0;
   border-radius: var(--radius-md);
@@ -1379,11 +1377,18 @@ label.candidate:has(:checked) {
   box-shadow:
     0 0 0 1px var(--separator),
     0 16px 40px -12px light-dark(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.7));
-  position-area: block-end span-inline-start;
-  position-try-fallbacks:
-    flip-block,
-    flip-inline,
-    flip-block flip-inline;
+}
+
+@supports (position-area: block-end) {
+  .menu {
+    inset: auto;
+    margin: 0.375rem 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+  }
 }
 
 .menu:popover-open {
@@ -1495,6 +1500,7 @@ label.candidate:has(:checked) {
 .settings-panel {
   position-area: none;
   position-try-fallbacks: none;
+  inset: auto;
   inset-block-end: calc(max(var(--gutter), var(--safe-bottom)) + 3rem);
   inset-inline-start: calc(var(--safe-left) + var(--gutter));
   inline-size: min(
