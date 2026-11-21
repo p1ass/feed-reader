@@ -65,7 +65,7 @@ function renderAppAt(url: string) {
 }
 
 describe('新着の記事', () => {
-  it('画面に戻ったときに新着があれば件数を知らせ、押すまで一覧を変えない', async () => {
+  it('画面に戻ったときに新着があれば件数を表示し、押すまで一覧を変えない', async () => {
     stubApi()
     renderAppAt('/all')
     await screen.findByText('Old post')

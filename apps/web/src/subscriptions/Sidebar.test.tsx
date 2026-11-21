@@ -286,7 +286,7 @@ describe('フォルダの並び替え', () => {
     expect(orderedNames()).toEqual(['News', 'Tech'])
   })
 
-  it('保存に失敗すると元の順序に戻し、失敗を知らせる', async () => {
+  it('保存に失敗すると元の順序に戻し、失敗を通知する', async () => {
     const tree = treeOf([folder(1, 'Tech'), folder(2, 'News')])
     let online = true
     vi.stubGlobal('fetch', async () => {

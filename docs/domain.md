@@ -113,7 +113,7 @@
 | cron の状態 | `CronState` | 巡回が止まっています、巡回でエラーが発生しました | cron の記録から判定した正常、停止、失敗 | shared `monitoring` |
 | ヘルスチェック | `Health` | | `/api/health` が返す稼働監視用の結果 | worker `monitoring`、shared `monitoring` |
 | 稼働状況 | `AppStatus` | 確認が必要な項目 | cron の記録と加工の件数 | worker `monitoring`、shared `monitoring`、web `monitoring` |
-| 知らせ | `Notice` | | 画面下部に表示する操作の結果 | web `ui` |
+| 通知 | `Notice` | | 画面下部に表示する操作の結果 | web `ui` |
 
 ## アイコン
 
