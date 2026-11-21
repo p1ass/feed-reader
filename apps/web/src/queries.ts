@@ -23,10 +23,10 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { api } from './api.ts'
-import { embedQuery } from './embedder.ts'
-import { notifyRetry } from './Notice.tsx'
-import { type Route, showsList, tracksUnread } from './route.ts'
-import { editionSessions } from './session.ts'
+import { editionSessions } from './digest/session.ts'
+import { type Route, showsList, tracksUnread } from './route/navigation.ts'
+import { embedQuery } from './search/embedder.ts'
+import { notifyRetry } from './ui/Notice.tsx'
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000 } },
