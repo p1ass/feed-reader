@@ -69,7 +69,7 @@ function Story({
 }
 
 export function FrontPage({
-  edition,
+  arrangement,
   active,
   view,
   headlines,
@@ -77,7 +77,7 @@ export function FrontPage({
   onNext,
   onBack,
 }: {
-  edition: FrontPageArrangement
+  arrangement: FrontPageArrangement
   active: boolean
   view: View
   headlines: number
@@ -101,7 +101,7 @@ export function FrontPage({
     entryId: story.id,
     original: false,
   })
-  const [lead, ...rest] = edition.stories
+  const [lead, ...rest] = arrangement.stories
   const second = rest.slice(0, headlines - 1)
   const small = rest.slice(headlines - 1)
   return (

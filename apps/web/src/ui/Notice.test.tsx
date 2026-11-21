@@ -124,7 +124,7 @@ describe('操作の失敗の知らせ', () => {
   })
 
   it('一面で既読にした記事の送信に失敗すると知らせを表示し、再試行で同じ記事を送り直す', async () => {
-    localStorage.setItem('feed-reader:edition-layout', 'front')
+    localStorage.setItem('feed-reader:digest-layout', 'front')
     const reads = [
       new Response(null, { status: 500 }),
       Response.json({ marked: 1 }),
@@ -145,7 +145,7 @@ describe('操作の失敗の知らせ', () => {
       if (method === 'POST' && path === '/api/entries/read')
         return reads.shift()
     })
-    renderAppAt('/all?mode=edition')
+    renderAppAt('/all?mode=digest')
     await screen.findByRole('heading', { name: 'Post 1' })
     const user = userEvent.setup()
     await user.keyboard(' ')
@@ -265,7 +265,7 @@ describe('操作の失敗の知らせ', () => {
     serve((_, path) => {
       if (path.startsWith('/api/entries?')) return starts.shift()
     })
-    renderAppAt('/all?mode=edition')
+    renderAppAt('/all?mode=digest')
     await screen.findByRole('heading', { name: 'Post 1' })
     const user = userEvent.setup()
     await user.click(screen.getByRole('radio', { name: '15' }))
@@ -351,7 +351,7 @@ describe('読み込みの失敗からの再試行', () => {
     serve((_, path) => {
       if (path.startsWith('/api/entries?')) return starts.shift()
     })
-    renderAppAt('/all?mode=edition')
+    renderAppAt('/all?mode=digest')
 
     await userEvent.setup().click(
       await within(screen.getByRole('region', { name: 'すべて' })).findByRole(
@@ -366,8 +366,8 @@ describe('読み込みの失敗からの再試行', () => {
   })
 
   it('一面を読み込めなかったときは再試行で一面を表示する', async () => {
-    localStorage.setItem('feed-reader:edition-layout', 'front')
-    const editions = [
+    localStorage.setItem('feed-reader:digest-layout', 'front')
+    const arrangements = [
       new Response(null, { status: 500 }),
       Response.json({
         stories: [{ ...summary(1, 'Post 1'), score: 0.5, basis: 'recency' }],
@@ -382,9 +382,9 @@ describe('読み込みの失敗からの再試行', () => {
           next: null,
           as_of: 0,
         })
-      if (path === '/api/front-page') return editions.shift()
+      if (path === '/api/front-page') return arrangements.shift()
     })
-    renderAppAt('/all?mode=edition')
+    renderAppAt('/all?mode=digest')
 
     await userEvent.setup().click(
       await within(screen.getByRole('region', { name: 'すべて' })).findByRole(

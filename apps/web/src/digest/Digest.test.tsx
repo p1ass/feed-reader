@@ -96,7 +96,7 @@ const statePuts = (sent: Sent[], id: number) =>
 describe('ダイジェストのデッキ', () => {
   it('→ で記事を既読にして次の記事を表示する', async () => {
     const sent = stubApi([summary(1, 'First post'), summary(2, 'Second post')])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     renderApp()
     await screen.findByRole('heading', { name: 'First post' })
     const user = userEvent.setup()
@@ -109,7 +109,7 @@ describe('ダイジェストのデッキ', () => {
 
   it('↑ で記事を保存して既読にする', async () => {
     const sent = stubApi([summary(1, 'First post'), summary(2, 'Second post')])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     renderApp()
     await screen.findByRole('heading', { name: 'First post' })
     const user = userEvent.setup()
@@ -123,7 +123,7 @@ describe('ダイジェストのデッキ', () => {
 
   it('l で記事にいいねして既読にする', async () => {
     const sent = stubApi([summary(1, 'First post'), summary(2, 'Second post')])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     renderApp()
     await screen.findByRole('heading', { name: 'First post' })
     const user = userEvent.setup()
@@ -137,7 +137,7 @@ describe('ダイジェストのデッキ', () => {
 
   it('描画を待たずに連続して → を押しても記事を 1 件ずつ判断する', async () => {
     const sent = stubApi([summary(1, 'First post'), summary(2, 'Second post')])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     renderApp()
     await screen.findByRole('heading', { name: 'First post' })
 
@@ -152,7 +152,7 @@ describe('ダイジェストのデッキ', () => {
 
   it('件数をクリックで切り替えたあともキー操作で判断できる', async () => {
     const sent = stubApi([summary(1, 'First post'), summary(2, 'Second post')])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     renderApp()
     await screen.findByRole('heading', { name: 'First post' })
     const user = userEvent.setup()
@@ -166,7 +166,7 @@ describe('ダイジェストのデッキ', () => {
 
   it('z で取り消すと判断で変更した項目を元に戻し、同じ記事を再度表示する', async () => {
     const sent = stubApi([summary(1, 'First post'), summary(2, 'Second post')])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     renderApp()
     await screen.findByRole('heading', { name: 'First post' })
     const user = userEvent.setup()
@@ -189,7 +189,7 @@ describe('ダイジェストのデッキ', () => {
       summary(1, 'First post', { starred: true }),
       summary(2, 'Second post'),
     ])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     renderApp()
     await screen.findByRole('heading', { name: 'First post' })
     const user = userEvent.setup()
@@ -208,7 +208,7 @@ describe('ダイジェストのデッキ', () => {
 
   it('シートを開いている間の s は記事の保存だけを切り替え、次の記事へ進まない', async () => {
     const sent = stubApi([summary(1, 'First post'), summary(2, 'Second post')])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     renderApp()
     await screen.findByRole('heading', { name: 'First post' })
     const user = userEvent.setup()
@@ -231,7 +231,7 @@ describe('ダイジェストのデッキ', () => {
 
   it('すべて判断すると終了画面に判断ごとの件数と保存した記事のタイトルを表示する', async () => {
     stubApi([summary(1, 'Saved post'), summary(2, 'Skipped post')])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     renderApp()
     await screen.findByRole('heading', { name: 'Saved post' })
     const user = userEvent.setup()
@@ -250,7 +250,7 @@ describe('ダイジェストのデッキ', () => {
 
   it('再読み込みしても判断済みの記事に戻らず続きから表示する', async () => {
     stubApi([summary(1, 'First post'), summary(2, 'Second post')])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     const first = renderApp()
     await screen.findByRole('heading', { name: 'First post' })
     await userEvent.setup().keyboard('{ArrowRight}')
@@ -266,7 +266,7 @@ describe('ダイジェストのデッキ', () => {
 
 describe('ダイジェストの一面', () => {
   it('Space で表示中のページを既読にして、残りの記事で次のページを表示する', async () => {
-    localStorage.setItem('feed-reader:edition-layout', 'front')
+    localStorage.setItem('feed-reader:digest-layout', 'front')
     const sent = stubApi([
       summary(1, 'Post 1'),
       summary(2, 'Post 2'),
@@ -282,7 +282,7 @@ describe('ダイジェストの一面', () => {
       summary(12, 'Post 12'),
       summary(13, 'Post 13'),
     ])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     renderApp()
     await screen.findByRole('heading', { name: 'Post 1' })
     const user = userEvent.setup()
@@ -308,7 +308,7 @@ describe('ダイジェストの一面', () => {
   })
 
   it('Shift+Space で前のページに戻る', async () => {
-    localStorage.setItem('feed-reader:edition-layout', 'front')
+    localStorage.setItem('feed-reader:digest-layout', 'front')
     stubApi([
       summary(1, 'Post 1'),
       summary(2, 'Post 2'),
@@ -324,7 +324,7 @@ describe('ダイジェストの一面', () => {
       summary(12, 'Post 12'),
       summary(13, 'Post 13'),
     ])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     renderApp()
     await screen.findByRole('heading', { name: 'Post 1' })
     const user = userEvent.setup()
@@ -337,9 +337,9 @@ describe('ダイジェストの一面', () => {
   })
 
   it('最後のページを読み進めると終了画面を表示する', async () => {
-    localStorage.setItem('feed-reader:edition-layout', 'front')
+    localStorage.setItem('feed-reader:digest-layout', 'front')
     stubApi([summary(1, 'Only post')])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     renderApp()
     await screen.findByRole('heading', { name: 'Only post' })
 
@@ -350,7 +350,7 @@ describe('ダイジェストの一面', () => {
 
   it('デッキで判断した記事は一面に切り替えても掲載しない', async () => {
     const sent = stubApi([summary(1, 'First post'), summary(2, 'Second post')])
-    history.replaceState(null, '', '/all?mode=edition')
+    history.replaceState(null, '', '/all?mode=digest')
     renderApp()
     await screen.findByRole('heading', { name: 'First post' })
     const user = userEvent.setup()

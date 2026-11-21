@@ -126,14 +126,14 @@ describe('URLと画面の対応', () => {
   })
 
   it('ダイジェストの URL を開くと同じモードの画面になり、同じ URL に戻せる', () => {
-    const route = parseRoute(new URL('/folder/5?mode=edition', origin))
+    const route = parseRoute(new URL('/folder/5?mode=digest', origin))
 
-    expect(route.mode).toBe('edition')
-    expect(routeHref(route)).toBe('/folder/5?mode=edition')
+    expect(route.mode).toBe('digest')
+    expect(routeHref(route)).toBe('/folder/5?mode=digest')
   })
 
   it('モードを指定しないビューの URL は、最後にダイジェストを選んでいても一覧で開く', () => {
-    localStorage.setItem('feed-reader:mode', 'edition')
+    localStorage.setItem('feed-reader:mode', 'digest')
 
     expect(parseRoute(new URL('/all', origin)).mode).toBe('list')
   })
@@ -142,14 +142,14 @@ describe('URLと画面の対応', () => {
     navigate({
       view: { kind: 'all' },
       entryId: null,
-      mode: 'edition',
+      mode: 'digest',
       unread: false,
       sort: 'newest',
       original: false,
       q: '',
     })
 
-    expect(parseRoute(new URL('/', origin)).mode).toBe('edition')
+    expect(parseRoute(new URL('/', origin)).mode).toBe('digest')
   })
 
   it('選択した並び順を記憶し、並び順を指定しないリンクもその並び順で開く', () => {

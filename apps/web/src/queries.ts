@@ -23,7 +23,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { api } from './api.ts'
-import { editionSessions } from './digest/session.ts'
+import { digestSessions } from './digest/session.ts'
 import { type Route, showsList, tracksUnread } from './route/navigation.ts'
 import { embedQuery } from './search/embedder.ts'
 import { notifyRetry } from './ui/Notice.tsx'
@@ -155,7 +155,7 @@ function applyState(
     ['entry', id],
     data => data && { ...data, ...state },
   )
-  editionSessions.patchEntry(id, state)
+  digestSessions.patchEntry(id, state)
 }
 
 function stateFailure(patch: EntryStatePatch) {

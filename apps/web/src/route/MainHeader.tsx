@@ -17,7 +17,7 @@ import {
 
 const modeLabels = [
   ['list', '一覧'],
-  ['edition', 'ダイジェスト'],
+  ['digest', 'ダイジェスト'],
 ] as const satisfies readonly (readonly [Mode, string])[]
 
 const sortOrders = [

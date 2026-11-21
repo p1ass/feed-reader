@@ -5,10 +5,10 @@ import { useEffect, useState } from 'react'
 import { api } from '../api.ts'
 import { markPassedRead, useSetEntryState } from '../queries.ts'
 import {
-  type EditionLayout,
-  editionSizes,
-  useEditionLayout,
-  useEditionSize,
+  type DigestLayout,
+  digestSizes,
+  useDigestLayout,
+  useDigestSize,
   useIsWide,
 } from '../storage.ts'
 import { useKeys } from '../ui/keys.ts'
@@ -17,17 +17,17 @@ import { Deck } from './Deck.tsx'
 import { FrontPage, frontLayouts } from './FrontPage.tsx'
 import {
   type DecisionKind,
-  editionSessions,
+  digestSessions,
   isDone,
   type Session,
   settledIds,
-  useEditionSession,
+  useDigestSession,
 } from './session.ts'
 
 const layoutLabels = [
   ['deck', 'デッキ'],
   ['front', '一面'],
-] as const satisfies readonly (readonly [EditionLayout, string])[]
+] as const satisfies readonly (readonly [DigestLayout, string])[]
 
 function formatDuration(ms: number) {
   const s = Math.max(1, Math.round(ms / 1000))
@@ -43,7 +43,7 @@ function Progress({ session }: { session: Session }) {
   return (
     <>
       <div
-        className="edition-bar"
+        className="digest-bar"
         role="progressbar"
         aria-label="ダイジェストの進捗"
         aria-valuemin={0}
@@ -52,10 +52,10 @@ function Progress({ session }: { session: Session }) {
       >
         <i style={{ transform: `scaleX(${total ? done / total : 0})` }} />
       </div>
-      <span className="edition-count">
+      <span className="digest-count">
         {done} / {total}件
       </span>
-      <span className="edition-left">{left > 0 ? `残り ${left} 件` : ''}</span>
+      <span className="digest-left">{left > 0 ? `残り ${left} 件` : ''}</span>
     </>
   )
 }
@@ -79,14 +79,14 @@ function EndScreen({
   const onFront = session.flipped.filter(id => !decided.has(id)).length
   const kept = session.entries.filter(e => e.starred || e.liked)
   return (
-    <div className="edition-end">
-      <div className="edition-end-card">
+    <div className="digest-end">
+      <div className="digest-end-card">
         <h2>すべて確認しました</h2>
         <p>
           {session.entries.length}件を{' '}
           {formatDuration(finishedAt - session.startedAt)}で読み終えました。
         </p>
-        <dl className="edition-tally">
+        <dl className="digest-tally">
           <div>
             <dt>スキップ</dt>
             <dd>{count('skip')}</dd>
@@ -105,7 +105,7 @@ function EndScreen({
           </div>
         </dl>
         {kept.length > 0 && (
-          <ul className="edition-kept" aria-label="保存といいねをした記事">
+          <ul className="digest-kept" aria-label="保存といいねをした記事">
             {kept.map(e => (
               <li key={e.id}>
                 <span aria-hidden="true" data-liked={e.liked || undefined}>
@@ -116,7 +116,7 @@ function EndScreen({
             ))}
           </ul>
         )}
-        <div className="edition-end-actions">
+        <div className="digest-end-actions">
           {onUndo && (
             <button type="button" className="tool" onClick={onUndo}>
               ← 最後の1枚に戻る
@@ -145,9 +145,9 @@ function FrontPages({
   const candidates = session.entries
     .filter(e => !isDone(session, e))
     .map(e => e.id)
-  const edition = useQuery({
+  const arrangement = useQuery({
     queryKey: [
-      'edition',
+      'front-page',
       session.view,
       session.startedAt,
       session.page,
@@ -158,46 +158,49 @@ function FrontPages({
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
   })
-  if (!edition.data && candidates.length === 0) return null
-  if (edition.isError)
+  if (!arrangement.data && candidates.length === 0) return null
+  if (arrangement.isError)
     return (
       <div className="placeholder">
         <p>一面を読み込めませんでした</p>
         <button
           type="button"
           className="tool"
-          onClick={() => void edition.refetch()}
+          onClick={() => void arrangement.refetch()}
         >
           再試行
         </button>
       </div>
     )
-  if (!edition.data)
+  if (!arrangement.data)
     return <p className="placeholder">一面を読み込んでいます</p>
-  if (edition.data.stories.length === 0) return null
+  if (arrangement.data.stories.length === 0) return null
   const live = new Map(session.entries.map(e => [e.id, e]))
-  const stories = edition.data.stories.map(s => ({ ...s, ...live.get(s.id) }))
+  const stories = arrangement.data.stories.map(s => ({
+    ...s,
+    ...live.get(s.id),
+  }))
   const next = () => {
     for (const entry of stories) markPassedRead(entry)
-    editionSessions.flip(
+    digestSessions.flip(
       session.view,
       stories.map(s => s.id),
     )
   }
   return (
     <FrontPage
-      edition={{ ...edition.data, stories }}
+      arrangement={{ ...arrangement.data, stories }}
       active={active}
       view={view}
       headlines={layout.headlines}
       canGoBack={session.page > 0}
       onNext={next}
-      onBack={() => editionSessions.back(session.view)}
+      onBack={() => digestSessions.back(session.view)}
     />
   )
 }
 
-export function EditionView({
+export function Digest({
   view,
   active,
   onOpen,
@@ -207,13 +210,13 @@ export function EditionView({
   onOpen: (id: EntryId) => void
 }) {
   const key = viewPath(view)
-  const session = useEditionSession(key)
-  const [layout, setLayout] = useEditionLayout()
-  const [size, setSize] = useEditionSize()
+  const session = useDigestSession(key)
+  const [layout, setLayout] = useDigestLayout()
+  const [size, setSize] = useDigestSize()
   const { mutate: setState } = useSetEntryState()
   const start = useMutation({
     mutationFn: (n: number) => api.entries(view, true, 'newest', null, n),
-    onSuccess: (page, n) => editionSessions.start(key, n, page.entries),
+    onSuccess: (page, n) => digestSessions.start(key, n, page.entries),
     onError: (_error, n) => {
       if (session)
         notifyRetry('ダイジェストを準備できませんでした', () => startSession(n))
@@ -247,11 +250,11 @@ export function EditionView({
   const lastDecision = session.decisions.at(-1)
 
   const onDecide = (kind: DecisionKind) => {
-    const decided = editionSessions.decideNext(key, kind)
+    const decided = digestSessions.decideNext(key, kind)
     if (decided) setState(decided)
   }
   const undo = () => {
-    const last = editionSessions.undo(key)
+    const last = digestSessions.undo(key)
     if (last && Object.keys(last.prior).length > 0)
       setState({ id: last.id, patch: last.prior })
   }
@@ -263,17 +266,17 @@ export function EditionView({
     session.entries.length > 0 && (layout === 'deck' ? deckEnded : frontEnded)
 
   return (
-    <div className="edition">
-      <div className="edition-top">
+    <div className="digest">
+      <div className="digest-top">
         <Progress session={session} />
-        <div className="edition-controls">
+        <div className="digest-controls">
           <fieldset className="segmented">
             <legend className="visually-hidden">ダイジェストの表示形式</legend>
             {layoutLabels.map(([value, label]) => (
               <label key={value}>
                 <input
                   type="radio"
-                  name="edition-layout"
+                  name="digest-layout"
                   checked={layout === value}
                   onChange={() => setLayout(value)}
                 />
@@ -283,11 +286,11 @@ export function EditionView({
           </fieldset>
           <fieldset className="segmented">
             <legend className="visually-hidden">ダイジェストの件数</legend>
-            {editionSizes.map(n => (
+            {digestSizes.map(n => (
               <label key={n}>
                 <input
                   type="radio"
-                  name="edition-size"
+                  name="digest-size"
                   checked={size === n}
                   onChange={() => {
                     setSize(n)
@@ -300,10 +303,10 @@ export function EditionView({
           </fieldset>
         </div>
       </div>
-      <div className="edition-body">
+      <div className="digest-body">
         {session.entries.length === 0 ? (
-          <div className="edition-end">
-            <div className="edition-end-card">
+          <div className="digest-end">
+            <div className="digest-end-card">
               <h2>未読の記事はありません</h2>
               <button type="button" className="tool" onClick={more}>
                 もう一度確認する
