@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { parseOpml } from '../src/opml.ts'
-import { opmlToSql } from '../src/opml-sql.ts'
+import { parseOpml } from '../src/subscriptions/opml.ts'
+import { opmlToSql } from '../src/subscriptions/opml-sql.ts'
 
 const [opmlPath, target] = process.argv.slice(2)
 if (!opmlPath || (target !== '--local' && target !== '--remote')) {
