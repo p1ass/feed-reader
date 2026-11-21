@@ -25,9 +25,9 @@ import {
   SubscribeResult,
   UnsubscribeResult,
 } from '@feed-reader/shared/subscriptions'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
-async function request<T extends z.ZodType>(
+async function request<T extends z.ZodMiniType>(
   schema: T,
   path: string,
   init?: RequestInit,
@@ -41,7 +41,7 @@ async function request<T extends z.ZodType>(
   return schema.parse(await res.json())
 }
 
-async function outcome<T extends z.ZodType>(
+async function outcome<T extends z.ZodMiniType>(
   schema: T,
   path: string,
   init: RequestInit,
@@ -122,7 +122,7 @@ export const api = {
   feedSettings: (id: FeedId) => request(FeedSettings, `/feeds/${id}`),
   moveFeed: (id: FeedId, folder: FolderChoice) =>
     request(
-      z.object({ folder_id: z.number().nullable() }),
+      z.object({ folder_id: z.nullable(z.number()) }),
       `/feeds/${id}`,
       json('PATCH', { folder }),
     ),

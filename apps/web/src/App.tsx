@@ -13,9 +13,9 @@ import { MainHeader } from './Header.tsx'
 import { useKeys } from './keys.ts'
 import { NoticeRegion } from './Notice.tsx'
 import {
-  entriesQuery,
   hybridSearchQuery,
   keywordSearchQuery,
+  listQuery,
   newEntryCountQuery,
   reloadFromFirstPage,
   treeQuery,
@@ -68,10 +68,7 @@ export function App() {
   const searching = route.q !== ''
   const listing = showsList(route, view)
   const unreadOnly = route.unread && tracksUnread(view)
-  const list = useInfiniteQuery({
-    ...entriesQuery(view, unreadOnly, route.sort),
-    enabled: listing && !searching,
-  })
+  const list = useInfiniteQuery(listQuery(route))
   const embedder = useEmbedder()
   const keyword = useQuery(keywordSearchQuery(route.q, view))
   const hybrid = useQuery(

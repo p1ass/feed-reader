@@ -20,6 +20,7 @@ import { entryQuery, markPassedRead, useSetEntryState } from './queries.ts'
 import { trackClick } from './reading.ts'
 import { navigate, type Route, tracksUnread } from './route.ts'
 import { SwipeRow } from './SwipeRow.tsx'
+import { preloadSanitizer } from './sanitize.ts'
 import { useMarkOnScroll } from './storage.ts'
 import {
   clockTime,
@@ -147,6 +148,7 @@ function EntryRow({
   searching,
   now,
   onToggle,
+  onPress,
 }: {
   entry: ListEntry
   view: View
@@ -154,6 +156,7 @@ function EntryRow({
   searching: boolean
   now: number
   onToggle: (patch: EntryStatePatch) => void
+  onPress: () => void
 }) {
   return (
     <SwipeRow
@@ -167,6 +170,7 @@ function EntryRow({
         className="entry"
         data-read={(entry.read && tracksUnread(view)) || undefined}
         aria-current={entry.id === route.entryId ? 'true' : undefined}
+        onPointerDown={onPress}
       >
         <FeedIcon feedId={entry.feed_id} title={entry.feed_title} />
         <span className="entry-title">{displayTitle(entry) || '(無題)'}</span>
@@ -298,6 +302,11 @@ export function EntryList({
     if (index >= entries.length - 5 && hasNextPage) fetchNextPage()
   }
 
+  const prefetch = (id: EntryId) => {
+    preloadSanitizer()
+    void client.prefetchQuery(entryQuery(id))
+  }
+
   const open = (entry: EntrySummary | undefined) => {
     if (entry) navigate({ ...route, view, entryId: entry.id, original: false })
   }
@@ -391,6 +400,7 @@ export function EntryList({
                   searching={searching}
                   now={now}
                   onToggle={patch => setState({ id: entry.id, patch })}
+                  onPress={() => prefetch(entry.id)}
                 />
               ))}
             </ul>

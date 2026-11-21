@@ -46,7 +46,7 @@ function storeMode(mode: Mode) {
 
 function storedSort(): SortOrder {
   try {
-    return SortOrder.catch('newest').parse(localStorage.getItem(sortKey))
+    return SortOrder.safeParse(localStorage.getItem(sortKey)).data ?? 'newest'
   } catch {
     return 'newest'
   }
