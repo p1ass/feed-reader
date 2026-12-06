@@ -15,7 +15,7 @@ D1 をデータの唯一の定義元にし、埋め込みも D1 に置く。認�
 
 ## 購読の管理
 
-購読しているフィードとフォルダは D1 の `feeds` と `folders` を唯一の定義元とし、UI から追加、購読解除、フォルダの移動、フォルダ名の変更を実行する。`data/feedly.opml` は Feedly から移行したときに一度だけ使ったインポート元で、現在の購読とは同期しない。
+購読しているフィードとフォルダは D1 の `feeds` と `folders` を唯一の定義元とし、UI から追加、購読解除、フォルダの移動、フォルダ名の変更を実行する。Feedly から移行したときは、書き出した OPML を `apps/worker` で `node scripts/import-opml.ts <OPML のファイル> --local|--remote` により一度だけインポートした。OPML はリポジトリに含めず、現在の購読とは同期しない。
 
 追加はサイトの URL かフィードの URL を受け取る。Worker は巡回と同じ User-Agent と robots.txt の判定で取得し、本文がフィードならそれを使う。HTML なら `<link rel="alternate">` のうち RSS と Atom を探し、1 件ならフィードとして解析できるか検証し、複数なら候補を返してユーザーが選択する。見つからなければ `/feed`、`/rss`、`/atom.xml`、`/index.xml`、`/feed.xml` を順に試行する。結果は `feed | candidates | not-found | blocked-by-robots | fetch-error | invalid-url` の判別可能なユニオン型で返す。購読するときは巡回の `fetchFeed` で一度取得し、フィードとして解析できたときだけ行を作成し、巡回と同じ `saveOutcome` で記事と次回の取得時刻を保存する。URL が同じフィードは `feeds.url` の UNIQUE 制約で拒否し、既存のフィードを返す。
 
