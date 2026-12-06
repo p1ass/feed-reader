@@ -1,3 +1,14 @@
 packages:
   - apps/*
   - packages/*
+
+minimumReleaseAge: 4320
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+strictDepBuilds: true
+onlyBuiltDependencies:
+  - esbuild
+  - workerd
+ignoredBuiltDependencies:
+  - onnxruntime-node
+  - protobufjs
