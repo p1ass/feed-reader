@@ -4,6 +4,8 @@ import {
   LeaseResponse,
 } from '@feed-reader/shared/enrich'
 
+export type SarashinaApi = 'translate' | 'chat/completions'
+
 export type WorkerApiConfig = {
   baseUrl: string
   token: string
@@ -52,6 +54,14 @@ export function createWorkerApi(config: WorkerApiConfig) {
     },
     async fail(id: number, error: string) {
       await post(`/${id}/fail`, { error: error.slice(0, 2000) })
+    },
+    sarashina(api: SarashinaApi, body: unknown): Promise<Response | Error> {
+      return fetch(`${config.baseUrl}/api/enrich/sarashina/${api}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(90_000),
+      }).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))))
     },
   }
 }

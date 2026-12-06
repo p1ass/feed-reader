@@ -70,7 +70,7 @@
 | 加工の報告 | `CompleteRequest` / `FailRequest` | | enricher が送信する完了と失敗の報告内容 | shared `enrich` |
 | 全文 | `fulltext` | | 元記事から抽出した本文 | enricher `fulltext` |
 | 翻訳 | `translate` | 翻訳 | 英語の記事のタイトルと本文を日本語に翻訳すること | enricher `translation` |
-| 要約 | `summary` | 要約 | 小型 LLM で生成した 1 文。一覧では抜粋より優先する | enricher `summary` |
+| 要約 | `summary` | 要約 | Sarashina API か小型 LLM で生成した 1 文。一覧では抜粋より優先する | enricher `summary` |
 | 言語の判定 | `detectLang` | | 本文の文字種から ja、en、other を判定すること。翻訳の対象は英語だけ | enricher `lang` |
 | 埋め込み | `Embedding` | | 記事か検索語の 256 次元のベクトル | worker `embeddings`、shared `embeddings`、enricher `embedding` |
 

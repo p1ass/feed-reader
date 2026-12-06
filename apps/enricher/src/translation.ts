@@ -236,8 +236,10 @@ export type TranslatedEntry = {
 
 const AUDIENCE = 'Translate for Japanese software engineers.'
 
+export type Translators = { sarashina: Translate; plamo: Plamo }
+
 export async function translateEntry(
-  plamo: Plamo,
+  { sarashina, plamo }: Translators,
   entry: EntryToTranslate,
 ): Promise<TranslatedEntry> {
   const context = `Blog post "${entry.title}" from ${entry.feedTitle}. ${AUDIENCE}`
@@ -247,6 +249,7 @@ export async function translateEntry(
   const [titleJa, body] = await Promise.all([
     // 文脈に同じタイトルがあるとモデルが英語のまま出力することがあるので、再試行では文脈から除外する
     translateTitle(entry.title, [
+      sarashina,
       source => plamo.translate(source, context + keep, 0),
       source =>
         plamo.translate(
@@ -256,6 +259,7 @@ export async function translateEntry(
         ),
     ]),
     translateHtml(entry.bodyHtml, [
+      sarashina,
       source => plamo.translate(source, context, 0),
       source => plamo.translate(source, context, 1),
     ]),
