@@ -14,6 +14,10 @@ directory = "../web/dist"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*"]
 
+# Sarashina API は日本国外からの接続を 403 で拒否するので、fetch ハンドラーを東京の近くで実行する。cron は対象外。
+[placement]
+region = "aws:ap-northeast-1"
+
 [triggers]
 crons = ["*/5 * * * *"]
 

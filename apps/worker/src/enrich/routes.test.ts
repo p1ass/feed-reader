@@ -19,7 +19,10 @@ function call(sqlite: DatabaseSync, path: string, body?: unknown) {
   )
 }
 
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('加工用 API /api/enrich', () => {
   it.each([
@@ -409,5 +412,73 @@ describe('加工用 API /api/enrich', () => {
     const res = await call(migratedSqlite(), '/99/fail', { error: 'x' })
 
     expect(res.status).toBe(404)
+  })
+})
+
+describe('Sarashina API の中継 /api/enrich/sarashina', () => {
+  it('API キーを付けて Sarashina の翻訳 API に中継し、応答を返す', async () => {
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) =>
+      url === 'https://api.sarashina.ai/v1/translate' &&
+      new Headers(init.headers).get('Authorization') === 'Bearer sarashina-key'
+        ? Response.json({ translated_text: '結果は来週公表される。' })
+        : new Response('forbidden', { status: 403 }),
+    )
+
+    const res = await enrichRoutes().request(
+      '/sarashina/translate',
+      {
+        method: 'POST',
+        headers: { Authorization: 'Bearer secret-token' },
+        body: JSON.stringify({
+          text: 'The results will be published next week.',
+        }),
+      },
+      {
+        DB: d1(migratedSqlite()),
+        ENRICH_TOKEN: 'secret-token',
+        SARASHINA_API_KEY: 'sarashina-key',
+      },
+    )
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      translated_text: '結果は来週公表される。',
+    })
+  })
+
+  it('Sarashina のレート制限の応答は Retry-After を付けたまま返す', async () => {
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response('{"message":"Too Many Requests"}', {
+          status: 429,
+          headers: { 'Retry-After': '12' },
+        }),
+    )
+
+    const res = await enrichRoutes().request(
+      '/sarashina/chat/completions',
+      {
+        method: 'POST',
+        headers: { Authorization: 'Bearer secret-token' },
+        body: '{}',
+      },
+      {
+        DB: d1(migratedSqlite()),
+        ENRICH_TOKEN: 'secret-token',
+        SARASHINA_API_KEY: 'sarashina-key',
+      },
+    )
+
+    expect(res.status).toBe(429)
+    expect(res.headers.get('Retry-After')).toBe('12')
+  })
+
+  it('API キーが設定されていなければ 503 を返す', async () => {
+    const res = await call(migratedSqlite(), '/sarashina/translate', {
+      text: 'Hello',
+    })
+
+    expect(res.status).toBe(503)
   })
 })

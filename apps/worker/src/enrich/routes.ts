@@ -8,6 +8,7 @@ import { EntryId } from '@feed-reader/shared/entries'
 import { Hono } from 'hono'
 import { saveEmbedding } from '../embeddings/service.ts'
 import { idParam, jsonBody, parseOr400 } from '../request.ts'
+import { relayToSarashina, type SarashinaApi } from '../sarashina.ts'
 import {
   applyTransition,
   leasableCount,
@@ -21,7 +22,13 @@ import {
   transition,
 } from './model.ts'
 
-type Env = { Bindings: { DB: D1Database; ENRICH_TOKEN?: string } }
+type Env = {
+  Bindings: {
+    DB: D1Database
+    ENRICH_TOKEN?: string
+    SARASHINA_API_KEY?: string
+  }
+}
 
 async function sameSecret(a: string, b: string): Promise<boolean> {
   const encoder = new TextEncoder()
@@ -126,6 +133,17 @@ export function enrichRoutes(now: () => number = () => Date.now()) {
     if (request instanceof Response) return request
     return applyReport(c.env.DB, id, { kind: 'fail', request }, now())
   })
+
+  for (const api of [
+    'translate',
+    'chat/completions',
+  ] satisfies SarashinaApi[]) {
+    app.post(`/sarashina/${api}`, async c => {
+      const apiKey = c.env.SARASHINA_API_KEY
+      if (!apiKey) return c.json({ error: 'SARASHINA_API_KEY is not set' }, 503)
+      return relayToSarashina(apiKey, api, await c.req.text())
+    })
+  }
 
   return app
 }
