@@ -5,3 +5,4 @@ dist
 .env
 .claude/worktrees
 /data
+.e2e/

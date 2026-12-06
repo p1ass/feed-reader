@@ -14,5 +14,7 @@ const dropOrtWasm: Plugin = {
 export default defineConfig({
   plugins: [react()],
   worker: { format: 'es', plugins: () => [dropOrtWasm] },
-  server: { proxy: { '/api': 'http://localhost:8787' } },
+  server: {
+    proxy: { '/api': process.env.API_ORIGIN ?? 'http://localhost:8787' },
+  },
 })

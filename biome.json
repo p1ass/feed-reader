@@ -12,6 +12,7 @@
       "**",
       "!**/.wrangler",
       "!**/dist",
+      "!**/.e2e",
       "!data",
       "!!.claude/worktrees"
     ]

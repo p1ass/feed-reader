@@ -56,3 +56,4 @@
 - 件数を目標にしない。テストを追加するときは、防止したい不具合を 1 行で説明できることを条件とし、実装に意図的に不具合を混入してそのテストが失敗することを確認する。失敗しないテストは削除する。
 - 型や zod のスキーマで保証できることはテストしない。
 - ブラウザを起動する E2E は CI で実行しない。画面は jsdom の上で vitest と Testing Library を使って確認する。
+- jsdom で確認できない実ブラウザでの流れは、[e2e](https://e2e.com/docs) で `apps/web/tests/*.e2e.ts` に書き、手元で `pnpm e2e` を実行して確認する。テスト専用の空の D1 で Worker が起動するので、データはテストの中で `services.worker.execute` に SQL のリテラルで渡す。画面の操作は `agent.act` で手元の Claude Code に任せ、検証は実行ごとにモデルを呼ぶ `agent.assert` ではなく `expect` とロケーターで書く。

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "vitest run",
+    "e2e": "pnpm --filter @feed-reader/web e2e",
     "lint": "biome check . && eslint --max-warnings=0 apps/web/src apps/worker/src && pnpm lint:text",
     "lint:fix": "biome check --fix . && eslint --fix --max-warnings=0 apps/web/src apps/worker/src",
     "typecheck": "pnpm -r typecheck",
