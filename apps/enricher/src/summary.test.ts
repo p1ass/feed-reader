@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSummarizer } from './summary.ts'
+import {
+  createSarashinaSummarizer,
+  createSummarizer,
+  summarizeInOrder,
+} from './summary.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -197,5 +201,86 @@ describe('要約の生成 createSummarizer', () => {
     await expect(
       createSummarizer('http://llama.test')('題名', '本文'),
     ).rejects.toThrow('llama-server 503: busy')
+  })
+})
+
+describe('要約のモデルの切り替え summarizeInOrder', () => {
+  it('Sarashina の要約を採用したら、ほかのモデルの要約は使わない', async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              content:
+                'ローカルのモデルが生成した、記事の結論を伝える要約の文である。',
+            },
+            finish_reason: 'stop',
+          },
+        ],
+      }),
+    )
+    const summarize = summarizeInOrder([
+      createSarashinaSummarizer({
+        chat: async () => ({
+          content: 'Sarashina が生成した、記事の結論を伝える要約の文である。',
+          finishReason: 'stop',
+        }),
+      }),
+      createSummarizer('http://llama.test'),
+    ])
+
+    expect(await summarize('題名', '本文')).toBe(
+      'Sarashina が生成した、記事の結論を伝える要約の文である。',
+    )
+  })
+
+  it('Sarashina の要約が検証に落ちたら、ローカルのモデルで生成する', async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              content:
+                'ローカルのモデルが生成した、記事の結論を伝える要約の文である。',
+            },
+            finish_reason: 'stop',
+          },
+        ],
+      }),
+    )
+    const summarize = summarizeInOrder([
+      createSarashinaSummarizer({
+        chat: async () => ({ content: 'あ'.repeat(121), finishReason: 'stop' }),
+      }),
+      createSummarizer('http://llama.test'),
+    ])
+
+    expect(await summarize('題名', '本文')).toBe(
+      'ローカルのモデルが生成した、記事の結論を伝える要約の文である。',
+    )
+  })
+
+  it('Sarashina を使えないときは、ローカルのモデルで生成する', async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              content:
+                'ローカルのモデルが生成した、記事の結論を伝える要約の文である。',
+            },
+            finish_reason: 'stop',
+          },
+        ],
+      }),
+    )
+    const summarize = summarizeInOrder([
+      createSarashinaSummarizer({ chat: async () => null }),
+      createSummarizer('http://llama.test'),
+    ])
+
+    expect(await summarize('題名', '本文')).toBe(
+      'ローカルのモデルが生成した、記事の結論を伝える要約の文である。',
+    )
   })
 })

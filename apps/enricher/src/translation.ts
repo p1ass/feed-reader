@@ -66,10 +66,7 @@ export type Block = {
   media: Element[]
 }
 
-export type Translate = (
-  source: string,
-  attempt: number,
-) => Promise<string | null>
+export type Translate = (source: string) => Promise<string | null>
 
 export type TranslationStats = {
   blocks: number
@@ -194,12 +191,12 @@ export function applyTranslation(block: Block, output: string) {
 
 export async function translateBlocks(
   blocks: Block[],
-  translate: Translate,
+  translators: Translate[],
 ): Promise<TranslationStats> {
   const results = await Promise.all(
     blocks.map(async block => {
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const output = await translate(block.source, attempt)
+      for (const translate of translators) {
+        const output = await translate(block.source)
         if (output !== null && isValidTranslation(block, output)) {
           applyTranslation(block, output)
           return true
@@ -218,10 +215,10 @@ export async function translateBlocks(
 
 export async function translateHtml(
   html: string,
-  translate: Translate,
+  translators: Translate[],
 ): Promise<{ html: string; stats: TranslationStats }> {
   const document = parseFragment(`<div>${html}</div>`)
-  const stats = await translateBlocks(extractBlocks(document.body), translate)
+  const stats = await translateBlocks(extractBlocks(document.body), translators)
   return { html: document.body.firstElementChild?.innerHTML ?? '', stats }
 }
 
@@ -239,8 +236,10 @@ export type TranslatedEntry = {
 
 const AUDIENCE = 'Translate for Japanese software engineers.'
 
+export type Translators = { sarashina: Translate; plamo: Plamo }
+
 export async function translateEntry(
-  plamo: Plamo,
+  { sarashina, plamo }: Translators,
   entry: EntryToTranslate,
 ): Promise<TranslatedEntry> {
   const context = `Blog post "${entry.title}" from ${entry.feedTitle}. ${AUDIENCE}`
@@ -249,25 +248,32 @@ export async function translateEntry(
     : ''
   const [titleJa, body] = await Promise.all([
     // 文脈に同じタイトルがあるとモデルが英語のまま出力することがあるので、再試行では文脈から除外する
-    translateTitle(plamo, entry.title, [
-      context + keep,
-      `Title of a blog post from ${entry.feedTitle}. ${AUDIENCE}${keep}`,
+    translateTitle(entry.title, [
+      sarashina,
+      source => plamo.translate(source, context + keep, 0),
+      source =>
+        plamo.translate(
+          source,
+          `Title of a blog post from ${entry.feedTitle}. ${AUDIENCE}${keep}`,
+          1,
+        ),
     ]),
-    translateHtml(entry.bodyHtml, (source, attempt) =>
-      plamo.translate(source, context, attempt),
-    ),
+    translateHtml(entry.bodyHtml, [
+      sarashina,
+      source => plamo.translate(source, context, 0),
+      source => plamo.translate(source, context, 1),
+    ]),
   ])
   return { titleJa, body }
 }
 
 async function translateTitle(
-  plamo: Plamo,
   title: string,
-  contexts: string[],
+  translators: Translate[],
 ): Promise<string | null> {
   if (!title) return null
-  for (const [attempt, context] of contexts.entries()) {
-    const out = await plamo.translate(title, context, attempt)
+  for (const translate of translators) {
+    const out = await translate(title)
     if (out && addsJapanese(title, out)) return out
   }
   return null

@@ -53,6 +53,7 @@ describe('加工の実行 run', () => {
         api: worker.api,
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
+        sarashina: { translate: async () => null },
         embed: async () => [0.5],
         summarize: async () => null,
         now: () => 1_800_000_000_000,
@@ -75,6 +76,62 @@ describe('加工の実行 run', () => {
     })
   })
 
+  it('Sarashina の訳を優先し、リンクを壊した段落だけ plamo で訳し直す', async () => {
+    const worker = fakeWorker([
+      [
+        {
+          id: EntryId.parse(1),
+          url: null,
+          title: 'Docker VMM is GA',
+          feed_title: 'Docker',
+          published_at: 1_800_000_000_000 - 24 * 60 * 60 * 1000,
+          content_html:
+            '<p>Docker VMM is generally available.</p><p>Read <a href="/notes">the notes</a>.</p>',
+        },
+      ],
+    ])
+    const sarashina = {
+      translate: async (source: string) =>
+        ({
+          'Docker VMM is GA': 'Docker VMM の一般提供を開始',
+          'Docker VMM is generally available.':
+            'Docker VMM の一般提供を開始した。',
+          'Read [the notes](1).': 'リリースノートを読んでほしい。',
+        })[source] ?? null,
+    }
+
+    await run(
+      {
+        api: worker.api,
+        fullText: noFullText,
+        plamo: fakePlamo(source =>
+          source === 'Read [the notes](1).'
+            ? '[リリースノート](1)を読む。'
+            : source,
+        ),
+        sarashina,
+        embed: async () => [0.5],
+        summarize: async () => null,
+        now: () => 1_800_000_000_000,
+      },
+      {
+        budgetMs: 60_000,
+        leaseLimit: 10,
+        articleConcurrency: 2,
+        translateDays: 14,
+        summaryDays: 7,
+        maxEntries: 100,
+      },
+      () => {},
+    )
+
+    expect(worker.completed.get(1)).toMatchObject({
+      title_ja: 'Docker VMM の一般提供を開始',
+      content_ja_html:
+        '<p>Docker VMM の一般提供を開始した。</p><p><a href="/notes">リリースノート</a>を読む。</p>',
+    })
+  })
+
   it('翻訳の対象期間より古い英語の記事は翻訳しない', async () => {
     const worker = fakeWorker([
       [
@@ -94,6 +151,7 @@ describe('加工の実行 run', () => {
         api: worker.api,
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
+        sarashina: { translate: async () => null },
         embed: async () => [0.5],
         summarize: async () => null,
         now: () => 1_800_000_000_000,
@@ -135,6 +193,7 @@ describe('加工の実行 run', () => {
         api: worker.api,
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
+        sarashina: { translate: async () => null },
         embed: async () => [0.5],
         summarize: async () => null,
         now: () => 1_800_000_000_000,
@@ -177,6 +236,7 @@ describe('加工の実行 run', () => {
         api: worker.api,
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
+        sarashina: { translate: async () => null },
         embed: async text => {
           embedded.push(text)
           return [0.5]
@@ -227,6 +287,7 @@ describe('加工の実行 run', () => {
         api: worker.api,
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
+        sarashina: { translate: async () => null },
         embed: async () => [0.5],
         summarize: async () => null,
         now: () => 1_800_000_000_000,
@@ -266,6 +327,7 @@ describe('加工の実行 run', () => {
         plamo: fakePlamo((source, context) =>
           context.includes(`"${source}"`) ? source : `やく:${source}`,
         ),
+        sarashina: { translate: async () => null },
         embed: async () => [0.5],
         summarize: async () => null,
         now: () => 1_800_000_000_000,
@@ -307,6 +369,7 @@ describe('加工の実行 run', () => {
           requests.push({ source, context })
           return `やく:${source}`
         }),
+        sarashina: { translate: async () => null },
         embed: async () => [0.5],
         summarize: async () => null,
         now: () => 1_800_000_000_000,
@@ -356,6 +419,7 @@ describe('加工の実行 run', () => {
         api: worker.api,
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
+        sarashina: { translate: async () => null },
         embed: vi
           .fn<RunDeps['embed']>()
           .mockRejectedValueOnce(new Error('oom'))
@@ -398,6 +462,7 @@ describe('加工の実行 run', () => {
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
         summarize: async title => `${title}の要約`,
+        sarashina: { translate: async () => null },
         embed: async () => [0.5],
         now: () => 1_800_000_000_000,
       },
@@ -439,6 +504,7 @@ describe('加工の実行 run', () => {
             : '訳文'.repeat(100),
         ),
         summarize: async (title, text) => `${title}/${text.slice(0, 4)}`,
+        sarashina: { translate: async () => null },
         embed: async () => [0.5],
         now: () => 1_800_000_000_000,
       },
@@ -481,6 +547,7 @@ describe('加工の実行 run', () => {
           clock += 1500
           return '検索基盤を刷新して応答時間を半分に短縮した。'
         },
+        sarashina: { translate: async () => null },
         embed: async () => [0.5],
         now: () => clock,
       },
@@ -521,6 +588,7 @@ describe('加工の実行 run', () => {
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
         summarize: async title => `${title}の要約`,
+        sarashina: { translate: async () => null },
         embed: async () => [0.5],
         now: () => 1_800_000_000_000,
       },
@@ -558,6 +626,7 @@ describe('加工の実行 run', () => {
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
         summarize: async title => `${title}の要約`,
+        sarashina: { translate: async () => null },
         embed: async () => [0.5],
         now: () => 1_800_000_000_000,
       },
@@ -598,6 +667,7 @@ describe('加工の実行 run', () => {
         summarize: async () => {
           throw new Error('llama-server 500')
         },
+        sarashina: { translate: async () => null },
         embed: async () => [0.5],
         now: () => 1_800_000_000_000,
       },
@@ -649,6 +719,7 @@ describe('加工の実行 run', () => {
         api: worker.api,
         fullText: noFullText,
         plamo: fakePlamo(source => `やく:${source}`),
+        sarashina: { translate: async () => null },
         embed: async () => [0.5],
         summarize: async () => null,
         now: () => 1_800_000_000_000,

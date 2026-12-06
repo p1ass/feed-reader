@@ -7,6 +7,7 @@ type Env = AccessEnv & {
   DB: D1Database
   USER_AGENT: string
   ENRICH_TOKEN?: string
+  SARASHINA_API_KEY?: string
 }
 
 const app = new Hono<{ Bindings: Env }>()

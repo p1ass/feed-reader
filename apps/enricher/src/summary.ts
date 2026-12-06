@@ -1,3 +1,5 @@
+import type { ChatMessage, Sarashina } from './sarashina.ts'
+
 const MAX_SOURCE_CHARS = 1800
 const MIN_SUMMARY_CHARS = 20
 const MAX_SUMMARY_CHARS = 120
@@ -8,6 +10,13 @@ const SYSTEM_PROMPT =
 function userPrompt(title: string, text: string) {
   const source = [...text].slice(0, MAX_SOURCE_CHARS).join('')
   return `次の記事の要点を、日本語の1文で60字から90字で書いてください。\n条件:\n- 記事が伝える具体的な内容や結論を書く\n- 挨拶、自己紹介、連載の案内、「この記事は」「本記事では」は書かない\n- 本文にない事実を加えない\n- 要約の文だけを出力する\n\nタイトル: ${title}\n本文: ${source}`
+}
+
+function messages(title: string, text: string): ChatMessage[] {
+  return [
+    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'user', content: userPrompt(title, text) },
+  ]
 }
 
 function acceptedSummary(content: string) {
@@ -23,19 +32,35 @@ function acceptedSummary(content: string) {
   return summary
 }
 
-export function createSummarizer(baseUrl: string) {
-  return async function summarize(
-    title: string,
-    text: string,
-  ): Promise<string | null> {
+export type Summarize = (title: string, text: string) => Promise<string | null>
+
+export function createSarashinaSummarizer(
+  sarashina: Pick<Sarashina, 'chat'>,
+): Summarize {
+  return async (title, text) => {
+    const outcome = await sarashina.chat(messages(title, text))
+    if (!outcome || outcome.finishReason === 'length') return null
+    return acceptedSummary(outcome.content)
+  }
+}
+
+export function summarizeInOrder(summarizers: Summarize[]): Summarize {
+  return async (title, text) => {
+    for (const summarize of summarizers) {
+      const summary = await summarize(title, text)
+      if (summary !== null) return summary
+    }
+    return null
+  }
+}
+
+export function createSummarizer(baseUrl: string): Summarize {
+  return async function summarize(title, text) {
     const res = await fetch(`${baseUrl}/v1/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: userPrompt(title, text) },
-        ],
+        messages: messages(title, text),
         temperature: 0.2,
         max_tokens: 200,
         cache_prompt: false,

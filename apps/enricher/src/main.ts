@@ -3,7 +3,12 @@ import { createEmbedder } from './embedding.ts'
 import { createPageFetcher } from './fulltext.ts'
 import { createPlamo } from './plamo.ts'
 import { run } from './run.ts'
-import { createSummarizer } from './summary.ts'
+import { createSarashina } from './sarashina.ts'
+import {
+  createSarashinaSummarizer,
+  createSummarizer,
+  summarizeInOrder,
+} from './summary.ts'
 
 const env = process.env
 const required = (name: string) => {
@@ -30,20 +35,27 @@ console.log(
   JSON.stringify({ event: 'embedder-ready', ms: Date.now() - embedLoad }),
 )
 
+const api = createWorkerApi({
+  baseUrl: required('WORKER_URL').replace(/\/$/, ''),
+  token: required('ENRICH_TOKEN'),
+  accessClientId: env.CF_ACCESS_CLIENT_ID,
+  accessClientSecret: env.CF_ACCESS_CLIENT_SECRET,
+})
+const sarashina = createSarashina(api.sarashina)
+
 const result = await run(
   {
-    api: createWorkerApi({
-      baseUrl: required('WORKER_URL').replace(/\/$/, ''),
-      token: required('ENRICH_TOKEN'),
-      accessClientId: env.CF_ACCESS_CLIENT_ID,
-      accessClientSecret: env.CF_ACCESS_CLIENT_SECRET,
-    }),
+    api,
     fullText: createPageFetcher(
       env.USER_AGENT ??
         'p1ass-feed-reader/0.1 (personal feed reader; +https://blog.p1ass.com)',
     ),
     plamo,
-    summarize: createSummarizer(env.SUMMARY_URL ?? 'http://127.0.0.1:8081'),
+    sarashina,
+    summarize: summarizeInOrder([
+      createSarashinaSummarizer(sarashina),
+      createSummarizer(env.SUMMARY_URL ?? 'http://127.0.0.1:8081'),
+    ]),
     embed,
     now: Date.now,
   },
@@ -66,5 +78,6 @@ console.log(
     translateConcurrency,
     articleConcurrency,
     plamo: plamo.usage,
+    sarashina: sarashina.usage,
   }),
 )

@@ -1,14 +1,14 @@
 # 設計
 
-Feedly から移行する個人用のフィードリーダー。常時稼働する部分を Cloudflare に置き、翻訳と埋め込みは GitHub Actions の runner で実行する。従量課金の API は使わず、どれも無料枠か定額の範囲に収める。
+Feedly から移行する個人用のフィードリーダー。常時稼働する部分を Cloudflare に置き、翻訳と埋め込みは GitHub Actions の runner で実行する。翻訳と要約は無償ベータの Sarashina API を優先し、使えないときは runner のモデルで生成する。従量課金の API は使わず、どれも無料枠か定額の範囲に収める。
 
 ## 構成
 
 | コンポーネント | 配置先 | 役割 |
 | --- | --- | --- |
-| `apps/worker` | Cloudflare Workers (Paid、既存アカウント) | cron でフィードを巡回して D1 に保存する。API と UI の静的ファイルを配信する |
+| `apps/worker` | Cloudflare Workers (Paid、既存アカウント)。東京の近くで実行する | cron でフィードを巡回して D1 に保存する。API と UI の静的ファイルを配信する。enricher からの Sarashina API の呼び出しを中継する |
 | `apps/web` | Worker の static assets | 一覧とダイジェストの 2 モードを持つ UI。検索クエリの埋め込みは transformers.js でブラウザ内で計算する |
-| `apps/enricher` | GitHub Actions (ubuntu-24.04-arm) | Worker から未処理の記事をリースし、全文抽出・翻訳 (plamo-3-translate-0.8b Q4_0、llama.cpp) ・埋め込みの生成をして結果を返す |
+| `apps/enricher` | GitHub Actions (ubuntu-24.04-arm) | Worker から未処理の記事をリースし、全文抽出・翻訳・要約・埋め込みの生成をして結果を返す。翻訳と要約は Sarashina API を優先し、使えないときは llama.cpp の plamo-3-translate-0.8b と Qwen3 1.7B で生成する |
 | `packages/shared` | | Worker と enricher と web が共有する型とスキーマ |
 
 D1 をデータの唯一の定義元にし、埋め込みも D1 に置く。認証は Cloudflare Access で、enricher は service token を使う。
@@ -45,6 +45,37 @@ pending --lease--> leased --complete--> done
 公開から 7 日以内で、表示する本文が 200 文字以上の記事には、翻訳の後に要約を生成する。モデルは Qwen3 1.7B (`unsloth/Qwen3-1.7B-GGUF` の Q4_K_M) で、翻訳とは別の llama-server で実行する。生成の失敗は記事の失敗として扱わず、要約なしで完了する。途中で切れた出力、20 文字未満か 120 文字超の出力、改行を含む出力、日本語を含まない出力は採用しない。導入時は migration で公開から 7 日以内の加工済みの記事を未処理に戻す。
 
 2026-11-19 に 30 フィードの 30 記事で評価した。Mac M2 の CPU 2 スレッドで 3 モデルを同時に実行した条件で、1 記事あたりの中央値は 59 秒だった。runner での速度は未計測である。
+
+### Sarashina API による翻訳と要約
+
+翻訳と要約は、SB Intuitions の Sarashina API を優先して生成し、使えないときだけ runner のモデルで生成する。2026-12-06 に本番の記事で比較すると、Sarashina は runner のモデルより誤りが少なかった。
+
+| 項目 | runner のモデル | Sarashina API |
+| --- | --- | --- |
+| 要約を生成できなかった件数 (30 記事中、検証落ちか生成の失敗) | 7 件 (Qwen3 1.7B) | 0 件 (`sarashina3.2-mini-thinking`) |
+| 要約の誤りの例 | 「管理費や修繕積立金が月額209円〜204円」のように本文と異なる数値を書く | 本文の数値と結論を拾う |
+| 翻訳の誤りの例 (英語記事 10 本) | 原文にない語の追加、固有名詞の誤記、直訳で意味が通らない文 | 該当なし。ただしリンクの記法を 2 件壊した |
+
+Sarashina API は日本国外からの接続を 403 で拒否する。runner は米国にあるので、enricher は Worker の `/api/enrich/sarashina/translate` と `/api/enrich/sarashina/chat/completions` を経由して呼ぶ。Worker は `wrangler.toml` の `[placement] region = "aws:ap-northeast-1"` で東京の近くで実行し、secret の `SARASHINA_API_KEY` を付けて転送する。placement の対象は fetch ハンドラーだけで cron は対象外なので、Sarashina は cron から呼ばない。2026-12-06 に、米国の runner から placement を指定した Worker を呼ぶと東京で実行されて 200 が返り、指定しない Worker は Dallas で実行されて 403 が返ることを確認した。
+
+```mermaid
+flowchart LR
+  E[enricher<br>米国の runner] -->|ENRICH_TOKEN| W[Worker<br>東京の近くで実行]
+  W -->|SARASHINA_API_KEY| S[Sarashina API]
+  E -.Sarashina を使えないとき.-> L[runner の llama-server<br>plamo と Qwen3]
+```
+
+翻訳は、ブロックとタイトルごとに Sarashina、plamo (temperature 0)、plamo (temperature 0.3) の順に試し、検証に合格した最初の訳を使う。Sarashina の翻訳 API は記事の文脈と英語のまま残す名前の指示を受け取らないので、リンクの記法を壊した段落は plamo で訳し直す。要約は、Sarashina の `sarashina3.2-mini-thinking` (`reasoning_effort: low`) の出力が検証で不合格になったときに Qwen3 で生成する。
+
+| Sarashina の応答 | enricher の対応 |
+| --- | --- |
+| 429 | `Retry-After` の秒数だけ待ち、3 回まで再試行する。上限に達したらその呼び出しだけ runner のモデルで生成する |
+| 400、413 | 入力が長すぎるか不正なので、その呼び出しだけ runner のモデルで生成する |
+| 403、401、5xx、通信の失敗 | その実行が終了するまで Sarashina を呼ばず、runner のモデルで生成する。理由は終了時のログの `sarashina.unavailable` に残る |
+
+翻訳と mini-thinking のレート制限は 1 分あたり 30 回でバーストを許容しないので、enricher は API ごとに 2.1 秒の間隔を空けて呼ぶ。英語記事は 1 日 1.7 件なので、40 ブロックの記事でも翻訳は 1 分半程度で済む。
+
+無償ベータの終了時期と有償化後の料金は未定で、ベータでは送信したデータが品質向上に使われることがある。送信するのは公開フィードの記事のタイトルと本文だけで、閲覧の記録は送信しない。ベータが終了するか従量課金になったら、runner のモデルだけで生成できるよう、llama-server の準備は残しておく。
 
 ## 巡回
 

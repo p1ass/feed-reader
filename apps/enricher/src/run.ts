@@ -6,7 +6,7 @@ import { namesToKeep } from './glossary.ts'
 import { htmlToText } from './html.ts'
 import { detectLang } from './lang.ts'
 import type { Plamo } from './plamo.ts'
-import { translateEntry } from './translation.ts'
+import { type Translate, translateEntry } from './translation.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MIN_SUMMARY_SOURCE_CHARS = 200
@@ -15,6 +15,7 @@ export type RunDeps = {
   api: WorkerApi
   fullText: (url: string) => Promise<FullTextOutcome>
   plamo: Plamo
+  sarashina: { translate: Translate }
   summarize: (title: string, text: string) => Promise<string | null>
   embed: (text: string) => Promise<number[]>
   now: () => number
@@ -117,12 +118,15 @@ async function enrichOne(
 
     if (lang === 'en' && started - published <= config.translateDays * DAY_MS) {
       const t = deps.now()
-      const { titleJa, body } = await translateEntry(deps.plamo, {
-        title,
-        feedTitle: entry.feed_title,
-        bodyHtml,
-        namesToKeep: namesToKeep(title, bodyHtml),
-      })
+      const { titleJa, body } = await translateEntry(
+        { sarashina: deps.sarashina.translate, plamo: deps.plamo },
+        {
+          title,
+          feedTitle: entry.feed_title,
+          bodyHtml,
+          namesToKeep: namesToKeep(title, bodyHtml),
+        },
+      )
       ms.translate = deps.now() - t
       result.title_ja = titleJa
       if (body.stats.translated > 0) result.content_ja_html = body.html

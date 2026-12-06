@@ -16,12 +16,8 @@ function firstBlock(html: string) {
   return block
 }
 
-function fakeTranslator(answers: Record<string, string | string[]>) {
-  const translate: Translate = async (source, attempt) => {
-    const answer = answers[source]
-    if (answer === undefined) return null
-    return Array.isArray(answer) ? (answer[attempt] ?? null) : answer
-  }
+function fakeTranslator(answers: Record<string, string>) {
+  const translate: Translate = async source => answers[source] ?? null
   return translate
 }
 
@@ -132,7 +128,7 @@ describe('HTML の翻訳 translateHtml', () => {
     })
     const { html, stats } = await translateHtml(
       '<p class="lead">Read <a href="https://go.dev/doc#intro" rel="nofollow">the docs</a> and run <code>go test</code>.</p><pre><code>go test ./...</code></pre>',
-      translate,
+      [translate],
     )
     expect(html).toBe(
       '<p class="lead"><a href="https://go.dev/doc#intro" rel="nofollow">ドキュメント</a>を読み、<code>go test</code>を実行する。</p><pre><code>go test ./...</code></pre>',
@@ -144,26 +140,23 @@ describe('HTML の翻訳 translateHtml', () => {
     const translate = fakeTranslator({ 'A cat.': '猫です。' })
     const { html } = await translateHtml(
       '<p><img src="cat.png" alt="cat"> A cat.</p>',
-      translate,
+      [translate],
     )
     expect(html).toBe('<p><img src="cat.png" alt="cat">猫です。</p>')
   })
 
-  it('壊れた訳は一度だけ再翻訳し、それでも壊れていれば英語のまま残す', async () => {
-    const translate = fakeTranslator({
-      'Fixed on retry [x](1).': [
-        'リンクが消えた。',
-        '再試行で[x](1)が直った。',
-      ],
-      'Always broken.': [
-        'Always broken.',
-        'Still English.',
-        '三度目なら直る。',
-      ],
+  it('訳が壊れていれば次の翻訳器で訳し直し、すべて壊れていれば英語のまま残す', async () => {
+    const first = fakeTranslator({
+      'Fixed on retry [x](1).': 'リンクが消えた。',
+      'Always broken.': 'Always broken.',
+    })
+    const second = fakeTranslator({
+      'Fixed on retry [x](1).': '再試行で[x](1)が直った。',
+      'Always broken.': 'Still English.',
     })
     const { html, stats } = await translateHtml(
       '<p>Fixed on retry <a href="/x">x</a>.</p><p>Always broken.</p>',
-      translate,
+      [first, second],
     )
     expect(html).toBe(
       '<p>再試行で<a href="/x">x</a>が直った。</p><p>Always broken.</p>',
@@ -178,7 +171,7 @@ describe('HTML の翻訳 translateHtml', () => {
     })
     const { html, stats } = await translateHtml(
       '<ul><li>Parent item\n<ul><li>Child item</li></ul></li></ul>',
-      translate,
+      [translate],
     )
     expect(html).toBe('<ul><li>親の項目<ul><li>子の項目</li></ul></li></ul>')
     expect(stats).toEqual({ blocks: 2, translated: 2, keptEnglish: 0 })
@@ -190,7 +183,7 @@ describe('HTML の翻訳 translateHtml', () => {
     })
     const { html } = await translateHtml(
       '<p>A <strong class="x">bold</strong> and <em>new</em> idea.</p>',
-      translate,
+      [translate],
     )
     expect(html).toBe(
       '<p><strong class="x">大胆</strong>で<em>新しい</em>考え。</p>',
@@ -199,12 +192,12 @@ describe('HTML の翻訳 translateHtml', () => {
 
   it('モデルの訳で強調が欠落してもリンクが残っていれば訳を使う', async () => {
     const translate = fakeTranslator({
-      'A [bold](1) [link](2).': ['大胆な[リンク](2)。', '大胆な[リンク](2)。'],
-      'A [bold](1) end.': ['大胆な終わり。'],
+      'A [bold](1) [link](2).': '大胆な[リンク](2)。',
+      'A [bold](1) end.': '大胆な終わり。',
     })
     const { html, stats } = await translateHtml(
       '<p>A <b>bold</b> <a href="/l">link</a>.</p><p>A <b>bold</b> end.</p>',
-      translate,
+      [translate],
     )
     expect(html).toBe(
       '<p>大胆な<a href="/l">リンク</a>。</p><p>大胆な終わり。</p>',
@@ -214,13 +207,13 @@ describe('HTML の翻訳 translateHtml', () => {
 
   it('モデルが出力したマークアップは文字としてエスケープする', async () => {
     const translate = fakeTranslator({ Hello: '<b>こんにちは</b>' })
-    const { html } = await translateHtml('<p>Hello</p>', translate)
+    const { html } = await translateHtml('<p>Hello</p>', [translate])
     expect(html).toBe('<p>&lt;b&gt;こんにちは&lt;/b&gt;</p>')
   })
 
   it('ブロックの要素がないプレーンテキストも翻訳する', async () => {
     const translate = fakeTranslator({ 'Just a summary.': '要約です。' })
-    expect((await translateHtml('Just a summary.', translate)).html).toBe(
+    expect((await translateHtml('Just a summary.', [translate])).html).toBe(
       '要約です。',
     )
   })
