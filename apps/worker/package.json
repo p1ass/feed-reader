@@ -10,7 +10,7 @@
   "dependencies": {
     "@feed-reader/shared": "workspace:*",
     "fast-xml-parser": "^5.12.1",
-    "hono": "^4.13.23",
+    "hono": "^4.13.26",
     "jose": "^6.3.0",
     "zod": "^4.6.7"
   },
