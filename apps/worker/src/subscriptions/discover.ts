@@ -88,6 +88,7 @@ async function discoverFromHtml(
         }
       : failureOf(only.url, outcome)
   }
+  let emptyFeed: Found | null = null
   for (const path of CONVENTIONAL_PATHS) {
     const probe = new URL(path, url.origin).href
     const outcome = await fetchFeed(
@@ -95,12 +96,17 @@ async function discoverFromHtml(
       userAgent,
       now,
     )
-    if (outcome.kind === 'ok') {
-      return { kind: 'feed', feed: { url: probe, title: outcome.feed.title } }
-    }
+    if (outcome.kind !== 'ok') continue
+    const feed = { url: probe, title: outcome.feed.title }
+    if (outcome.feed.entries.length > 0) return { kind: 'feed', feed }
+    emptyFeed ??= feed
   }
   const page = parsePage(html, pageUrl)
-  if (!page.ok) return { kind: 'not-found', url: url.href }
+  if (!page.ok) {
+    return emptyFeed
+      ? { kind: 'feed', feed: emptyFeed }
+      : { kind: 'not-found', url: url.href }
+  }
   return {
     kind: 'page',
     page: { url: pageUrl, title: page.feed.title },

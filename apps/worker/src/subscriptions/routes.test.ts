@@ -145,6 +145,20 @@ describe('URL からのフィード検索 POST /subscriptions/discover', () => {
     })
   })
 
+  it('一般的なパスのフィードに記事が 1 件もなければ、記事を抽出できたページのほうを返す', async () => {
+    site['https://research.example/report/'] = () =>
+      html(`<title>レポート</title></head><body><ul>
+        <li><a href="/r/3"><h3>三番目に公開した記事</h3></a></li>
+        <li><a href="/r/2"><h3>二番目に公開した記事</h3></a></li>
+        <li><a href="/r/1"><h3>最初に公開した記事</h3></a></li></ul>`)
+    site['https://research.example/feed'] = () => atom('空のフィード')
+
+    expect(await discover('https://research.example/report/')).toMatchObject({
+      kind: 'page',
+      page: { url: 'https://research.example/report/' },
+    })
+  })
+
   it('フィードがないページは、抽出した記事を添えてページとして返す', async () => {
     site['https://research.example/usa/'] = () =>
       html(`<title>米国の調査</title></head><body><ul>
