@@ -1,7 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiRoutes } from '../api.ts'
-import { createCrawler } from '../crawl/service.ts'
 import { d1, migratedSqlite } from '../testing/d1.ts'
 
 const UA = 'test-reader/1.0 (+https://example.test)'
@@ -27,8 +26,7 @@ beforeEach(() => {
     requested.push(url)
     return site[url]?.() ?? new Response('not found', { status: 404 })
   })
-  const crawler = createCrawler(UA)
-  app = apiRoutes({ crawlerFor: () => crawler, now: () => NOW })
+  app = apiRoutes({ now: () => NOW })
 })
 
 afterEach(() => {

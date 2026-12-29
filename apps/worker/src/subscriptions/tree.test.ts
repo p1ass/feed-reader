@@ -118,19 +118,4 @@ describe('GET /tree でフォルダとフィードの一覧を返す', () => {
 
     expect(tree.unfiled).toMatchObject([{ title: 'A', health: { kind: 'ok' } }])
   })
-
-  it('robots.txt で禁止されたフィードは 1 回目の失敗から不調にする', async () => {
-    sqlite.exec(`
-      INSERT INTO feeds (id, url, title, last_fetch_status, error_count, last_error, created_at) VALUES
-        (10, 'https://a.example/feed', 'A', 'robots-disallowed', 1, 'robots.txt disallows the feed URL', 0);
-    `)
-
-    const tree = FolderTree.parse(
-      await json(apiRoutes({ now: () => 10_000 }), '/tree'),
-    )
-
-    expect(tree.unfiled).toMatchObject([
-      { title: 'A', health: { kind: 'failing', status: 'robots-disallowed' } },
-    ])
-  })
 })

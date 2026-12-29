@@ -1,9 +1,3 @@
-import {
-  fetchRobots,
-  isAllowed,
-  productToken,
-  type RobotsLookup,
-} from '@feed-reader/shared/robots'
 import { readCapped } from '../response.ts'
 import {
   type FetchOutcome,
@@ -12,29 +6,7 @@ import {
 } from './model.ts'
 import { type ParsedFeed, parseFeed } from './parse.ts'
 
-export type Crawler = {
-  userAgent: string
-  productToken: string
-  robots: (origin: string) => Promise<RobotsLookup>
-}
-
 const TIMEOUT_MS = 20_000
-const ROBOTS_TTL_MS = 24 * 60 * 60 * 1000
-
-export function createCrawler(userAgent: string): Crawler {
-  const cache = new Map<string, { at: number; robots: Promise<RobotsLookup> }>()
-  return {
-    userAgent,
-    productToken: productToken(userAgent),
-    robots(origin) {
-      const hit = cache.get(origin)
-      if (hit && Date.now() - hit.at < ROBOTS_TTL_MS) return hit.robots
-      const robots = fetchRobots(origin, userAgent, TIMEOUT_MS)
-      cache.set(origin, { at: Date.now(), robots })
-      return robots
-    },
-  }
-}
 
 const FEED_ACCEPT =
   'application/rss+xml, application/atom+xml, application/rdf+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1'
@@ -47,7 +19,6 @@ const REDIRECTS = new Set([301, 302, 303, 307, 308])
 const PERMANENT_REDIRECTS = new Set([301, 308])
 
 type CrawlResult =
-  | { kind: 'robots-disallowed' }
   | { kind: 'network-error'; message: string }
   | {
       kind: 'response'
@@ -60,28 +31,12 @@ type CrawlResult =
 async function crawl(
   url: URL,
   headers: Headers,
-  crawler: Crawler,
+  userAgent: string,
 ): Promise<CrawlResult> {
-  headers.set('User-Agent', crawler.userAgent)
+  headers.set('User-Agent', userAgent)
   let current = url
   let permanent = true
   for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
-    const robots = await crawler.robots(current.origin)
-    if (robots === 'unreachable') {
-      return {
-        kind: 'network-error',
-        message: `robots.txt unreachable at ${current.origin}`,
-      }
-    }
-    if (
-      !isAllowed(
-        robots,
-        crawler.productToken,
-        current.pathname + current.search,
-      )
-    ) {
-      return { kind: 'robots-disallowed' }
-    }
     try {
       const res = await fetch(current, {
         headers,
@@ -128,13 +83,13 @@ async function crawl(
 
 export async function fetchFeed(
   target: FetchTarget,
-  crawler: Crawler,
+  userAgent: string,
   now: () => number,
 ): Promise<FetchOutcome> {
   const headers = new Headers({ Accept: FEED_ACCEPT })
   if (target.etag) headers.set('If-None-Match', target.etag)
   if (target.lastModified) headers.set('If-Modified-Since', target.lastModified)
-  const result = await crawl(new URL(target.url), headers, crawler)
+  const result = await crawl(new URL(target.url), headers, userAgent)
   if (result.kind !== 'response') return result
   const { res, body } = result
 
@@ -166,7 +121,6 @@ export async function fetchFeed(
 }
 
 export type PageOutcome =
-  | { kind: 'robots-disallowed' }
   | { kind: 'network-error'; message: string }
   | { kind: 'http-error'; status: number }
   | { kind: 'feed'; url: string; feed: ParsedFeed }
@@ -174,9 +128,13 @@ export type PageOutcome =
 
 export async function fetchPage(
   url: URL,
-  crawler: Crawler,
+  userAgent: string,
 ): Promise<PageOutcome> {
-  const result = await crawl(url, new Headers({ Accept: PAGE_ACCEPT }), crawler)
+  const result = await crawl(
+    url,
+    new Headers({ Accept: PAGE_ACCEPT }),
+    userAgent,
+  )
   if (result.kind !== 'response') return result
   const { res, body } = result
   if (!res.ok) return { kind: 'http-error', status: res.status }

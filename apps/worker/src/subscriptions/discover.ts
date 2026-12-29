@@ -1,11 +1,6 @@
 import type { DiscoveryFailure } from '@feed-reader/shared/subscriptions'
 import type { FetchOutcome } from '../crawl/model.ts'
-import {
-  type Crawler,
-  fetchFeed,
-  fetchPage,
-  type PageOutcome,
-} from '../crawl/service.ts'
+import { fetchFeed, fetchPage, type PageOutcome } from '../crawl/service.ts'
 import { resolveHref, tagAttributes } from '../html.ts'
 
 export type Found = { url: string; title: string | null }
@@ -42,21 +37,20 @@ export function parseHttpUrl(input: string): URL | DiscoveryFailure {
 
 export async function discover(
   input: string,
-  crawler: Crawler,
+  userAgent: string,
   now: () => number,
 ): Promise<RawDiscovery> {
   const url = parseHttpUrl(input)
   if (!(url instanceof URL)) return url
-  const page = await fetchPage(url, crawler)
+  const page = await fetchPage(url, userAgent)
   switch (page.kind) {
-    case 'robots-disallowed':
     case 'network-error':
     case 'http-error':
       return pageFailure(url.href, page)
     case 'feed':
       return { kind: 'feed', feed: { url: page.url, title: page.feed.title } }
     case 'html':
-      return discoverFromHtml(url, page.html, page.url, crawler, now)
+      return discoverFromHtml(url, page.html, page.url, userAgent, now)
   }
 }
 
@@ -64,7 +58,7 @@ async function discoverFromHtml(
   url: URL,
   html: string,
   pageUrl: string,
-  crawler: Crawler,
+  userAgent: string,
   now: () => number,
 ): Promise<RawDiscovery> {
   const links = alternateLinks(html, pageUrl)
@@ -73,7 +67,7 @@ async function discoverFromHtml(
   if (only) {
     const outcome = await fetchFeed(
       { url: only.url, etag: null, lastModified: null },
-      crawler,
+      userAgent,
       now,
     )
     return outcome.kind === 'ok'
@@ -87,7 +81,7 @@ async function discoverFromHtml(
     const probe = new URL(path, url.origin).href
     const outcome = await fetchFeed(
       { url: probe, etag: null, lastModified: null },
-      crawler,
+      userAgent,
       now,
     )
     if (outcome.kind === 'ok') {
@@ -99,14 +93,9 @@ async function discoverFromHtml(
 
 function pageFailure(
   url: string,
-  page: Extract<
-    PageOutcome,
-    { kind: 'robots-disallowed' | 'network-error' | 'http-error' }
-  >,
+  page: Extract<PageOutcome, { kind: 'network-error' | 'http-error' }>,
 ): DiscoveryFailure {
   switch (page.kind) {
-    case 'robots-disallowed':
-      return { kind: 'blocked-by-robots', url }
     case 'network-error':
       return { kind: 'fetch-error', url, message: page.message }
     case 'http-error':
@@ -119,8 +108,6 @@ export function failureOf(
   outcome: Exclude<FetchOutcome, { kind: 'ok' }>,
 ): DiscoveryFailure {
   switch (outcome.kind) {
-    case 'robots-disallowed':
-      return { kind: 'blocked-by-robots', url }
     case 'parse-error':
       return { kind: 'not-found', url }
     case 'network-error':

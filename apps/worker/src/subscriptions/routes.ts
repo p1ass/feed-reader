@@ -13,7 +13,7 @@ import {
   type UnsubscribeResult,
 } from '@feed-reader/shared/subscriptions'
 import { Hono } from 'hono'
-import { type Crawler, fetchFeed, recordFirstFetch } from '../crawl/service.ts'
+import { fetchFeed, recordFirstFetch } from '../crawl/service.ts'
 import { markCounts } from '../entry-states/service.ts'
 import { idParam, jsonBody, parseOr400 } from '../request.ts'
 import {
@@ -33,10 +33,7 @@ import { discover, type Found, failureOf, parseHttpUrl } from './discover.ts'
 
 type Env = { Bindings: { DB: D1Database; USER_AGENT: string } }
 
-export function subscriptionRoutes(
-  crawlerFor: (userAgent: string) => Crawler,
-  now: () => number,
-) {
+export function subscriptionRoutes(now: () => number) {
   const app = new Hono<Env>()
 
   app.get('/tree', async c => {
@@ -49,7 +46,7 @@ export function subscriptionRoutes(
   app.post('/subscriptions/discover', async c => {
     const req = parseOr400(c, DiscoverRequest, await jsonBody(c))
     if (req instanceof Response) return req
-    const raw = await discover(req.url, crawlerFor(c.env.USER_AGENT), now)
+    const raw = await discover(req.url, c.env.USER_AGENT, now)
     const found: Found[] =
       raw.kind === 'feed'
         ? [raw.feed]
@@ -98,7 +95,7 @@ export function subscriptionRoutes(
 
     const outcome = await fetchFeed(
       { url: url.href, etag: null, lastModified: null },
-      crawlerFor(c.env.USER_AGENT),
+      c.env.USER_AGENT,
       now,
     )
     if (outcome.kind !== 'ok') return reply(failureOf(url.href, outcome), 422)

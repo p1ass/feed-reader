@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { type AccessEnv, requireAccess } from './access.ts'
-import { apiRoutes, sharedCrawler } from './api.ts'
+import { apiRoutes } from './api.ts'
 import { runCron } from './cron.ts'
 
 type Env = AccessEnv & {
@@ -18,6 +18,6 @@ app.route('/api', apiRoutes())
 export default {
   fetch: app.fetch,
   async scheduled(_controller, env, ctx) {
-    ctx.waitUntil(runCron(env.DB, sharedCrawler(env.USER_AGENT), Date.now))
+    ctx.waitUntil(runCron(env.DB, env.USER_AGENT, Date.now))
   },
 } satisfies ExportedHandler<Env>

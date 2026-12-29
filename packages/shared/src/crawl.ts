@@ -6,7 +6,6 @@ export const FetchStatus = z.enum([
   'http-error',
   'network-error',
   'parse-error',
-  'robots-disallowed',
 ])
 export type FetchStatus = z.infer<typeof FetchStatus>
 
@@ -14,7 +13,6 @@ const failingStatuses = [
   'http-error',
   'network-error',
   'parse-error',
-  'robots-disallowed',
 ] as const satisfies readonly FetchStatus[]
 export const FailingStatus = z.enum(failingStatuses)
 export type FailingStatus = z.infer<typeof FailingStatus>
