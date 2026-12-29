@@ -49,7 +49,6 @@ export async function discover(
   if (!(url instanceof URL)) return url
   const page = await fetchPage(url, crawler)
   switch (page.kind) {
-    case 'robots-disallowed':
     case 'network-error':
     case 'http-error':
       return pageFailure(url.href, page)
@@ -99,14 +98,9 @@ async function discoverFromHtml(
 
 function pageFailure(
   url: string,
-  page: Extract<
-    PageOutcome,
-    { kind: 'robots-disallowed' | 'network-error' | 'http-error' }
-  >,
+  page: Extract<PageOutcome, { kind: 'network-error' | 'http-error' }>,
 ): DiscoveryFailure {
   switch (page.kind) {
-    case 'robots-disallowed':
-      return { kind: 'blocked-by-robots', url }
     case 'network-error':
       return { kind: 'fetch-error', url, message: page.message }
     case 'http-error':
@@ -119,8 +113,6 @@ export function failureOf(
   outcome: Exclude<FetchOutcome, { kind: 'ok' }>,
 ): DiscoveryFailure {
   switch (outcome.kind) {
-    case 'robots-disallowed':
-      return { kind: 'blocked-by-robots', url }
     case 'parse-error':
       return { kind: 'not-found', url }
     case 'network-error':

@@ -28,7 +28,6 @@ function initialPick(discovery: Discovery): string | undefined {
         discovery.candidates[0]
       )?.url
     case 'invalid-url':
-    case 'blocked-by-robots':
     case 'fetch-error':
     case 'not-found':
       return undefined
@@ -195,7 +194,6 @@ function DiscoveryView({
         </fieldset>
       )
     case 'invalid-url':
-    case 'blocked-by-robots':
     case 'fetch-error':
     case 'not-found':
       return (
@@ -261,7 +259,6 @@ function SubscribeOutcome({
         </p>
       )
     case 'invalid-url':
-    case 'blocked-by-robots':
     case 'fetch-error':
     case 'not-found':
       return (

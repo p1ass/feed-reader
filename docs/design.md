@@ -17,7 +17,7 @@ D1 をデータの唯一の定義元にし、埋め込みも D1 に置く。認�
 
 購読しているフィードとフォルダは D1 の `feeds` と `folders` を唯一の定義元とし、UI から追加、購読解除、フォルダの移動、フォルダ名の変更を実行する。Feedly から移行したときは、書き出した OPML を `apps/worker` で `node scripts/import-opml.ts <OPML のファイル> --local|--remote` により一度だけインポートした。OPML はリポジトリに含めず、現在の購読とは同期しない。
 
-追加はサイトの URL かフィードの URL を受け取る。Worker は巡回と同じ User-Agent と robots.txt の判定で取得し、本文がフィードならそれを使う。HTML なら `<link rel="alternate">` のうち RSS と Atom を探し、1 件ならフィードとして解析できるか検証し、複数なら候補を返してユーザーが選択する。見つからなければ `/feed`、`/rss`、`/atom.xml`、`/index.xml`、`/feed.xml` を順に試行する。結果は `feed | candidates | not-found | blocked-by-robots | fetch-error | invalid-url` の判別可能なユニオン型で返す。購読するときは巡回の `fetchFeed` で一度取得し、フィードとして解析できたときだけ行を作成し、巡回と同じ `saveOutcome` で記事と次回の取得時刻を保存する。URL が同じフィードは `feeds.url` の UNIQUE 制約で拒否し、既存のフィードを返す。
+追加はサイトの URL かフィードの URL を受け取る。Worker は巡回と同じ User-Agent で取得し、本文がフィードならそれを使う。HTML なら `<link rel="alternate">` のうち RSS と Atom を探し、1 件ならフィードとして解析できるか検証し、複数なら候補を返してユーザーが選択する。見つからなければ `/feed`、`/rss`、`/atom.xml`、`/index.xml`、`/feed.xml` を順に試行する。結果は `feed | candidates | not-found | fetch-error | invalid-url` の判別可能なユニオン型で返す。購読するときは巡回の `fetchFeed` で一度取得し、フィードとして解析できたときだけ行を作成し、巡回と同じ `saveOutcome` で記事と次回の取得時刻を保存する。URL が同じフィードは `feeds.url` の UNIQUE 制約で拒否し、既存のフィードを返す。
 
 購読解除は `feeds` の行を削除する。記事、既読と保存といいね、閲覧イベント、埋め込み、アイコンは外部キーの `ON DELETE CASCADE` で、全文検索の行はトリガーで同時に削除される。フォルダは空になっても残し、空のフォルダだけ削除できる。
 
@@ -83,8 +83,8 @@ flowchart LR
 - 同じホストへは同時に 1 本。ホストをまたいでは並列にする。
 - `ETag` と `Last-Modified` で条件付き GET をする。`Retry-After` と失敗回数に応じたバックオフに従う。
 - 間隔は直近の公開ペースから 15 分から 6 時間の範囲で決定する。
-- User-Agent でクローラーを明示し、robots.txt を遵守する。
-- リダイレクトは自前で 5 回まで追跡し、移動先ごとに robots.txt を確認する。上限を超えたら接続の失敗とする。すべてが 301 か 308 で、移動先がフィードとして取得できた (ok か not-modified) ときは `feeds.url` を移動先に更新する。移動先の URL を別のフィードが購読していれば UNIQUE 制約に違反するので更新しない。記事とサイトの相対 URL は移動先の URL を基準に解決する。
+- User-Agent はブラウザと同じ値を送信する。フィードはユーザーが URL を指定して購読する配信元なので、robots.txt は確認しない。記事のページから全文を取得する enricher は robots.txt を確認する。
+- リダイレクトは自前で 5 回まで追跡する。上限を超えたら接続の失敗とする。すべてが 301 か 308 で、移動先がフィードとして取得できた (ok か not-modified) ときは `feeds.url` を移動先に更新する。移動先の URL を別のフィードが購読していれば UNIQUE 制約に違反するので更新しない。記事とサイトの相対 URL は移動先の URL を基準に解決する。
 - cron は巡回、重複排除のバックフィル、抜粋のバックフィルを独立した段階として順に実行する。ある段階が例外を投げてもログに出力して次の段階へ進み、最後に完了時刻と各段階のエラーを `app_state` に記録する。
 
 ## データ
@@ -280,11 +280,11 @@ Worker のログは `wrangler.toml` の `[observability]` で保存し、cron �
 
 ### 不調なフィード
 
-`GET /api/tree` はフィードごとに `health` を返す。`{ kind: 'ok' }` か、`{ kind: 'failing', status, errorCount, lastError, lastSuccessAt }` の判別可能なユニオン型である。不調とみなす連続の失敗回数は失敗の種類ごとに `apps/worker/src/crawl/model.ts` の `FAILING_AFTER` で決め、一時的な失敗では通知しないよう通常は 3 回とする。robots.txt で禁止されたフィードは待っても回復しないので、1 回目から不調とする。成功か変更なしの応答で `error_count` は 0 に戻る。
+`GET /api/tree` はフィードごとに `health` を返す。`{ kind: 'ok' }` か、`{ kind: 'failing', status, errorCount, lastError, lastSuccessAt }` の判別可能なユニオン型である。不調とみなす連続の失敗回数は失敗の種類ごとに `apps/worker/src/crawl/model.ts` の `FAILING_AFTER` で決め、一時的な失敗では通知しないよう 3 回とする。成功か変更なしの応答で `error_count` は 0 に戻る。
 
 `POST /api/feeds/:id/refetch` は cron を待たずにそのフィードを取得する。cron と同じ `fetchFeed` と `saveOutcome` を使い、保存した後の `health` を返す。
 
-サイドバーは不調なフィードの行に印を付け、理由を「フィードを取得できません (HTTP 410)」「サイトに接続できません」「フィードの形式を読み取れません」「robots.txt で取得が禁止されています」のような平易な言葉で添える。折りたたんだフォルダは、中に不調なフィードがあればフォルダの行に印を付ける。
+サイドバーは不調なフィードの行に印を付け、理由を「フィードを取得できません (HTTP 410)」「サイトに接続できません」「フィードの形式を読み取れません」のような平易な言葉で添える。折りたたんだフォルダは、中に不調なフィードがあればフォルダの行に印を付ける。
 
 ### サイドバーの不調の表示と確認のダイアログ
 

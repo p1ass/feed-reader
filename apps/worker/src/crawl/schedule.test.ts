@@ -190,19 +190,6 @@ describe('次の取得時刻の決定 schedule', () => {
 
     expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 12, 15))
   })
-
-  it('robots.txt で拒否されたフィードは 1 日に 1 回再確認する', () => {
-    const next = schedule(
-      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
-      { kind: 'robots-disallowed' },
-      Date.UTC(2026, 10, 15, 12),
-    )
-
-    expect(next).toMatchObject({
-      status: 'robots-disallowed',
-      nextFetchAt: Date.UTC(2026, 10, 16, 12),
-    })
-  })
 })
 
 describe('Retry-After の解析 parseRetryAfter', () => {

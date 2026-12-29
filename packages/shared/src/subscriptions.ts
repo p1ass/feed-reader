@@ -60,7 +60,6 @@ export type FeedCandidate = z.infer<typeof FeedCandidate>
 
 const failures = [
   z.object({ kind: z.literal('invalid-url'), message: z.string() }),
-  z.object({ kind: z.literal('blocked-by-robots'), url: z.string() }),
   z.object({
     kind: z.literal('fetch-error'),
     url: z.string(),

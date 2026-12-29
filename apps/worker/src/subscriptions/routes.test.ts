@@ -128,15 +128,19 @@ describe('URL からのフィード検索 POST /subscriptions/discover', () => {
     })
   })
 
-  it('robots.txt で禁止されたページは取得せず、ブロックされたと返す', async () => {
-    site['https://private.example/robots.txt'] = () =>
+  it('robots.txt で巡回が禁止されたサイトのフィードも見つける', async () => {
+    site['https://news.example/robots.txt'] = () =>
       new Response('User-agent: *\nDisallow: /')
+    site['https://news.example/rss/search?q=a'] = () => atom('検索結果')
 
-    expect(await discover('https://private.example/blog/')).toEqual({
-      kind: 'blocked-by-robots',
-      url: 'https://private.example/blog/',
+    expect(await discover('https://news.example/rss/search?q=a')).toEqual({
+      kind: 'feed',
+      feed: {
+        url: 'https://news.example/rss/search?q=a',
+        title: '検索結果',
+        subscribed: null,
+      },
     })
-    expect(requested).toEqual(['https://private.example/robots.txt'])
   })
 
   it.each([

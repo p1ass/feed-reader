@@ -20,8 +20,6 @@ export function failureMessage(failure: DiscoveryFailure) {
   switch (failure.kind) {
     case 'invalid-url':
       return failure.message
-    case 'blocked-by-robots':
-      return `${failure.url} は robots.txt で巡回が禁止されているため購読できません。`
     case 'fetch-error':
       return `${failure.url} を取得できませんでした (${failure.message})。`
     case 'not-found':

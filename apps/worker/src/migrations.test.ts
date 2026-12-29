@@ -81,3 +81,33 @@ describe('migration 0008 のフィードの取得状況の記録', () => {
     ])
   })
 })
+
+describe('migration 0009 の robots.txt による失敗の記録の消去', () => {
+  it('robots.txt で拒否されたフィードだけ、失敗の記録を消して未取得の状態に戻す', () => {
+    const sqlite = new DatabaseSync(':memory:')
+    sqlite.exec(migration('0001_init.sql'))
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, last_fetch_status, error_count, last_error, created_at) VALUES
+        (1, 'https://a.example/feed', 'A', 'robots-disallowed', 4, 'robots.txt disallows the feed URL', 0),
+        (2, 'https://b.example/feed', 'B', 'http-error', 3, 'HTTP 410', 0);
+    `)
+
+    sqlite.exec(migration('0009_drop_robots_status.sql'))
+
+    expect(
+      sqlite
+        .prepare(
+          'SELECT id, last_fetch_status, error_count, last_error FROM feeds ORDER BY id',
+        )
+        .all(),
+    ).toEqual([
+      { id: 1, last_fetch_status: null, error_count: 0, last_error: null },
+      {
+        id: 2,
+        last_fetch_status: 'http-error',
+        error_count: 3,
+        last_error: 'HTTP 410',
+      },
+    ])
+  })
+})

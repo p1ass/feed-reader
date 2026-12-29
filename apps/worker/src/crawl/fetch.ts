@@ -1,9 +1,3 @@
-import {
-  fetchRobots,
-  isAllowed,
-  productToken,
-  type RobotsLookup,
-} from '@feed-reader/shared/robots'
 import { readCapped } from '../response.ts'
 import {
   type FetchOutcome,
@@ -14,26 +8,12 @@ import { type ParsedFeed, parseFeed } from './parse.ts'
 
 export type Crawler = {
   userAgent: string
-  productToken: string
-  robots: (origin: string) => Promise<RobotsLookup>
 }
 
 const TIMEOUT_MS = 20_000
-const ROBOTS_TTL_MS = 24 * 60 * 60 * 1000
 
 export function createCrawler(userAgent: string): Crawler {
-  const cache = new Map<string, { at: number; robots: Promise<RobotsLookup> }>()
-  return {
-    userAgent,
-    productToken: productToken(userAgent),
-    robots(origin) {
-      const hit = cache.get(origin)
-      if (hit && Date.now() - hit.at < ROBOTS_TTL_MS) return hit.robots
-      const robots = fetchRobots(origin, userAgent, TIMEOUT_MS)
-      cache.set(origin, { at: Date.now(), robots })
-      return robots
-    },
-  }
+  return { userAgent }
 }
 
 const FEED_ACCEPT =
@@ -47,7 +27,6 @@ const REDIRECTS = new Set([301, 302, 303, 307, 308])
 const PERMANENT_REDIRECTS = new Set([301, 308])
 
 type CrawlResult =
-  | { kind: 'robots-disallowed' }
   | { kind: 'network-error'; message: string }
   | {
       kind: 'response'
@@ -66,22 +45,6 @@ async function crawl(
   let current = url
   let permanent = true
   for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
-    const robots = await crawler.robots(current.origin)
-    if (robots === 'unreachable') {
-      return {
-        kind: 'network-error',
-        message: `robots.txt unreachable at ${current.origin}`,
-      }
-    }
-    if (
-      !isAllowed(
-        robots,
-        crawler.productToken,
-        current.pathname + current.search,
-      )
-    ) {
-      return { kind: 'robots-disallowed' }
-    }
     try {
       const res = await fetch(current, {
         headers,
@@ -166,7 +129,6 @@ export async function fetchFeed(
 }
 
 export type PageOutcome =
-  | { kind: 'robots-disallowed' }
   | { kind: 'network-error'; message: string }
   | { kind: 'http-error'; status: number }
   | { kind: 'feed'; url: string; feed: ParsedFeed }

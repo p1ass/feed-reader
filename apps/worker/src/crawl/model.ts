@@ -26,7 +26,6 @@ export type FetchOutcome =
   | { kind: 'http-error'; status: number; retryAfterSec: number | null }
   | { kind: 'network-error'; message: string }
   | { kind: 'parse-error'; message: string }
-  | { kind: 'robots-disallowed' }
 
 export type Delivery = {
   reached: boolean
@@ -54,7 +53,6 @@ export function deliveryOf(outcome: FetchOutcome): Delivery {
     case 'http-error':
     case 'network-error':
     case 'parse-error':
-    case 'robots-disallowed':
       return { reached: false, entries: [], siteUrl: null, movedTo: null }
   }
 }
@@ -120,14 +118,6 @@ export function schedule(
     case 'network-error':
     case 'parse-error':
       return failed(prev, outcome.kind, outcome.message, now, null)
-    case 'robots-disallowed':
-      return {
-        ...prev,
-        errorCount: prev.errorCount + 1,
-        status: outcome.kind,
-        lastError: 'robots.txt disallows the feed URL',
-        nextFetchAt: now + MAX_INTERVAL_SEC * 1000,
-      }
   }
 }
 
@@ -179,7 +169,6 @@ const FAILING_AFTER = {
   'http-error': 3,
   'network-error': 3,
   'parse-error': 3,
-  'robots-disallowed': 1,
 } as const satisfies Record<FailingStatus, number>
 
 export const HEALTH_COLUMNS =
