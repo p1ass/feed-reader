@@ -3,6 +3,7 @@ import {
   type FeedHealth,
   FetchStatus,
 } from '@feed-reader/shared/crawl'
+import type { FeedSource } from '@feed-reader/shared/subscriptions'
 import { z } from 'zod'
 import type { ParsedEntry, ParsedFeed } from './parse.ts'
 
@@ -10,6 +11,7 @@ export type { ParsedEntry, ParsedFeed }
 
 export type FetchTarget = {
   url: string
+  source: FeedSource
   etag: string | null
   lastModified: string | null
 }

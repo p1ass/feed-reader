@@ -8,9 +8,10 @@
 
 | 概念 | 英語 | 画面の語 | 意味 | パッケージ |
 | --- | --- | --- | --- | --- |
-| フィード | `Feed` | フィード | 購読している RSS か Atom の配信元。`feeds` の行 | worker `subscriptions`、shared `subscriptions` |
+| フィード | `Feed` | フィード | 購読している配信元。RSS か Atom、または記事の一覧ページ。`feeds` の行 | worker `subscriptions`、shared `subscriptions` |
 | フォルダ | `Folder` | フォルダ | フィードを分類するグループ。順序を持つ | worker `subscriptions`、shared `subscriptions` |
 | 購読 | `subscribe` / `unsubscribe` | フィードを追加、購読解除 | フィードの行を作成するか削除する操作 | worker `subscriptions` |
+| 配信の形式 | `FeedSource` | | フィードの取得元の種類。RSS か Atom の `feed` と、記事の一覧ページの `page` | shared `subscriptions` |
 | フィードの発見 | `Discovery` | | サイトの URL から購読可能なフィードを探索した結果 | worker `subscriptions` |
 | フォルダの指定 | `FolderChoice` | | 追加先と移動先。なし、既存、新規のいずれか | shared `subscriptions` |
 | 購読の一覧 | `FolderTree` | サイドバー | フォルダとフィードのツリーと未読数 | worker `subscriptions`、shared `subscriptions`、web `subscriptions` |
@@ -24,7 +25,7 @@
 | 取得の結果 | `FetchOutcome` | | 1 回の取得の結果。成功、変更なし、各種の失敗の判別可能なユニオン型 | worker `crawl` |
 | 取得の状態 | `FetchStatus` | | 最後の取得の結果の種類。`feeds.last_fetch_status` | shared `crawl` |
 | 巡回の予定 | `FetchSchedule` | | 次回の取得時刻、間隔、失敗回数 | worker `crawl` |
-| フィードの解析 | `ParsedFeed` / `ParsedEntry` | | RSS か Atom を解析した結果 | worker `crawl` |
+| フィードの解析 | `ParsedFeed` / `ParsedEntry` | | RSS か Atom か記事の一覧ページを解析した結果 | worker `crawl` |
 | フィードの不調 | `FeedHealth` | 不調 | 連続した取得の失敗。不調と判定する回数は失敗の種類ごとに決まっている | worker `crawl`、shared `crawl`、web `monitoring` |
 | robots.txt | `Robots` | | 記事のページの全文の取得に対する許可と禁止の規則 | shared `robots` |
 

@@ -57,8 +57,12 @@ async function discover(url: string) {
   return Discovery.parse(await res.json())
 }
 
-async function subscribe(url: string, folder: unknown = { kind: 'none' }) {
-  const res = await request('/feeds', send('POST', { url, folder }))
+async function subscribe(
+  url: string,
+  folder: unknown = { kind: 'none' },
+  source = 'feed',
+) {
+  const res = await request('/feeds', send('POST', { url, source, folder }))
   return { status: res.status, body: SubscribeResult.parse(await res.json()) }
 }
 
@@ -141,6 +145,34 @@ describe('URL からのフィード検索 POST /subscriptions/discover', () => {
     })
   })
 
+  it('フィードがないページは、抽出した記事を添えてページとして返す', async () => {
+    site['https://research.example/usa/'] = () =>
+      html(`<title>米国の調査</title></head><body><ul>
+        <li><a href="/r/3">2027年の米国経済見通し 2026年12月24日</a></li>
+        <li><a href="/r/2"><h3>金融政策モニターの解説</h3>2026-12-22</a></li>
+        <li><a href="/r/1"><h3>州会社法の改正案の解説</h3></a></li></ul>`)
+
+    expect(await discover('https://research.example/usa/')).toEqual({
+      kind: 'page',
+      page: {
+        url: 'https://research.example/usa/',
+        title: '米国の調査',
+        subscribed: null,
+      },
+      entries: [
+        {
+          title: '2027年の米国経済見通し 2026年12月24日',
+          published_at: Date.UTC(2026, 11, 24),
+        },
+        {
+          title: '金融政策モニターの解説',
+          published_at: Date.UTC(2026, 11, 22),
+        },
+        { title: '州会社法の改正案の解説', published_at: null },
+      ],
+    })
+  })
+
   it.each([
     'file:///etc/passwd',
     'javascript:alert(1)',
@@ -185,6 +217,39 @@ describe('フィードの購読 POST /feeds', () => {
       folder: 'Blogs',
       entries: 2,
     })
+  })
+
+  it('ページを購読すると掲載済みの記事は既読で保存し、その後に載った記事だけを未読で届ける', async () => {
+    const listed = [
+      '<li><a href="/r/3"><h3>三番目に公開した記事</h3></a></li>',
+      '<li><a href="/r/2"><h3>二番目に公開した記事</h3></a></li>',
+      '<li><a href="/r/1"><h3>最初に公開した記事</h3></a></li>',
+    ]
+    site['https://research.example/usa/'] = () =>
+      html(`<title>調査</title></head><body><ul>${listed.join('')}</ul>`)
+    const { body } = await subscribe(
+      'https://research.example/usa/',
+      { kind: 'none' },
+      'page',
+    )
+    listed.unshift('<li><a href="/r/4"><h3>購読後に公開した記事</h3></a></li>')
+
+    await request('/feeds/1/refetch', send('POST'))
+
+    expect(body).toEqual({ kind: 'subscribed', feed_id: 1 })
+    expect(
+      sqlite
+        .prepare(
+          `SELECT e.title, s.read_at IS NOT NULL AS read FROM entries e
+          LEFT JOIN entry_states s ON s.entry_id = e.id ORDER BY e.url`,
+        )
+        .all(),
+    ).toEqual([
+      { title: '最初に公開した記事', read: 1 },
+      { title: '二番目に公開した記事', read: 1 },
+      { title: '三番目に公開した記事', read: 1 },
+      { title: '購読後に公開した記事', read: 0 },
+    ])
   })
 
   it('購読済みの URL は 409 で拒否し、既存のフィードを返す', async () => {

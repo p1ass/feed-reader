@@ -1,13 +1,24 @@
-import type { DiscoveryFailure } from '@feed-reader/shared/subscriptions'
+import type {
+  Discovery,
+  DiscoveryFailure,
+} from '@feed-reader/shared/subscriptions'
 import type { FetchOutcome } from '../crawl/model.ts'
-import { fetchFeed, fetchPage, type PageOutcome } from '../crawl/service.ts'
+import {
+  fetchFeed,
+  fetchPage,
+  type PageOutcome,
+  parsePage,
+} from '../crawl/service.ts'
 import { resolveHref, tagAttributes } from '../html.ts'
 
 export type Found = { url: string; title: string | null }
 
+type PageEntry = Extract<Discovery, { kind: 'page' }>['entries'][number]
+
 export type RawDiscovery =
   | { kind: 'feed'; feed: Found }
   | { kind: 'candidates'; candidates: Found[] }
+  | { kind: 'page'; page: Found; entries: PageEntry[] }
   | DiscoveryFailure
 
 const CONVENTIONAL_PATHS = [
@@ -66,7 +77,7 @@ async function discoverFromHtml(
   if (links.length > 1) return { kind: 'candidates', candidates: links }
   if (only) {
     const outcome = await fetchFeed(
-      { url: only.url, etag: null, lastModified: null },
+      { url: only.url, source: 'feed', etag: null, lastModified: null },
       userAgent,
       now,
     )
@@ -80,7 +91,7 @@ async function discoverFromHtml(
   for (const path of CONVENTIONAL_PATHS) {
     const probe = new URL(path, url.origin).href
     const outcome = await fetchFeed(
-      { url: probe, etag: null, lastModified: null },
+      { url: probe, source: 'feed', etag: null, lastModified: null },
       userAgent,
       now,
     )
@@ -88,7 +99,16 @@ async function discoverFromHtml(
       return { kind: 'feed', feed: { url: probe, title: outcome.feed.title } }
     }
   }
-  return { kind: 'not-found', url: url.href }
+  const page = parsePage(html, pageUrl)
+  if (!page.ok) return { kind: 'not-found', url: url.href }
+  return {
+    kind: 'page',
+    page: { url: pageUrl, title: page.feed.title },
+    entries: page.feed.entries.map(entry => ({
+      title: entry.title ?? entry.guid,
+      published_at: entry.publishedAt,
+    })),
+  }
 }
 
 function pageFailure(

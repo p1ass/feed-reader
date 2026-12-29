@@ -1,1 +1,1 @@
-export { markCounts, moveEntryStates } from './d1.ts'
+export { markCounts, markViewRead, moveEntryStates } from './d1.ts'

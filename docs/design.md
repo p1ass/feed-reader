@@ -17,7 +17,22 @@ D1 をデータの唯一の定義元にし、埋め込みも D1 に置く。認�
 
 購読しているフィードとフォルダは D1 の `feeds` と `folders` を唯一の定義元とし、UI から追加、購読解除、フォルダの移動、フォルダ名の変更を実行する。Feedly から移行したときは、書き出した OPML を `apps/worker` で `node scripts/import-opml.ts <OPML のファイル> --local|--remote` により一度だけインポートした。OPML はリポジトリに含めず、現在の購読とは同期しない。
 
-追加はサイトの URL かフィードの URL を受け取る。Worker は巡回と同じ User-Agent で取得し、本文がフィードならそれを使う。HTML なら `<link rel="alternate">` のうち RSS と Atom を探し、1 件ならフィードとして解析できるか検証し、複数なら候補を返してユーザーが選択する。見つからなければ `/feed`、`/rss`、`/atom.xml`、`/index.xml`、`/feed.xml` を順に試行する。結果は `feed | candidates | not-found | fetch-error | invalid-url` の判別可能なユニオン型で返す。購読するときは巡回の `fetchFeed` で一度取得し、フィードとして解析できたときだけ行を作成し、巡回と同じ `saveOutcome` で記事と次回の取得時刻を保存する。URL が同じフィードは `feeds.url` の UNIQUE 制約で拒否し、既存のフィードを返す。
+追加はサイトの URL かフィードの URL を受け取る。Worker は巡回と同じ User-Agent で取得し、本文がフィードならそれを使う。HTML なら `<link rel="alternate">` のうち RSS と Atom を探し、1 件ならフィードとして解析できるか検証し、複数なら候補を返してユーザーが選択する。見つからなければ `/feed`、`/rss`、`/atom.xml`、`/index.xml`、`/feed.xml` を順に試行する。それでもなければページから記事を抽出し、抽出できた記事を添えて「ページ」として返す。結果は `feed | candidates | page | not-found | fetch-error | invalid-url` の判別可能なユニオン型で返す。購読するときは巡回の `fetchFeed` で一度取得し、フィードとして解析できたときだけ行を作成し、巡回と同じ `saveOutcome` で記事と次回の取得時刻を保存する。URL が同じフィードは `feeds.url` の UNIQUE 制約で拒否し、既存のフィードを返す。
+
+### フィードのないページの購読
+
+RSS も Atom もないサイトは、記事の一覧ページを `feeds.source = 'page'` として購読する。巡回、バックオフ、不調の表示、記事の加工はフィードと同じ処理を使い、本文の解析だけを `apps/worker/src/crawl/page.ts` の `parsePage` に切り替える。形式を保存するのは、フィードが障害で HTML を返したときに、そのページを記事の一覧と誤って解析しないためである。
+
+- 記事は、HTML の同じ位置に繰り返し現れるリンクのまとまりから抽出する。まとまりが複数あれば、日付を持つ記事が多いものを選ぶ。ナビゲーション、ヘッダー、フッターのリンクは除外する。
+- タイトルは見出し、`title` を含むクラスの要素、最も長い文字列の順に選ぶ。複数の記事に共通する文字列は著者名やカテゴリなので除外する。
+- 記事の URL を `guid` にする。日付のない記事は `published_at` を NULL にし、一覧では最初に見つけた時刻で並べる。
+- 対象はページの先頭から 30 件までとする。購読した時点で載っていた記事は既読で保存し、その後に載った記事だけを未読で届ける。
+- 記事のリンクが 3 件に満たなければ解析の失敗とする。サイトの改装で抽出できなくなったページは、不調なフィードとして表示する。
+- JavaScript で一覧を描画するページと、ログインや bot 対策の認証画面があるページは購読できない。
+
+購読の前に抽出した記事の題名を画面に表示し、ユーザーが内容を確認してから購読する。
+
+### 購読の解除
 
 購読解除は `feeds` の行を削除する。記事、既読と保存といいね、閲覧イベント、埋め込み、アイコンは外部キーの `ON DELETE CASCADE` で、全文検索の行はトリガーで同時に削除される。フォルダは空になっても残し、空のフォルダだけ削除できる。
 
@@ -92,6 +107,7 @@ flowchart LR
 ```
 folders(id, name UNIQUE, position)
 feeds(id, folder_id, url UNIQUE, title, site_url, is_aggregator,
+      source,              -- feed (RSS か Atom) / page (記事の一覧ページ)
       etag, last_modified, next_fetch_at, interval_sec, error_count, last_error,
       last_fetch_status, last_fetched_at,
       last_success_at,     -- 最後に ok か not-modified で取得できた時刻

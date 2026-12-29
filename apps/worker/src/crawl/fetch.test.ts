@@ -49,7 +49,12 @@ describe('フィードの取得 fetchFeed', () => {
     )
 
     const outcome = await fetchFeed(
-      { url: 'https://old.example/feed.xml', etag: null, lastModified: null },
+      {
+        url: 'https://old.example/feed.xml',
+        source: 'feed',
+        etag: null,
+        lastModified: null,
+      },
       'test/1.0',
       () => 0,
     )
@@ -77,7 +82,12 @@ describe('フィードの取得 fetchFeed', () => {
     )
 
     const outcome = await fetchFeed(
-      { url: 'https://a.example/feed', etag: null, lastModified: null },
+      {
+        url: 'https://a.example/feed',
+        source: 'feed',
+        etag: null,
+        lastModified: null,
+      },
       'test/1.0',
       () => 0,
     )
@@ -102,6 +112,7 @@ describe('フィードの取得 fetchFeed', () => {
     const outcome = await fetchFeed(
       {
         url: 'https://blog.example.com/feed.xml',
+        source: 'feed',
         etag: null,
         lastModified: null,
       },

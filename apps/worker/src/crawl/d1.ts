@@ -1,11 +1,12 @@
 import type { FeedHealth } from '@feed-reader/shared/crawl'
-import { FeedId } from '@feed-reader/shared/subscriptions'
+import { FeedId, FeedSource } from '@feed-reader/shared/subscriptions'
 import { z } from 'zod'
 import { FeedHealthRow, HEALTH_COLUMNS, type ScheduledFetch } from './model.ts'
 
 export const DueFeed = z.object({
   id: FeedId,
   url: z.string(),
+  source: FeedSource,
   etag: z.string().nullable(),
   last_modified: z.string().nullable(),
   interval_sec: z.number().int(),
@@ -14,7 +15,7 @@ export const DueFeed = z.object({
 export type DueFeed = z.infer<typeof DueFeed>
 
 const DUE_FEED_COLUMNS =
-  'id, url, etag, last_modified, interval_sec, error_count'
+  'id, url, source, etag, last_modified, interval_sec, error_count'
 
 export async function dueFeeds(
   db: D1Database,

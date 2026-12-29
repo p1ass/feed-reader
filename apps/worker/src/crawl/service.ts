@@ -10,13 +10,19 @@ import {
   saveSchedule,
 } from './d1.ts'
 import { fetchFeed } from './fetch.ts'
-import { deliveryOf, type FetchOutcome, schedule } from './model.ts'
+import {
+  deliveryOf,
+  type FetchOutcome,
+  type FetchTarget,
+  schedule,
+} from './model.ts'
 
 export {
   fetchFeed,
   fetchPage,
   type PageOutcome,
 } from './fetch.ts'
+export { parsePage } from './page.ts'
 
 export const CRAWL_BATCH_LIMIT = 50
 
@@ -76,13 +82,18 @@ export async function refetchFeed(
 ): Promise<FeedHealth | null> {
   const feed = await feedToFetch(db, id)
   if (!feed) return null
-  const outcome = await fetchFeed(
-    { url: feed.url, etag: feed.etag, lastModified: feed.last_modified },
-    userAgent,
-    now,
-  )
+  const outcome = await fetchFeed(fetchTargetOf(feed), userAgent, now)
   await saveOutcome(db, feed, outcome, now())
   return feedHealthOf(db, id)
+}
+
+function fetchTargetOf(feed: DueFeed): FetchTarget {
+  return {
+    url: feed.url,
+    source: feed.source,
+    etag: feed.etag,
+    lastModified: feed.last_modified,
+  }
 }
 
 function groupByHost(feeds: DueFeed[]) {
@@ -108,11 +119,7 @@ export async function crawlDueFeeds(
   await Promise.all(
     [...groupByHost(feeds).values()].map(async hostFeeds => {
       for (const feed of hostFeeds) {
-        const outcome = await fetchFeed(
-          { url: feed.url, etag: feed.etag, lastModified: feed.last_modified },
-          userAgent,
-          now,
-        )
+        const outcome = await fetchFeed(fetchTargetOf(feed), userAgent, now)
         try {
           await serialized(() => saveOutcome(db, feed, outcome, now()))
           count(outcome.kind)

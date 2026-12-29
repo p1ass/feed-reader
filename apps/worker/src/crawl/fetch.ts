@@ -1,17 +1,27 @@
+import type { FeedSource } from '@feed-reader/shared/subscriptions'
 import { readCapped } from '../response.ts'
 import {
   type FetchOutcome,
   type FetchTarget,
   parseRetryAfter,
 } from './model.ts'
-import { type ParsedFeed, parseFeed } from './parse.ts'
+import { parsePage } from './page.ts'
+import { type ParsedFeed, type ParseResult, parseFeed } from './parse.ts'
 
 const TIMEOUT_MS = 20_000
+
+const PARSERS: Record<FeedSource, (text: string, url: string) => ParseResult> =
+  { feed: parseFeed, page: parsePage }
 
 const FEED_ACCEPT =
   'application/rss+xml, application/atom+xml, application/rdf+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1'
 const PAGE_ACCEPT =
   'text/html, application/xhtml+xml, application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.1'
+
+const ACCEPTS: Record<FeedSource, string> = {
+  feed: FEED_ACCEPT,
+  page: PAGE_ACCEPT,
+}
 
 const MAX_BODY_BYTES = 10 * 1024 * 1024
 const MAX_REDIRECTS = 5
@@ -86,7 +96,7 @@ export async function fetchFeed(
   userAgent: string,
   now: () => number,
 ): Promise<FetchOutcome> {
-  const headers = new Headers({ Accept: FEED_ACCEPT })
+  const headers = new Headers({ Accept: ACCEPTS[target.source] })
   if (target.etag) headers.set('If-None-Match', target.etag)
   if (target.lastModified) headers.set('If-Modified-Since', target.lastModified)
   const result = await crawl(new URL(target.url), headers, userAgent)
@@ -106,7 +116,10 @@ export async function fetchFeed(
       retryAfterSec: parseRetryAfter(res.headers.get('Retry-After'), now()),
     }
   }
-  const parsed = parseFeed(decodeBody(body, res.headers.get('Content-Type')))
+  const parsed = PARSERS[target.source](
+    decodeBody(body, res.headers.get('Content-Type')),
+    result.url,
+  )
   if (!parsed.ok) return { kind: 'parse-error', message: parsed.message }
   const base = result.url
   const feed = {

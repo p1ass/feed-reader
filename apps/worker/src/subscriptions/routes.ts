@@ -14,7 +14,7 @@ import {
 } from '@feed-reader/shared/subscriptions'
 import { Hono } from 'hono'
 import { fetchFeed, recordFirstFetch } from '../crawl/service.ts'
-import { markCounts } from '../entry-states/service.ts'
+import { markCounts, markViewRead } from '../entry-states/service.ts'
 import { idParam, jsonBody, parseOr400 } from '../request.ts'
 import {
   deleteFeed,
@@ -29,9 +29,40 @@ import {
   reorderFolders,
   subscribedIds,
 } from './d1.ts'
-import { discover, type Found, failureOf, parseHttpUrl } from './discover.ts'
+import {
+  discover,
+  type Found,
+  failureOf,
+  parseHttpUrl,
+  type RawDiscovery,
+} from './discover.ts'
 
 type Env = { Bindings: { DB: D1Database; USER_AGENT: string } }
+
+async function annotated(
+  db: D1Database,
+  raw: RawDiscovery,
+): Promise<Discovery> {
+  const annotate = async (found: Found) => {
+    const ids = await subscribedIds(db, [found.url])
+    return { ...found, subscribed: ids.get(found.url) ?? null }
+  }
+  switch (raw.kind) {
+    case 'feed':
+      return { kind: 'feed', feed: await annotate(raw.feed) }
+    case 'candidates':
+      return {
+        kind: 'candidates',
+        candidates: await Promise.all(raw.candidates.map(annotate)),
+      }
+    case 'page':
+      return { ...raw, page: await annotate(raw.page) }
+    case 'invalid-url':
+    case 'fetch-error':
+    case 'not-found':
+      return raw
+  }
+}
 
 export function subscriptionRoutes(now: () => number) {
   const app = new Hono<Env>()
@@ -47,27 +78,7 @@ export function subscriptionRoutes(now: () => number) {
     const req = parseOr400(c, DiscoverRequest, await jsonBody(c))
     if (req instanceof Response) return req
     const raw = await discover(req.url, c.env.USER_AGENT, now)
-    const found: Found[] =
-      raw.kind === 'feed'
-        ? [raw.feed]
-        : raw.kind === 'candidates'
-          ? raw.candidates
-          : []
-    const ids = await subscribedIds(
-      c.env.DB,
-      found.map(f => f.url),
-    )
-    const annotate = (f: Found) => ({
-      ...f,
-      subscribed: ids.get(f.url) ?? null,
-    })
-    const discovery: Discovery =
-      raw.kind === 'feed'
-        ? { kind: 'feed', feed: annotate(raw.feed) }
-        : raw.kind === 'candidates'
-          ? { kind: 'candidates', candidates: raw.candidates.map(annotate) }
-          : raw
-    return c.json(discovery)
+    return c.json(await annotated(c.env.DB, raw))
   })
 
   app.post('/feeds', async c => {
@@ -94,7 +105,7 @@ export function subscriptionRoutes(now: () => number) {
     }
 
     const outcome = await fetchFeed(
-      { url: url.href, etag: null, lastModified: null },
+      { url: url.href, source: req.source, etag: null, lastModified: null },
       c.env.USER_AGENT,
       now,
     )
@@ -104,6 +115,7 @@ export function subscriptionRoutes(now: () => number) {
       db,
       {
         url: url.href,
+        source: req.source,
         title: outcome.feed.title?.trim() || url.hostname,
         siteUrl: outcome.feed.siteUrl,
         folder: req.folder,
@@ -116,6 +128,9 @@ export function subscriptionRoutes(now: () => number) {
       return raced
     }
     await recordFirstFetch(db, id, outcome, now())
+    if (req.source === 'page') {
+      await markViewRead(db, { kind: 'feed', id }, now(), now())
+    }
     return reply({ kind: 'subscribed', feed_id: id }, 201)
   })
 
