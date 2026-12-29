@@ -1,13 +1,26 @@
-import type { DiscoveryFailure } from '@feed-reader/shared/subscriptions'
-import type { FetchOutcome } from '../crawl/model.ts'
-import { fetchFeed, fetchPage, type PageOutcome } from '../crawl/service.ts'
+import type {
+  Discovery,
+  DiscoveryFailure,
+  FeedSource,
+} from '@feed-reader/shared/subscriptions'
+import type { Crawler, FetchOutcome, ParsedFeed } from '../crawl/model.ts'
+import {
+  fetchFeed,
+  fetchPage,
+  type PageOutcome,
+  parsePage,
+  renderPage,
+} from '../crawl/service.ts'
 import { resolveHref, tagAttributes } from '../html.ts'
 
 export type Found = { url: string; title: string | null }
 
+type PageEntry = Extract<Discovery, { kind: 'page' }>['entries'][number]
+
 export type RawDiscovery =
   | { kind: 'feed'; feed: Found }
   | { kind: 'candidates'; candidates: Found[] }
+  | { kind: 'page'; page: Found; source: FeedSource; entries: PageEntry[] }
   | DiscoveryFailure
 
 const CONVENTIONAL_PATHS = [
@@ -37,12 +50,12 @@ export function parseHttpUrl(input: string): URL | DiscoveryFailure {
 
 export async function discover(
   input: string,
-  userAgent: string,
+  crawler: Crawler,
   now: () => number,
 ): Promise<RawDiscovery> {
   const url = parseHttpUrl(input)
   if (!(url instanceof URL)) return url
-  const page = await fetchPage(url, userAgent)
+  const page = await fetchPage(url, crawler)
   switch (page.kind) {
     case 'network-error':
     case 'http-error':
@@ -50,7 +63,7 @@ export async function discover(
     case 'feed':
       return { kind: 'feed', feed: { url: page.url, title: page.feed.title } }
     case 'html':
-      return discoverFromHtml(url, page.html, page.url, userAgent, now)
+      return discoverFromHtml(url, page.html, page.url, crawler, now)
   }
 }
 
@@ -58,7 +71,7 @@ async function discoverFromHtml(
   url: URL,
   html: string,
   pageUrl: string,
-  userAgent: string,
+  crawler: Crawler,
   now: () => number,
 ): Promise<RawDiscovery> {
   const links = alternateLinks(html, pageUrl)
@@ -66,8 +79,8 @@ async function discoverFromHtml(
   if (links.length > 1) return { kind: 'candidates', candidates: links }
   if (only) {
     const outcome = await fetchFeed(
-      { url: only.url, etag: null, lastModified: null },
-      userAgent,
+      { url: only.url, source: 'feed', etag: null, lastModified: null },
+      crawler,
       now,
     )
     return outcome.kind === 'ok'
@@ -77,18 +90,47 @@ async function discoverFromHtml(
         }
       : failureOf(only.url, outcome)
   }
+  let emptyFeed: Found | null = null
   for (const path of CONVENTIONAL_PATHS) {
     const probe = new URL(path, url.origin).href
     const outcome = await fetchFeed(
-      { url: probe, etag: null, lastModified: null },
-      userAgent,
+      { url: probe, source: 'feed', etag: null, lastModified: null },
+      crawler,
       now,
     )
-    if (outcome.kind === 'ok') {
-      return { kind: 'feed', feed: { url: probe, title: outcome.feed.title } }
-    }
+    if (outcome.kind !== 'ok') continue
+    const feed = { url: probe, title: outcome.feed.title }
+    if (outcome.feed.entries.length > 0) return { kind: 'feed', feed }
+    emptyFeed ??= feed
   }
-  return { kind: 'not-found', url: url.href }
+  const page = await pageOf(html, pageUrl, crawler)
+  if (!page) {
+    return emptyFeed
+      ? { kind: 'feed', feed: emptyFeed }
+      : { kind: 'not-found', url: url.href }
+  }
+  return {
+    kind: 'page',
+    page: { url: pageUrl, title: page.feed.title },
+    source: page.source,
+    entries: page.feed.entries.map(entry => ({
+      title: entry.title ?? entry.guid,
+      published_at: entry.publishedAt,
+    })),
+  }
+}
+
+async function pageOf(
+  html: string,
+  pageUrl: string,
+  crawler: Crawler,
+): Promise<{ source: FeedSource; feed: ParsedFeed } | null> {
+  const parsed = parsePage(html, pageUrl)
+  if (parsed.ok) return { source: 'page', feed: parsed.feed }
+  const rendered = await renderPage(pageUrl, crawler)
+  return rendered.kind === 'ok'
+    ? { source: 'rendered-page', feed: rendered.feed }
+    : null
 }
 
 function pageFailure(

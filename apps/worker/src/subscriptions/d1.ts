@@ -2,6 +2,7 @@ import {
   FeedId,
   FeedNode,
   FeedSettings,
+  type FeedSource,
   Folder,
   type FolderChoice,
   FolderId,
@@ -71,6 +72,7 @@ export async function insertFeed(
   db: D1Database,
   feed: {
     url: string
+    source: FeedSource
     title: string
     siteUrl: string | null
     folder: FolderChoice
@@ -82,10 +84,17 @@ export async function insertFeed(
     ...createFolder(db, target),
     db
       .prepare(
-        `INSERT INTO feeds (folder_id, url, title, site_url, created_at) VALUES (${target.sql}, ?, ?, ?, ?)
+        `INSERT INTO feeds (folder_id, url, source, title, site_url, created_at) VALUES (${target.sql}, ?, ?, ?, ?, ?)
         ON CONFLICT (url) DO NOTHING RETURNING id`,
       )
-      .bind(...target.params, feed.url, feed.title, feed.siteUrl, now),
+      .bind(
+        ...target.params,
+        feed.url,
+        feed.source,
+        feed.title,
+        feed.siteUrl,
+        now,
+      ),
   ])
   const row = results.at(-1)?.results[0]
   return row ? z.object({ id: FeedId }).parse(row).id : null

@@ -2,7 +2,6 @@ import type {
   Discovery,
   FeedCandidate,
   FeedId,
-  FolderChoice,
   SubscribeResult,
 } from '@feed-reader/shared/subscriptions'
 import type { View } from '@feed-reader/shared/views'
@@ -16,12 +15,16 @@ import { FolderPicker } from './FolderPicker.tsx'
 import { type FolderDraft, failureMessage, toChoice } from './model.ts'
 import { treeQuery } from './queries.ts'
 
+const PREVIEWED_ENTRIES = 5
+
 const goTo = (route: Route, view: View) => navigate(viewRoute(route, view))
 
 function initialPick(discovery: Discovery): string | undefined {
   switch (discovery.kind) {
     case 'feed':
       return discovery.feed.url
+    case 'page':
+      return discovery.page.url
     case 'candidates':
       return (
         discovery.candidates.find(c => c.subscribed === null) ??
@@ -31,6 +34,22 @@ function initialPick(discovery: Discovery): string | undefined {
     case 'fetch-error':
     case 'not-found':
       return undefined
+  }
+}
+
+function candidatesOf(discovery: Discovery | undefined): FeedCandidate[] {
+  switch (discovery?.kind) {
+    case 'feed':
+      return [discovery.feed]
+    case 'page':
+      return [discovery.page]
+    case 'candidates':
+      return discovery.candidates
+    case 'invalid-url':
+    case 'fetch-error':
+    case 'not-found':
+    case undefined:
+      return []
   }
 }
 
@@ -54,8 +73,7 @@ function SubscribeDialog({
     onSuccess: d => setPicked(initialPick(d)),
   })
   const subscribe = useMutation({
-    mutationFn: ({ url, folder }: { url: string; folder: FolderChoice }) =>
-      api.subscribe(url, folder),
+    mutationFn: api.subscribe,
     onSuccess: async result => {
       if (result.kind !== 'subscribed') return
       await client.invalidateQueries({ queryKey: treeQuery.queryKey })
@@ -64,13 +82,7 @@ function SubscribeDialog({
     },
   })
   const discovery = discover.data
-  const candidates: FeedCandidate[] =
-    discovery?.kind === 'feed'
-      ? [discovery.feed]
-      : discovery?.kind === 'candidates'
-        ? discovery.candidates
-        : []
-  const chosen = candidates.find(c => c.url === picked)
+  const chosen = candidatesOf(discovery).find(c => c.url === picked)
   const choice = toChoice(folder)
 
   const discoverFeeds = () => {
@@ -129,7 +141,12 @@ function SubscribeDialog({
             className="tool primary"
             disabled={choice === null || subscribe.isPending}
             onClick={() =>
-              choice && subscribe.mutate({ url: chosen.url, folder: choice })
+              choice &&
+              subscribe.mutate({
+                url: chosen.url,
+                source: discovery?.kind === 'page' ? discovery.source : 'feed',
+                folder: choice,
+              })
             }
           >
             {subscribe.isPending ? '購読しています…' : '購読する'}
@@ -173,6 +190,23 @@ function DiscoveryView({
         <div className="candidate" data-single>
           <CandidateLabel candidate={discovery.feed} onOpen={onOpen} />
         </div>
+      )
+    case 'page':
+      return (
+        <>
+          <p className="modal-hint">
+            フィードはありませんが、ページから記事を {discovery.entries.length}{' '}
+            件検出しました。新しい記事が載ると届きます。
+          </p>
+          <div className="candidate" data-single>
+            <CandidateLabel candidate={discovery.page} onOpen={onOpen} />
+          </div>
+          <ul className="page-entries" aria-label="検出した記事">
+            {discovery.entries.slice(0, PREVIEWED_ENTRIES).map(entry => (
+              <li key={entry.title}>{entry.title}</li>
+            ))}
+          </ul>
+        </>
       )
     case 'candidates':
       return (

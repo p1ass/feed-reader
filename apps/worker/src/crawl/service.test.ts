@@ -15,6 +15,7 @@ describe('取得結果の保存 saveOutcome', () => {
       DueFeed.parse({
         id: 1,
         url: 'https://a.example/feed',
+        source: 'feed',
         etag: '"v1"',
         last_modified: null,
         interval_sec: 3600,
@@ -45,6 +46,7 @@ describe('取得結果の保存 saveOutcome', () => {
       DueFeed.parse({
         id: 1,
         url: 'https://a.example/feed',
+        source: 'feed',
         etag: null,
         last_modified: null,
         interval_sec: 3600,

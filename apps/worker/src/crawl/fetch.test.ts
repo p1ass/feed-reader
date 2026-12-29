@@ -49,8 +49,18 @@ describe('フィードの取得 fetchFeed', () => {
     )
 
     const outcome = await fetchFeed(
-      { url: 'https://old.example/feed.xml', etag: null, lastModified: null },
-      'test/1.0',
+      {
+        url: 'https://old.example/feed.xml',
+        source: 'feed',
+        etag: null,
+        lastModified: null,
+      },
+      {
+        userAgent: 'test/1.0',
+        render: async () => {
+          throw new Error('描画は不要')
+        },
+      },
       () => 0,
     )
 
@@ -77,8 +87,18 @@ describe('フィードの取得 fetchFeed', () => {
     )
 
     const outcome = await fetchFeed(
-      { url: 'https://a.example/feed', etag: null, lastModified: null },
-      'test/1.0',
+      {
+        url: 'https://a.example/feed',
+        source: 'feed',
+        etag: null,
+        lastModified: null,
+      },
+      {
+        userAgent: 'test/1.0',
+        render: async () => {
+          throw new Error('描画は不要')
+        },
+      },
       () => 0,
     )
 
@@ -102,10 +122,16 @@ describe('フィードの取得 fetchFeed', () => {
     const outcome = await fetchFeed(
       {
         url: 'https://blog.example.com/feed.xml',
+        source: 'feed',
         etag: null,
         lastModified: null,
       },
-      'test/1.0',
+      {
+        userAgent: 'test/1.0',
+        render: async () => {
+          throw new Error('描画は不要')
+        },
+      },
       () => 0,
     )
 
@@ -118,6 +144,29 @@ describe('フィードの取得 fetchFeed', () => {
           { url: 'https://other.example/abs' },
         ],
       },
+    })
+  })
+
+  it('ブラウザを起動できなければ、接続の失敗とする', async () => {
+    const outcome = await fetchFeed(
+      {
+        url: 'https://asset.example/weekly/',
+        source: 'rendered-page',
+        etag: null,
+        lastModified: null,
+      },
+      {
+        userAgent: 'test/1.0',
+        render: async () => {
+          throw new Error('Unable to create new browser')
+        },
+      },
+      () => 0,
+    )
+
+    expect(outcome).toEqual({
+      kind: 'network-error',
+      message: 'Unable to create new browser',
     })
   })
 })

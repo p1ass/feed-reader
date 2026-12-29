@@ -25,7 +25,13 @@ function okWithPostsAt(publishedAt: (number | null)[]): FetchOutcome {
 describe('次の取得時刻の決定 schedule', () => {
   it('2 時間ごとに投稿するフィードはおよそ 2 時間ごとに取得する', () => {
     const next = schedule(
-      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      {
+        source: 'feed',
+        etag: null,
+        lastModified: null,
+        intervalSec: 3600,
+        errorCount: 0,
+      },
       okWithPostsAt([
         Date.UTC(2026, 10, 15, 10),
         Date.UTC(2026, 10, 15, 8),
@@ -44,6 +50,7 @@ describe('次の取得時刻の決定 schedule', () => {
   it('取得に成功すると新しい ETag と Last-Modified を保存してエラーをクリアする', () => {
     const next = schedule(
       {
+        source: 'feed',
         etag: '"old"',
         lastModified: 'Fri, 14 Nov 2026 00:00:00 GMT',
         intervalSec: 3600,
@@ -70,7 +77,13 @@ describe('次の取得時刻の決定 schedule', () => {
 
   it('連続して投稿するフィードでも 15 分より短い間隔では取得しない', () => {
     const next = schedule(
-      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      {
+        source: 'feed',
+        etag: null,
+        lastModified: null,
+        intervalSec: 3600,
+        errorCount: 0,
+      },
       okWithPostsAt([
         Date.UTC(2026, 10, 15, 11, 59),
         Date.UTC(2026, 10, 15, 11, 58),
@@ -84,7 +97,13 @@ describe('次の取得時刻の決定 schedule', () => {
 
   it('更新が停止したフィードでも 6 時間に 1 回は取得する', () => {
     const next = schedule(
-      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      {
+        source: 'feed',
+        etag: null,
+        lastModified: null,
+        intervalSec: 3600,
+        errorCount: 0,
+      },
       okWithPostsAt([Date.UTC(2026, 0, 19, 12)]),
       Date.UTC(2026, 10, 15, 12),
     )
@@ -94,7 +113,13 @@ describe('次の取得時刻の決定 schedule', () => {
 
   it('過去の公開日時を持つ記事がなければ前回の間隔を保持する', () => {
     const next = schedule(
-      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      {
+        source: 'feed',
+        etag: null,
+        lastModified: null,
+        intervalSec: 3600,
+        errorCount: 0,
+      },
       okWithPostsAt([null, Date.UTC(2026, 10, 16, 12)]),
       Date.UTC(2026, 10, 15, 12),
     )
@@ -105,6 +130,7 @@ describe('次の取得時刻の決定 schedule', () => {
   it('304 なら ETag と Last-Modified と間隔を保持し、エラーをクリアする', () => {
     const next = schedule(
       {
+        source: 'feed',
         etag: '"old"',
         lastModified: 'Fri, 14 Nov 2026 00:00:00 GMT',
         intervalSec: 3600,
@@ -115,6 +141,7 @@ describe('次の取得時刻の決定 schedule', () => {
     )
 
     expect(next).toEqual({
+      source: 'feed',
       etag: '"old"',
       lastModified: 'Fri, 14 Nov 2026 00:00:00 GMT',
       intervalSec: 3600,
@@ -134,7 +161,13 @@ describe('次の取得時刻の決定 schedule', () => {
     ['9 回目のエラーでも 24 時間後に', 8, Date.UTC(2026, 10, 16, 12)],
   ])('%s再取得する', (_, errorCount, nextFetchAt) => {
     const next = schedule(
-      { etag: null, lastModified: null, intervalSec: 3600, errorCount },
+      {
+        source: 'feed',
+        etag: null,
+        lastModified: null,
+        intervalSec: 3600,
+        errorCount,
+      },
       { kind: 'network-error', message: 'timeout' },
       Date.UTC(2026, 10, 15, 12),
     )
@@ -144,7 +177,13 @@ describe('次の取得時刻の決定 schedule', () => {
 
   it('取得に失敗するとエラーを記録し、ETag は保持する', () => {
     const next = schedule(
-      { etag: '"old"', lastModified: null, intervalSec: 3600, errorCount: 2 },
+      {
+        source: 'feed',
+        etag: '"old"',
+        lastModified: null,
+        intervalSec: 3600,
+        errorCount: 2,
+      },
       { kind: 'network-error', message: 'timeout' },
       Date.UTC(2026, 10, 15, 12),
     )
@@ -159,7 +198,13 @@ describe('次の取得時刻の決定 schedule', () => {
 
   it('HTTP エラーで失敗するとステータスコードをエラーとして記録する', () => {
     const next = schedule(
-      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      {
+        source: 'feed',
+        etag: null,
+        lastModified: null,
+        intervalSec: 3600,
+        errorCount: 0,
+      },
       { kind: 'http-error', status: 429, retryAfterSec: null },
       Date.UTC(2026, 10, 15, 12),
     )
@@ -173,7 +218,13 @@ describe('次の取得時刻の決定 schedule', () => {
 
   it('Retry-After がバックオフより長ければ Retry-After の時間だけ待機する', () => {
     const next = schedule(
-      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      {
+        source: 'feed',
+        etag: null,
+        lastModified: null,
+        intervalSec: 3600,
+        errorCount: 0,
+      },
       { kind: 'http-error', status: 429, retryAfterSec: 7200 },
       Date.UTC(2026, 10, 15, 12),
     )
@@ -183,12 +234,49 @@ describe('次の取得時刻の決定 schedule', () => {
 
   it('Retry-After がバックオフより短ければバックオフの時間だけ待機する', () => {
     const next = schedule(
-      { etag: null, lastModified: null, intervalSec: 3600, errorCount: 0 },
+      {
+        source: 'feed',
+        etag: null,
+        lastModified: null,
+        intervalSec: 3600,
+        errorCount: 0,
+      },
       { kind: 'http-error', status: 503, retryAfterSec: 10 },
       Date.UTC(2026, 10, 15, 12),
     )
 
     expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 12, 15))
+  })
+  it('ブラウザで描画するページは、頻繁に更新されていても 6 時間に 1 回だけ取得する', () => {
+    const next = schedule(
+      {
+        source: 'rendered-page',
+        etag: null,
+        lastModified: null,
+        intervalSec: 3600,
+        errorCount: 0,
+      },
+      okWithPostsAt([Date.UTC(2026, 10, 15, 11), Date.UTC(2026, 10, 15, 10)]),
+      Date.UTC(2026, 10, 15, 12),
+    )
+
+    expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 18))
+  })
+
+  it('ブラウザで描画するページは、失敗した直後も 6 時間後まで再取得しない', () => {
+    const next = schedule(
+      {
+        source: 'rendered-page',
+        etag: null,
+        lastModified: null,
+        intervalSec: 21600,
+        errorCount: 0,
+      },
+      { kind: 'network-error', message: 'timeout' },
+      Date.UTC(2026, 10, 15, 12),
+    )
+
+    expect(next.nextFetchAt).toBe(Date.UTC(2026, 10, 15, 18))
   })
 })
 
