@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./browser-headers": "./src/browser-headers.ts",
     "./canonical-url": "./src/canonical-url.ts",
     "./crawl": "./src/crawl.ts",
     "./embeddings": "./src/embeddings.ts",

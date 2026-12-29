@@ -1,3 +1,4 @@
+import { browserHeaders } from '@feed-reader/shared/browser-headers'
 import type { FeedSource } from '@feed-reader/shared/subscriptions'
 import { readCapped } from '../response.ts'
 import {
@@ -40,10 +41,14 @@ type CrawlResult =
 
 async function crawl(
   url: URL,
-  headers: Headers,
+  accept: string,
   userAgent: string,
+  extraHeaders: Record<string, string> = {},
 ): Promise<CrawlResult> {
-  headers.set('User-Agent', userAgent)
+  const headers = new Headers({
+    ...browserHeaders(userAgent, accept),
+    ...extraHeaders,
+  })
   let current = url
   let permanent = true
   for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
@@ -96,10 +101,16 @@ export async function fetchFeed(
   userAgent: string,
   now: () => number,
 ): Promise<FetchOutcome> {
-  const headers = new Headers({ Accept: ACCEPTS[target.source] })
-  if (target.etag) headers.set('If-None-Match', target.etag)
-  if (target.lastModified) headers.set('If-Modified-Since', target.lastModified)
-  const result = await crawl(new URL(target.url), headers, userAgent)
+  const conditional: Record<string, string> = {}
+  if (target.etag) conditional['If-None-Match'] = target.etag
+  if (target.lastModified)
+    conditional['If-Modified-Since'] = target.lastModified
+  const result = await crawl(
+    new URL(target.url),
+    ACCEPTS[target.source],
+    userAgent,
+    conditional,
+  )
   if (result.kind !== 'response') return result
   const { res, body } = result
 
@@ -143,11 +154,7 @@ export async function fetchPage(
   url: URL,
   userAgent: string,
 ): Promise<PageOutcome> {
-  const result = await crawl(
-    url,
-    new Headers({ Accept: PAGE_ACCEPT }),
-    userAgent,
-  )
+  const result = await crawl(url, PAGE_ACCEPT, userAgent)
   if (result.kind !== 'response') return result
   const { res, body } = result
   if (!res.ok) return { kind: 'http-error', status: res.status }

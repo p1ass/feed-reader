@@ -1,3 +1,4 @@
+import { browserHeaders } from '@feed-reader/shared/browser-headers'
 import { readCapped } from '../response.ts'
 import { type Icon, iconCandidates } from './model.ts'
 
@@ -12,7 +13,7 @@ export async function resolveIcon(
 ): Promise<Icon | null> {
   const get = (url: string, accept: string) =>
     fetcher(url, {
-      headers: { 'User-Agent': userAgent, Accept: accept },
+      headers: browserHeaders(userAgent, accept),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   let candidates: string[]
