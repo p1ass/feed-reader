@@ -9,12 +9,10 @@ import {
   moveFeedUrl,
   saveSchedule,
 } from './d1.ts'
-import { type Crawler, fetchFeed } from './fetch.ts'
+import { fetchFeed } from './fetch.ts'
 import { deliveryOf, type FetchOutcome, schedule } from './model.ts'
 
 export {
-  type Crawler,
-  createCrawler,
   fetchFeed,
   fetchPage,
   type PageOutcome,
@@ -72,7 +70,7 @@ export async function recordFirstFetch(
 
 export async function refetchFeed(
   db: D1Database,
-  crawler: Crawler,
+  userAgent: string,
   id: FeedId,
   now: () => number,
 ): Promise<FeedHealth | null> {
@@ -80,7 +78,7 @@ export async function refetchFeed(
   if (!feed) return null
   const outcome = await fetchFeed(
     { url: feed.url, etag: feed.etag, lastModified: feed.last_modified },
-    crawler,
+    userAgent,
     now,
   )
   await saveOutcome(db, feed, outcome, now())
@@ -93,7 +91,7 @@ function groupByHost(feeds: DueFeed[]) {
 
 export async function crawlDueFeeds(
   db: D1Database,
-  crawler: Crawler,
+  userAgent: string,
   now: () => number,
 ): Promise<CrawlSummary> {
   const feeds = await dueFeeds(db, now(), CRAWL_BATCH_LIMIT)
@@ -112,7 +110,7 @@ export async function crawlDueFeeds(
       for (const feed of hostFeeds) {
         const outcome = await fetchFeed(
           { url: feed.url, etag: feed.etag, lastModified: feed.last_modified },
-          crawler,
+          userAgent,
           now,
         )
         try {

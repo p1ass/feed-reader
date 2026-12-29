@@ -21,7 +21,6 @@
 | 概念 | 英語 | 画面の語 | 意味 | パッケージ |
 | --- | --- | --- | --- | --- |
 | 巡回 | `crawl` | 巡回 | 取得時刻を過ぎたフィードを取得して記事を保存する cron の段階 | worker `crawl` |
-| クローラー | `Crawler` | | User-Agent を持つ取得の主体 | worker `crawl` |
 | 取得の結果 | `FetchOutcome` | | 1 回の取得の結果。成功、変更なし、各種の失敗の判別可能なユニオン型 | worker `crawl` |
 | 取得の状態 | `FetchStatus` | | 最後の取得の結果の種類。`feeds.last_fetch_status` | shared `crawl` |
 | 巡回の予定 | `FetchSchedule` | | 次回の取得時刻、間隔、失敗回数 | worker `crawl` |

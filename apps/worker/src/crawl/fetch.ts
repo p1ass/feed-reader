@@ -6,15 +6,7 @@ import {
 } from './model.ts'
 import { type ParsedFeed, parseFeed } from './parse.ts'
 
-export type Crawler = {
-  userAgent: string
-}
-
 const TIMEOUT_MS = 20_000
-
-export function createCrawler(userAgent: string): Crawler {
-  return { userAgent }
-}
 
 const FEED_ACCEPT =
   'application/rss+xml, application/atom+xml, application/rdf+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1'
@@ -39,9 +31,9 @@ type CrawlResult =
 async function crawl(
   url: URL,
   headers: Headers,
-  crawler: Crawler,
+  userAgent: string,
 ): Promise<CrawlResult> {
-  headers.set('User-Agent', crawler.userAgent)
+  headers.set('User-Agent', userAgent)
   let current = url
   let permanent = true
   for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
@@ -91,13 +83,13 @@ async function crawl(
 
 export async function fetchFeed(
   target: FetchTarget,
-  crawler: Crawler,
+  userAgent: string,
   now: () => number,
 ): Promise<FetchOutcome> {
   const headers = new Headers({ Accept: FEED_ACCEPT })
   if (target.etag) headers.set('If-None-Match', target.etag)
   if (target.lastModified) headers.set('If-Modified-Since', target.lastModified)
-  const result = await crawl(new URL(target.url), headers, crawler)
+  const result = await crawl(new URL(target.url), headers, userAgent)
   if (result.kind !== 'response') return result
   const { res, body } = result
 
@@ -136,9 +128,13 @@ export type PageOutcome =
 
 export async function fetchPage(
   url: URL,
-  crawler: Crawler,
+  userAgent: string,
 ): Promise<PageOutcome> {
-  const result = await crawl(url, new Headers({ Accept: PAGE_ACCEPT }), crawler)
+  const result = await crawl(
+    url,
+    new Headers({ Accept: PAGE_ACCEPT }),
+    userAgent,
+  )
   if (result.kind !== 'response') return result
   const { res, body } = result
   if (!res.ok) return { kind: 'http-error', status: res.status }

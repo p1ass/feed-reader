@@ -50,7 +50,7 @@ describe('フィードの取得 fetchFeed', () => {
 
     const outcome = await fetchFeed(
       { url: 'https://old.example/feed.xml', etag: null, lastModified: null },
-      { userAgent: 'test/1.0' },
+      'test/1.0',
       () => 0,
     )
 
@@ -78,7 +78,7 @@ describe('フィードの取得 fetchFeed', () => {
 
     const outcome = await fetchFeed(
       { url: 'https://a.example/feed', etag: null, lastModified: null },
-      { userAgent: 'test/1.0' },
+      'test/1.0',
       () => 0,
     )
 
@@ -105,7 +105,7 @@ describe('フィードの取得 fetchFeed', () => {
         etag: null,
         lastModified: null,
       },
-      { userAgent: 'test/1.0' },
+      'test/1.0',
       () => 0,
     )
 
