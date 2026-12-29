@@ -27,7 +27,7 @@ enabled = true
 [vars]
 ACCESS_TEAM_DOMAIN = "https://p1ass.cloudflareaccess.com"
 ACCESS_AUD = "fa0f1db2613309c376a32aa320ccc1e61586ca4c3825a7ebfd3d222ab054b31c"
-USER_AGENT = "p1ass-feed-reader/0.1 (personal feed reader; +https://blog.p1ass.com)"
+USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
 
 [[d1_databases]]
 binding = "DB"
