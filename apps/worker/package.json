@@ -8,6 +8,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@cloudflare/puppeteer": "^3.0.0",
     "@feed-reader/shared": "workspace:*",
     "fast-xml-parser": "^5.12.1",
     "hono": "^4.13.26",

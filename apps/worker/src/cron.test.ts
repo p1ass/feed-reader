@@ -19,7 +19,16 @@ describe('cron の実行 runCron', () => {
       INSERT INTO entries (id, feed_id, guid, content_html, preview_version, created_at) VALUES (1, 1, 'g1', '<p>本文の冒頭</p>', 0, 0);
     `)
 
-    await runCron(d1(sqlite), 'test/1.0', () => 5000)
+    await runCron(
+      d1(sqlite),
+      {
+        userAgent: 'test/1.0',
+        render: async () => {
+          throw new Error('描画は不要')
+        },
+      },
+      () => 5000,
+    )
 
     expect(
       sqlite.prepare('SELECT excerpt FROM entries WHERE id = 1').get(),
@@ -38,7 +47,16 @@ describe('cron の実行 runCron', () => {
       "INSERT INTO app_state (key, value) VALUES ('last_cron_at', 1000), ('last_cron_error', 'poll: Invalid URL')",
     )
 
-    await runCron(d1(sqlite), 'test/1.0', () => 5000)
+    await runCron(
+      d1(sqlite),
+      {
+        userAgent: 'test/1.0',
+        render: async () => {
+          throw new Error('描画は不要')
+        },
+      },
+      () => 5000,
+    )
 
     expect(
       sqlite.prepare('SELECT key, value FROM app_state ORDER BY key').all(),

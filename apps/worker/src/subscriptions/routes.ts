@@ -13,7 +13,12 @@ import {
   type UnsubscribeResult,
 } from '@feed-reader/shared/subscriptions'
 import { Hono } from 'hono'
-import { fetchFeed, recordFirstFetch } from '../crawl/service.ts'
+import {
+  type Crawler,
+  type CrawlerEnv,
+  fetchFeed,
+  recordFirstFetch,
+} from '../crawl/service.ts'
 import { markCounts, markViewRead } from '../entry-states/service.ts'
 import { idParam, jsonBody, parseOr400 } from '../request.ts'
 import {
@@ -37,7 +42,7 @@ import {
   type RawDiscovery,
 } from './discover.ts'
 
-type Env = { Bindings: { DB: D1Database; USER_AGENT: string } }
+type Env = { Bindings: CrawlerEnv & { DB: D1Database } }
 
 async function annotated(
   db: D1Database,
@@ -64,7 +69,10 @@ async function annotated(
   }
 }
 
-export function subscriptionRoutes(now: () => number) {
+export function subscriptionRoutes(
+  crawlerFor: (env: CrawlerEnv) => Crawler,
+  now: () => number,
+) {
   const app = new Hono<Env>()
 
   app.get('/tree', async c => {
@@ -77,7 +85,7 @@ export function subscriptionRoutes(now: () => number) {
   app.post('/subscriptions/discover', async c => {
     const req = parseOr400(c, DiscoverRequest, await jsonBody(c))
     if (req instanceof Response) return req
-    const raw = await discover(req.url, c.env.USER_AGENT, now)
+    const raw = await discover(req.url, crawlerFor(c.env), now)
     return c.json(await annotated(c.env.DB, raw))
   })
 
@@ -106,7 +114,7 @@ export function subscriptionRoutes(now: () => number) {
 
     const outcome = await fetchFeed(
       { url: url.href, source: req.source, etag: null, lastModified: null },
-      c.env.USER_AGENT,
+      crawlerFor(c.env),
       now,
     )
     if (outcome.kind !== 'ok') return reply(failureOf(url.href, outcome), 422)
@@ -128,7 +136,7 @@ export function subscriptionRoutes(now: () => number) {
       return raced
     }
     await recordFirstFetch(db, id, outcome, now())
-    if (req.source === 'page') {
+    if (req.source !== 'feed') {
       await markViewRead(db, { kind: 'feed', id }, now(), now())
     }
     return reply({ kind: 'subscribed', feed_id: id }, 201)

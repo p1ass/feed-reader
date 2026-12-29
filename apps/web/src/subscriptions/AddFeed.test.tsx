@@ -24,6 +24,7 @@ describe('フィードのないページの購読', () => {
             title: '米国の調査',
             subscribed: null,
           },
+          source: 'rendered-page',
           entries: [
             { title: '2027年の米国経済見通し', published_at: 1798070400000 },
             { title: '金融政策モニターの解説', published_at: null },
@@ -63,7 +64,7 @@ describe('フィードのないページの購読', () => {
     expect(subscribed).toEqual([
       {
         url: 'https://research.example/usa/',
-        source: 'page',
+        source: 'rendered-page',
         folder: { kind: 'none' },
       },
     ])

@@ -51,7 +51,7 @@ export const FolderChoice = z.discriminatedUnion('kind', [
 ])
 export type FolderChoice = z.infer<typeof FolderChoice>
 
-export const FeedSource = z.enum(['feed', 'page'])
+export const FeedSource = z.enum(['feed', 'page', 'rendered-page'])
 export type FeedSource = z.infer<typeof FeedSource>
 
 export const FeedCandidate = z.object({
@@ -83,6 +83,7 @@ export const Discovery = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('page'),
     page: FeedCandidate,
+    source: FeedSource,
     entries: z.array(
       z.object({ title: z.string(), published_at: z.nullable(z.int()) }),
     ),

@@ -1,6 +1,7 @@
 import type { FeedHealth } from '@feed-reader/shared/crawl'
 import type { FeedId } from '@feed-reader/shared/subscriptions'
 import { entryUpsert } from '../entries/service.ts'
+import { createRenderer, type RenderPage } from './browser.ts'
 import {
   type DueFeed,
   dueFeeds,
@@ -11,6 +12,7 @@ import {
 } from './d1.ts'
 import { fetchFeed } from './fetch.ts'
 import {
+  type Crawler,
   deliveryOf,
   type FetchOutcome,
   type FetchTarget,
@@ -21,8 +23,22 @@ export {
   fetchFeed,
   fetchPage,
   type PageOutcome,
+  renderPage,
 } from './fetch.ts'
 export { parsePage } from './page.ts'
+
+export type { Crawler }
+
+export type CrawlerEnv = { USER_AGENT: string; BROWSER: Fetcher }
+
+export function createCrawler(env: CrawlerEnv, render?: RenderPage): Crawler {
+  return {
+    userAgent: env.USER_AGENT,
+    render: render ?? createRenderer(env.BROWSER),
+  }
+}
+
+export type { RenderPage }
 
 export const CRAWL_BATCH_LIMIT = 50
 
@@ -38,6 +54,7 @@ export async function saveOutcome(
 ) {
   const next = schedule(
     {
+      source: feed.source,
       etag: feed.etag,
       lastModified: feed.last_modified,
       intervalSec: feed.interval_sec,
@@ -76,13 +93,13 @@ export async function recordFirstFetch(
 
 export async function refetchFeed(
   db: D1Database,
-  userAgent: string,
+  crawler: Crawler,
   id: FeedId,
   now: () => number,
 ): Promise<FeedHealth | null> {
   const feed = await feedToFetch(db, id)
   if (!feed) return null
-  const outcome = await fetchFeed(fetchTargetOf(feed), userAgent, now)
+  const outcome = await fetchFeed(fetchTargetOf(feed), crawler, now)
   await saveOutcome(db, feed, outcome, now())
   return feedHealthOf(db, id)
 }
@@ -102,7 +119,7 @@ function groupByHost(feeds: DueFeed[]) {
 
 export async function crawlDueFeeds(
   db: D1Database,
-  userAgent: string,
+  crawler: Crawler,
   now: () => number,
 ): Promise<CrawlSummary> {
   const feeds = await dueFeeds(db, now(), CRAWL_BATCH_LIMIT)
@@ -119,7 +136,7 @@ export async function crawlDueFeeds(
   await Promise.all(
     [...groupByHost(feeds).values()].map(async hostFeeds => {
       for (const feed of hostFeeds) {
-        const outcome = await fetchFeed(fetchTargetOf(feed), userAgent, now)
+        const outcome = await fetchFeed(fetchTargetOf(feed), crawler, now)
         try {
           await serialized(() => saveOutcome(db, feed, outcome, now()))
           count(outcome.kind)

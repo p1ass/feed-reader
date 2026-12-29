@@ -1,13 +1,15 @@
 import type {
   Discovery,
   DiscoveryFailure,
+  FeedSource,
 } from '@feed-reader/shared/subscriptions'
-import type { FetchOutcome } from '../crawl/model.ts'
+import type { Crawler, FetchOutcome, ParsedFeed } from '../crawl/model.ts'
 import {
   fetchFeed,
   fetchPage,
   type PageOutcome,
   parsePage,
+  renderPage,
 } from '../crawl/service.ts'
 import { resolveHref, tagAttributes } from '../html.ts'
 
@@ -18,7 +20,7 @@ type PageEntry = Extract<Discovery, { kind: 'page' }>['entries'][number]
 export type RawDiscovery =
   | { kind: 'feed'; feed: Found }
   | { kind: 'candidates'; candidates: Found[] }
-  | { kind: 'page'; page: Found; entries: PageEntry[] }
+  | { kind: 'page'; page: Found; source: FeedSource; entries: PageEntry[] }
   | DiscoveryFailure
 
 const CONVENTIONAL_PATHS = [
@@ -48,12 +50,12 @@ export function parseHttpUrl(input: string): URL | DiscoveryFailure {
 
 export async function discover(
   input: string,
-  userAgent: string,
+  crawler: Crawler,
   now: () => number,
 ): Promise<RawDiscovery> {
   const url = parseHttpUrl(input)
   if (!(url instanceof URL)) return url
-  const page = await fetchPage(url, userAgent)
+  const page = await fetchPage(url, crawler)
   switch (page.kind) {
     case 'network-error':
     case 'http-error':
@@ -61,7 +63,7 @@ export async function discover(
     case 'feed':
       return { kind: 'feed', feed: { url: page.url, title: page.feed.title } }
     case 'html':
-      return discoverFromHtml(url, page.html, page.url, userAgent, now)
+      return discoverFromHtml(url, page.html, page.url, crawler, now)
   }
 }
 
@@ -69,7 +71,7 @@ async function discoverFromHtml(
   url: URL,
   html: string,
   pageUrl: string,
-  userAgent: string,
+  crawler: Crawler,
   now: () => number,
 ): Promise<RawDiscovery> {
   const links = alternateLinks(html, pageUrl)
@@ -78,7 +80,7 @@ async function discoverFromHtml(
   if (only) {
     const outcome = await fetchFeed(
       { url: only.url, source: 'feed', etag: null, lastModified: null },
-      userAgent,
+      crawler,
       now,
     )
     return outcome.kind === 'ok'
@@ -93,7 +95,7 @@ async function discoverFromHtml(
     const probe = new URL(path, url.origin).href
     const outcome = await fetchFeed(
       { url: probe, source: 'feed', etag: null, lastModified: null },
-      userAgent,
+      crawler,
       now,
     )
     if (outcome.kind !== 'ok') continue
@@ -101,8 +103,8 @@ async function discoverFromHtml(
     if (outcome.feed.entries.length > 0) return { kind: 'feed', feed }
     emptyFeed ??= feed
   }
-  const page = parsePage(html, pageUrl)
-  if (!page.ok) {
+  const page = await pageOf(html, pageUrl, crawler)
+  if (!page) {
     return emptyFeed
       ? { kind: 'feed', feed: emptyFeed }
       : { kind: 'not-found', url: url.href }
@@ -110,11 +112,25 @@ async function discoverFromHtml(
   return {
     kind: 'page',
     page: { url: pageUrl, title: page.feed.title },
+    source: page.source,
     entries: page.feed.entries.map(entry => ({
       title: entry.title ?? entry.guid,
       published_at: entry.publishedAt,
     })),
   }
+}
+
+async function pageOf(
+  html: string,
+  pageUrl: string,
+  crawler: Crawler,
+): Promise<{ source: FeedSource; feed: ParsedFeed } | null> {
+  const parsed = parsePage(html, pageUrl)
+  if (parsed.ok) return { source: 'page', feed: parsed.feed }
+  const rendered = await renderPage(pageUrl, crawler)
+  return rendered.kind === 'ok'
+    ? { source: 'rendered-page', feed: rendered.feed }
+    : null
 }
 
 function pageFailure(

@@ -144,7 +144,7 @@ function SubscribeDialog({
               choice &&
               subscribe.mutate({
                 url: chosen.url,
-                source: discovery?.kind === 'page' ? 'page' : 'feed',
+                source: discovery?.kind === 'page' ? discovery.source : 'feed',
                 folder: choice,
               })
             }

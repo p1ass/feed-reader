@@ -5,9 +5,12 @@ import {
 } from '@feed-reader/shared/crawl'
 import type { FeedSource } from '@feed-reader/shared/subscriptions'
 import { z } from 'zod'
+import type { RenderPage } from './browser.ts'
 import type { ParsedEntry, ParsedFeed } from './parse.ts'
 
 export type { ParsedEntry, ParsedFeed }
+
+export type Crawler = { userAgent: string; render: RenderPage }
 
 export type FetchTarget = {
   url: string
@@ -60,6 +63,7 @@ export function deliveryOf(outcome: FetchOutcome): Delivery {
 }
 
 export type FetchSchedule = {
+  source: FeedSource
   etag: string | null
   lastModified: string | null
   intervalSec: number
@@ -77,6 +81,12 @@ export const MAX_INTERVAL_SEC = 24 * 60 * 60
 export const MAX_CADENCE_SEC = 6 * 60 * 60
 const CADENCE_SAMPLE = 10
 
+const SHORTEST_INTERVAL_SEC: Record<FeedSource, number> = {
+  feed: MIN_INTERVAL_SEC,
+  page: MIN_INTERVAL_SEC,
+  'rendered-page': 6 * 60 * 60,
+}
+
 export function schedule(
   prev: FetchSchedule,
   outcome: FetchOutcome,
@@ -84,12 +94,15 @@ export function schedule(
 ): ScheduledFetch {
   switch (outcome.kind) {
     case 'ok': {
-      const intervalSec =
+      const intervalSec = Math.max(
         cadenceIntervalSec(
           outcome.feed.entries.map(e => e.publishedAt),
           now,
-        ) ?? prev.intervalSec
+        ) ?? prev.intervalSec,
+        SHORTEST_INTERVAL_SEC[prev.source],
+      )
       return {
+        source: prev.source,
         etag: outcome.etag,
         lastModified: outcome.lastModified,
         intervalSec,
@@ -140,7 +153,14 @@ function failed(
     errorCount,
     status,
     lastError,
-    nextFetchAt: now + Math.max(backoffSec, retryAfterSec ?? 0) * 1000,
+    nextFetchAt:
+      now +
+      Math.max(
+        backoffSec,
+        retryAfterSec ?? 0,
+        SHORTEST_INTERVAL_SEC[prev.source],
+      ) *
+        1000,
   }
 }
 
