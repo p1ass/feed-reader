@@ -1,6 +1,6 @@
+import { parseDate } from '@feed-reader/shared/dates'
 import { z } from 'zod'
 import { escapeHtml, resolveHref } from '../html.ts'
-import { parseDate } from './date.ts'
 import type { ParsedEntry, ParseResult } from './parse.ts'
 
 const MAX_ENTRIES = 30

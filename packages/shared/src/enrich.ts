@@ -2,6 +2,7 @@ import * as z from 'zod/mini'
 import { EMBEDDING_DIMS } from './embeddings.ts'
 import { EntryId } from './entries.ts'
 import { Figure } from './figures.ts'
+import { FeedSource } from './subscriptions.ts'
 
 export const EnrichLang = z.enum(['ja', 'en', 'other'])
 export type EnrichLang = z.infer<typeof EnrichLang>
@@ -16,6 +17,7 @@ export const LeasedEntry = z.object({
   url: z.nullable(z.string()),
   title: z.nullable(z.string()),
   feed_title: z.string(),
+  feed_source: FeedSource,
   published_at: z.nullable(z.int()),
   content_html: z.nullable(z.string()),
 })
@@ -30,6 +32,7 @@ export type LeaseResponse = z.infer<typeof LeaseResponse>
 export const CompleteRequest = z.object({
   fulltext_html: z.nullish(z.string()),
   figures: z.optional(z.array(Figure)),
+  published_at: z.nullish(z.int()),
   lang: EnrichLang,
   title_ja: z.nullish(z.string()),
   content_ja_html: z.nullish(z.string()),

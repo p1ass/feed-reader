@@ -79,6 +79,24 @@ export async function run(
   }
 }
 
+function isWorthTranslating(
+  entry: LeasedEntry,
+  now: number,
+  config: RunConfig,
+): boolean {
+  switch (entry.feed_source) {
+    case 'feed':
+      return (
+        entry.published_at === null ||
+        now - entry.published_at <= config.translateDays * DAY_MS
+      )
+    // レポートの一覧は過去の分も読むために登録するので、公開日に関係なく翻訳する
+    case 'page':
+    case 'rendered-page':
+      return true
+  }
+}
+
 async function enrichOne(
   deps: RunDeps,
   config: RunConfig,
@@ -119,8 +137,9 @@ async function enrichOne(
       embedding: [],
     }
     if (fulltextHtml !== null) result.figures = figures
+    if (page.kind === 'extracted') result.published_at = page.publishedAt
 
-    if (lang === 'en' && started - published <= config.translateDays * DAY_MS) {
+    if (lang === 'en' && isWorthTranslating(entry, started, config)) {
       const t = deps.now()
       const { titleJa, body } = await translateEntry(
         { sarashina: deps.sarashina.translate, plamo: deps.plamo },

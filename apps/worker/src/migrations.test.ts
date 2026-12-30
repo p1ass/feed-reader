@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { enrichRoutes } from './enrich/routes.ts'
-import { d1 } from './testing/d1.ts'
+import { d1, migratedSqlite } from './testing/d1.ts'
 
 function migration(file: string) {
   return readFileSync(join(import.meta.dirname, '../migrations', file), 'utf8')
@@ -28,6 +28,7 @@ describe('migration 0007 の要約の導入', () => {
 
     sqlite.exec(migration('0007_entry_summary.sql'))
 
+    sqlite.exec(migration('0010_feed_source.sql'))
     const res = await enrichRoutes().request(
       '/lease',
       {
@@ -108,6 +109,31 @@ describe('migration 0009 の robots.txt による失敗の記録の消去', () =
         error_count: 3,
         last_error: 'HTTP 410',
       },
+    ])
+  })
+})
+
+describe('migration 0012 の公開日の再抽出', () => {
+  it('ページから登録したフィードの、公開日のない加工済みの記事だけを未処理に戻す', () => {
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, source, title, created_at) VALUES
+        (1, 'https://a.example/library', 'page', 'Library', 0),
+        (2, 'https://b.example/feed', 'feed', 'Blog', 0);
+      INSERT INTO entries (id, feed_id, guid, published_at, created_at, enrich_state, enriched_at) VALUES
+        (1, 1, 'undated', NULL, 0, 'done', 500),
+        (2, 1, 'dated', 100, 0, 'done', 500),
+        (3, 2, 'blog', NULL, 0, 'done', 500);
+    `)
+
+    sqlite.exec(migration('0012_redate_page_entries.sql'))
+
+    expect(
+      sqlite.prepare('SELECT id, enrich_state FROM entries ORDER BY id').all(),
+    ).toEqual([
+      { id: 1, enrich_state: 'pending' },
+      { id: 2, enrich_state: 'done' },
+      { id: 3, enrich_state: 'done' },
     ])
   })
 })

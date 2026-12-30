@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { browserHeaders } from '@feed-reader/shared/browser-headers'
+import { isOnlyDate, parseDate } from '@feed-reader/shared/dates'
 import type { EntryId } from '@feed-reader/shared/entries'
 import {
   type Figure,
@@ -25,7 +26,12 @@ const MAX_TEASER_CHARS = 2_000
 const MIN_SLUG_LETTERS = 8
 
 export type FullTextOutcome =
-  | { kind: 'extracted'; html: string; figures: Figure[] }
+  | {
+      kind: 'extracted'
+      html: string
+      figures: Figure[]
+      publishedAt: number | null
+    }
   | { kind: 'skipped'; reason: string }
 
 type Skipped = Extract<FullTextOutcome, { kind: 'skipped' }>
@@ -125,7 +131,13 @@ export function createPageFetcher(
         if (!html) {
           return { kind: 'skipped', reason: 'readability found no article' }
         }
-        const article = { kind: 'extracted' as const, html, figures: [] }
+        const publishedAt = publishedAtIn(page.body)
+        const article = {
+          kind: 'extracted' as const,
+          html,
+          figures: [],
+          publishedAt,
+        }
         const pdfUrl = teasedPdf(html, page)
         if (!pdfUrl) return article
         const pdf = await download(pdfUrl)
@@ -133,7 +145,7 @@ export function createPageFetcher(
         const full = await fromPdf(entry.id, pdf)
         return full.kind === 'extracted' &&
           htmlToText(full.html).length > htmlToText(html).length
-          ? full
+          ? { ...full, publishedAt }
           : article
       }
     }
@@ -228,7 +240,7 @@ function pdfArticle(
   // 言語の判定と抜粋は本文の先頭から決まるので、PDF へのリンクは末尾に置く
   const link = `<p><a href="${escapeHtml(pdfUrl)}">PDF</a></p>`
   const html = [...body.map(htmlOf), link].join('')
-  return { kind: 'extracted', html, figures }
+  return { kind: 'extracted', html, figures, publishedAt: null }
 }
 
 // 再加工で訳文だけが以前のまま残っても図を参照できるよう、ID は記事と画像から決める
@@ -262,6 +274,28 @@ export function extractArticle(html: string, pageUrl: string): string | null {
     }
   }
   return out.body.innerHTML
+}
+
+function publishedAtIn(pageHtml: string): number | null {
+  const { document } = parseHTML(pageHtml)
+  const metadata = [
+    document
+      .querySelector('meta[property="article:published_time"]')
+      ?.getAttribute('content'),
+    pageHtml.match(/"datePublished"\s*:\s*"([^"]+)"/)?.[1],
+  ]
+  const times = Array.from(document.querySelectorAll('time')).flatMap(time => [
+    time.getAttribute('datetime'),
+    time.textContent,
+  ])
+  const labels = Array.from(document.querySelectorAll('body p, body span'))
+    .map(element => element.textContent?.trim() ?? '')
+    .filter(isOnlyDate)
+  return (
+    [...metadata, ...times, ...labels]
+      .map(text => parseDate(text?.trim() ?? ''))
+      .find(date => date !== null) ?? null
+  )
 }
 
 export function pickBody(
