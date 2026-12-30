@@ -2,7 +2,7 @@ import { parseHTML } from 'linkedom'
 import { resolveHref } from '../html.ts'
 import { isOnlyDate, parseDate } from './date.ts'
 import { parseJsonPage } from './json-page.ts'
-import type { ParsedEntry, ParseResult } from './parse.ts'
+import type { ParsedEntry, ParsedFeed, ParseResult } from './parse.ts'
 
 const MAX_ENTRIES = 30
 const MAX_CANDIDATES = 60
@@ -32,6 +32,31 @@ export function parsePage(body: string, pageUrl: string): ParseResult {
   return /^\s*[[{]/.test(body)
     ? parseJsonPage(body, pageUrl)
     : parseHtmlPage(body, pageUrl)
+}
+
+export type RenderedHtml = { html: string; fragments: string[] }
+
+// 受信した断片は一覧ごとに分かれているので、混ぜずに別々に解析して比べる
+export function parseRenderedPage(
+  { html, fragments }: RenderedHtml,
+  pageUrl: string,
+): ParseResult {
+  const page = parsePage(html, pageUrl)
+  const feeds = [page, ...fragments.map(f => parsePage(f, pageUrl))].flatMap(
+    parsed => (parsed.ok ? [parsed.feed] : []),
+  )
+  const [best] = feeds.toSorted(
+    (a, b) =>
+      datesOf(b).length - datesOf(a).length ||
+      Math.max(...datesOf(b)) - Math.max(...datesOf(a)),
+  )
+  if (!best) return page
+  const title = textOf(parseHTML(html).document.querySelector('title')) || null
+  return { ok: true, feed: { ...best, title } }
+}
+
+export function datesOf(feed: ParsedFeed): number[] {
+  return feed.entries.flatMap(entry => entry.publishedAt ?? [])
 }
 
 function parseHtmlPage(html: string, pageUrl: string): ParseResult {

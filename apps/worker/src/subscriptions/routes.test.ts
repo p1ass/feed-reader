@@ -39,7 +39,12 @@ beforeEach(() => {
   })
   app = apiRoutes({
     now: () => NOW,
-    render: async url => ({ status: 200, url, html: rendered[url] ?? '' }),
+    render: async url => ({
+      status: 200,
+      url,
+      html: rendered[url] ?? '',
+      fragments: [],
+    }),
   })
 })
 

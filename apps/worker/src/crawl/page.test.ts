@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parsePage } from './page.ts'
+import { parsePage, parseRenderedPage } from './page.ts'
 
 describe('フィードのないページの解析 parsePage', () => {
   it('繰り返される記事のカードから、記事の URL とタイトルと日付を抽出する', () => {
@@ -211,5 +211,38 @@ describe('フィードのないページの解析 parsePage', () => {
         'https://empty.example/news',
       ),
     ).toEqual({ ok: false, message: 'no repeated article links' })
+  })
+})
+
+describe('描画したページの解析 parseRenderedPage', () => {
+  it('ページと受信した HTML を別々に解析し、日付のある記事が同数なら最新の記事が新しい一覧を選ぶ', () => {
+    const theme = `<ul>
+<li><a href="/o/3"><h3>グローバル不動産指数</h3><p>2026.10.21</p></a></li>
+<li><a href="/o/2"><h3>データセンターの建設</h3><p>2026.08.21</p></a></li>
+<li><a href="/o/1"><h3>レアアースの現状と課題</h3><p>2026.02.13</p></a></li></ul>`
+    const latest = `<ul>
+<li><a href="/r/3"><h3>日銀の最終金利の予想</h3><p>2026.12.25</p></a></li>
+<li><a href="/r/2"><h3>高値圏での推移が続く</h3><p>2026.12.23</p></a></li>
+<li><a href="/r/1"><h3>為替の見通しの調整</h3><p>2026.12.22</p></a></li></ul>`
+
+    const result = parseRenderedPage(
+      {
+        html: `<html><head><title>CIO レポート</title></head><body>${theme}</body></html>`,
+        fragments: [theme, latest],
+      },
+      'https://asset.example/cio',
+    )
+
+    expect(result).toMatchObject({
+      ok: true,
+      feed: {
+        title: 'CIO レポート',
+        entries: [
+          { url: 'https://asset.example/r/3' },
+          { url: 'https://asset.example/r/2' },
+          { url: 'https://asset.example/r/1' },
+        ],
+      },
+    })
   })
 })
