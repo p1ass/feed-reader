@@ -7,7 +7,7 @@ import {
   renderPageAsImage,
 } from 'unpdf'
 
-const MAX_PAGES = 40
+const MAX_PAGES = 60
 const RENDER_SCALE = 2.5
 const MAX_RENDER_WIDTH_PX = 3000
 const WEBP_QUALITY = 80
@@ -17,7 +17,8 @@ const MIN_FIGURE_HEIGHT_PT = 60
 const MAX_FIGURE_PAGE_COVERAGE = 0.9
 const MIN_DRAWING_PATHS = 5
 const MAX_PROSE_LINES_IN_DRAWING = 3
-const PROSE_LINE_CHARS = 60
+const PROSE_LINE_WORDS = 6
+const RULE_THICKNESS_PT = 5
 const SAME_FIGURE_GAP_PT = 6
 const AXIS_LABEL_GAP_PT = 15
 
@@ -129,39 +130,57 @@ async function imagesOn(pdf: Pdf, pageNumber: number): Promise<Mark[]> {
 
 type Matrix = [number, number, number, number, number, number]
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
+type DrawingState = { matrix: Matrix; clip: Bounds }
 
 async function pathsOn(page: PdfPage): Promise<Mark[]> {
   const { OPS } = await getResolvedPDFJS()
   const { fnArray, argsArray } = await page.getOperatorList()
   const paths: Mark[] = []
-  const saved: Matrix[] = []
-  let matrix = IDENTITY
+  const saved: DrawingState[] = []
+  let state: DrawingState = { matrix: IDENTITY, clip: viewOf(page) }
+  let clipsNextPath = false
+  const move = (matrix: Matrix) => {
+    state = { ...state, matrix: multiply(state.matrix, matrix) }
+  }
   for (const [i, operator] of fnArray.entries()) {
     const args = argsArray[i]
     switch (operator) {
       case OPS.save:
-        saved.push(matrix)
+        saved.push(state)
         break
       case OPS.restore:
       case OPS.paintFormXObjectEnd:
-        matrix = saved.pop() ?? IDENTITY
+        state = saved.pop() ?? state
         break
       case OPS.transform:
-        matrix = multiply(matrix, args)
+        move(args)
         break
       case OPS.paintFormXObjectBegin:
-        saved.push(matrix)
-        if (args[0]) matrix = multiply(matrix, args[0])
+        saved.push(state)
+        if (args[0]) move(args[0])
+        break
+      case OPS.clip:
+      case OPS.eoClip:
+        clipsNextPath = true
         break
       case OPS.constructPath: {
         const [painting, , extent] = args
-        if (painting !== OPS.endPath && extent) {
-          paths.push({ kind: 'path', bounds: project(extent, matrix) })
+        if (extent) {
+          const bounds = intersection(project(extent, state.matrix), state.clip)
+          if (painting !== OPS.endPath && isVisible(bounds)) {
+            paths.push({ kind: 'path', bounds })
+          }
+          if (clipsNextPath) state = { ...state, clip: bounds }
         }
+        clipsNextPath = false
       }
     }
   }
   return paths
+}
+
+function isVisible({ width, height }: Bounds): boolean {
+  return width >= 0 && height >= 0
 }
 
 function multiply(m: Matrix, n: Matrix): Matrix {
@@ -226,15 +245,52 @@ function repeated(keysByPage: string[][]): Set<string> {
 function figureRegions({ view, lines, marks }: Layout): Bounds[] {
   const coversPage = ({ width, height }: Bounds) =>
     width * height >= view.width * view.height * MAX_FIGURE_PAGE_COVERAGE
-  let regions: Region[] = []
-  for (const mark of marks) {
-    if (!coversPage(mark.bounds)) {
-      regions = mergeInto(regions, { marks: [mark], bounds: mark.bounds })
-    }
+  const drawn = marks.filter(
+    ({ kind, bounds }) =>
+      !coversPage(bounds) && (kind === 'image' || !framesProse(bounds, lines)),
+  )
+  const regions = drawn
+    .filter(mark => !isRule(mark))
+    .reduce<Region[]>(
+      (merged, mark) =>
+        mergeInto(merged, { marks: [mark], bounds: mark.bounds }),
+      [],
+    )
+  // 段組みの罫線は隣接する図の両方に接するので、図同士を結合せず、大半が重なる図にだけ加える
+  for (const rule of drawn.filter(isRule)) {
+    const region = regions.find(r => mostlyOverlaps(rule.bounds, r.bounds))
+    if (!region) continue
+    region.marks.push(rule)
+    region.bounds = union(region.bounds, rule.bounds)
   }
-  return regions
+  const figures = regions
     .filter(region => isFigure(region, lines) && !coversPage(region.bounds))
-    .map(region => intersection(withAxisLabels(region.bounds, lines), view))
+    .map(region => region.bounds)
+  return withAxisLabels(figures, lines).map(b => intersection(b, view))
+}
+
+function isRule({ kind, bounds }: Mark): boolean {
+  return (
+    kind === 'path' && Math.min(bounds.width, bounds.height) < RULE_THICKNESS_PT
+  )
+}
+
+function mostlyOverlaps(rule: Bounds, region: Bounds): boolean {
+  const shared = intersection(rule, padded(region, SAME_FIGURE_GAP_PT))
+  return (
+    isVisible(shared) &&
+    Math.max(shared.width, shared.height) >=
+      Math.max(rule.width, rule.height) / 2
+  )
+}
+
+function framesProse(bounds: Bounds, lines: Line[]): boolean {
+  const prose = lines.filter(
+    line =>
+      (line.text.match(/\p{L}{2,}/gu)?.length ?? 0) >= PROSE_LINE_WORDS &&
+      isInside(line, bounds),
+  )
+  return prose.length > MAX_PROSE_LINES_IN_DRAWING
 }
 
 function mergeInto(regions: Region[], added: Region): Region[] {
@@ -260,17 +316,15 @@ function isFigure({ marks, bounds }: Region, lines: Line[]): boolean {
     return false
   }
   if (marks.some(mark => mark.kind === 'image')) return true
-  const prose = lines.filter(
-    line => line.text.length >= PROSE_LINE_CHARS && isInside(line, bounds),
-  )
   return (
     marks.length >= MIN_DRAWING_PATHS &&
-    prose.length <= MAX_PROSE_LINES_IN_DRAWING
+    marks.some(mark => mark.bounds.height >= bounds.height / 2) &&
+    !framesProse(bounds, lines)
   )
 }
 
-function withAxisLabels(bounds: Bounds, lines: Line[]): Bounds {
-  return lines
+function withAxisLabels(figures: Bounds[], lines: Line[]): Bounds[] {
+  const labels = lines
     .filter(line => /^[\d\s.,:/%$€£¥()+−–-]+$/.test(line.text))
     .map(line => ({
       x: line.x,
@@ -278,8 +332,23 @@ function withAxisLabels(bounds: Bounds, lines: Line[]): Bounds {
       width: line.end - line.x,
       height: line.size * 1.3,
     }))
-    .filter(label => touches(padded(bounds, AXIS_LABEL_GAP_PT), label))
-    .reduce(union, bounds)
+  const nearestTo = (label: Bounds) =>
+    figures.toSorted((a, b) => distance(a, label) - distance(b, label))[0]
+  return figures.map(figure =>
+    labels
+      .filter(
+        label =>
+          distance(figure, label) <= AXIS_LABEL_GAP_PT &&
+          nearestTo(label) === figure,
+      )
+      .reduce(union, figure),
+  )
+}
+
+function distance(a: Bounds, b: Bounds): number {
+  const dx = Math.max(a.x - b.x - b.width, b.x - a.x - a.width, 0)
+  const dy = Math.max(a.y - b.y - b.height, b.y - a.y - a.height, 0)
+  return Math.hypot(dx, dy)
 }
 
 async function cropFigures(

@@ -22,6 +22,7 @@ const MAX_HTML_CHARS = 5_000_000
 const MAX_PDF_BYTES = 30_000_000
 const HOST_GAP_MS = 1_000
 const MAX_TEASER_CHARS = 2_000
+const MIN_SLUG_LETTERS = 8
 
 export type FullTextOutcome =
   | { kind: 'extracted'; html: string; figures: Figure[] }
@@ -125,7 +126,7 @@ export function createPageFetcher(
           return { kind: 'skipped', reason: 'readability found no article' }
         }
         const article = { kind: 'extracted' as const, html, figures: [] }
-        const pdfUrl = teasedPdf(html, page.url)
+        const pdfUrl = teasedPdf(html, page)
         if (!pdfUrl) return article
         const pdf = await download(pdfUrl)
         if (pdf.kind !== 'pdf') return article
@@ -159,20 +160,42 @@ async function documentOf(res: Response, requested: string): Promise<Download> {
   return { kind: 'skipped', reason: `content-type ${type}` }
 }
 
-function teasedPdf(articleHtml: string, pageUrl: string): string | null {
+function teasedPdf(
+  articleHtml: string,
+  page: { url: string; body: string },
+): string | null {
   if (htmlToText(articleHtml).length >= MAX_TEASER_CHARS) return null
+  // 本文の外には利用規約などの PDF もあるので、記事の URL の名前を含むものだけを本編とみなす
+  const slug = lettersOf(new URL(page.url).pathname.match(/[^/]+(?=\/*$)/)?.[0])
+  const named =
+    slug.length < MIN_SLUG_LETTERS
+      ? []
+      : pdfLinks(page.body, page.url).filter(url =>
+          lettersOf(new URL(url).pathname).includes(slug),
+        )
+  return only(pdfLinks(articleHtml, page.url)) ?? only(named)
+}
+
+function pdfLinks(html: string, pageUrl: string): string[] {
   const { host } = new URL(pageUrl)
-  const pdfs = new Set<string>()
-  const links = parseFragment(articleHtml).querySelectorAll('a[href]')
-  for (const a of Array.from(links)) {
+  const urls = new Set<string>()
+  for (const a of Array.from(parseFragment(html).querySelectorAll('a[href]'))) {
     const href = a.getAttribute('href') ?? ''
-    if (!URL.canParse(href)) continue
-    const url = new URL(href)
+    if (!URL.canParse(href, pageUrl)) continue
+    const url = new URL(href, pageUrl)
     url.hash = ''
-    if (url.host === host && /\.pdf$/i.test(url.pathname)) pdfs.add(url.href)
+    if (url.host === host && /\.pdf$/i.test(url.pathname)) urls.add(url.href)
   }
-  const [only, ...others] = pdfs
-  return only && others.length === 0 ? only : null
+  return [...urls]
+}
+
+function lettersOf(text = ''): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+function only<T>(items: T[]): T | null {
+  const [first, ...others] = items
+  return first !== undefined && others.length === 0 ? first : null
 }
 
 function pdfArticle(

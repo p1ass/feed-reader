@@ -136,11 +136,12 @@ async function pageOf(
     : null
   if (listed && hasDates(listed.feed)) return listed
   const json = await jsonPageOf(html, pageUrl, crawler, now)
-  if (json ?? listed) return json ?? listed
+  if (json) return json
+  // 日付のない一覧はサイトのメニューかもしれないので、描画して日付のある一覧が現れるか確認する
   const rendered = await renderPage(pageUrl, crawler)
-  return rendered.kind === 'ok'
+  return rendered.kind === 'ok' && (!listed || hasDates(rendered.feed))
     ? { url: pageUrl, source: 'rendered-page', feed: rendered.feed }
-    : null
+    : listed
 }
 
 async function jsonPageOf(

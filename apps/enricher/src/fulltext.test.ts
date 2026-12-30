@@ -88,6 +88,57 @@ describe('全文の取得 createPageFetcher', () => {
     })
   })
 
+  it('本文の外に PDF があれば、記事の URL の名前を含むものだけを本編として使う', async () => {
+    site({
+      'https://a.example/insights/election-reflections': html(
+        '<article><p>The election is reshaping policy.</p></article><div><a href="/pdfs/privacy.pdf">Privacy</a><a href="/pdfs/election-reflections/report.pdf">Read Report</a></div>',
+      ),
+      'https://a.example/pdfs/privacy.pdf': pdf([
+        'BT /F1 10 Tf 50 600 Td (This privacy statement is longer than the page that links to it.) Tj ET',
+      ]),
+      'https://a.example/pdfs/election-reflections/report.pdf': pdf([
+        'BT /F1 10 Tf 50 600 Td (The full report explains how the election is reshaping policy.) Tj ET',
+      ]),
+    })
+
+    const outcome = await createPageFetcher(
+      'test-agent',
+      figureUrl,
+    )({
+      id: EntryId.parse(7),
+      url: 'https://a.example/insights/election-reflections',
+    })
+
+    expect(outcome).toMatchObject({
+      kind: 'extracted',
+      html: '<p>The full report explains how the election is reshaping policy.</p><p><a href="https://a.example/pdfs/election-reflections/report.pdf">PDF</a></p>',
+    })
+  })
+
+  it('本文の外に利用規約の PDF しかなければ、ページの本文を全文にする', async () => {
+    site({
+      'https://a.example/insights/election-reflections': html(
+        '<article><p>The election is reshaping policy.</p></article><div><a href="/pdfs/privacy.pdf">Privacy</a></div>',
+      ),
+      'https://a.example/pdfs/privacy.pdf': pdf([
+        'BT /F1 10 Tf 50 600 Td (This privacy statement is longer than the page that links to it.) Tj ET',
+      ]),
+    })
+
+    const outcome = await createPageFetcher(
+      'test-agent',
+      figureUrl,
+    )({
+      id: EntryId.parse(7),
+      url: 'https://a.example/insights/election-reflections',
+    })
+
+    expect(outcome).toMatchObject({
+      kind: 'extracted',
+      html: expect.stringContaining('The election is reshaping policy.'),
+    })
+  })
+
   it('PDF の冒頭の題名は、記事のタイトルと重複するので全文に含めない', async () => {
     site({
       'https://a.example/note.pdf': pdf([
@@ -186,13 +237,13 @@ describe('全文の取得 createPageFetcher', () => {
     })
   })
 
-  it('書籍のように 40 ページを超える PDF は使わず、ページの本文を全文にする', async () => {
+  it('書籍のように 60 ページを超える PDF は使わず、ページの本文を全文にする', async () => {
     site({
       'https://a.example/post': html(
         '<article><p>The book is out today.</p><p><a href="/book.pdf">book</a></p></article>',
       ),
       'https://a.example/book.pdf': pdf(
-        Array<string>(41).fill(
+        Array<string>(61).fill(
           'BT /F1 10 Tf 50 400 Td (The book is much longer than the page that links to it.) Tj ET',
         ),
       ),
