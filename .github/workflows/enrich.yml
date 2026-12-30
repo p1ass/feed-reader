@@ -12,6 +12,9 @@ on:
       translate_concurrency:
         description: llama-server の slot 数と enricher の同時翻訳数
         default: "1"
+      translate_days:
+        description: 翻訳の対象にする公開からの日数
+        default: "14"
 concurrency:
   group: enrich
   cancel-in-progress: false
@@ -23,6 +26,7 @@ env:
   SUMMARY_GGUF: Qwen3-1.7B-Q4_K_M.gguf
   EMBED_CACHE_KEY: bekko-embedding-v1-a8m-fp32
   TRANSLATE_CONCURRENCY: ${{ inputs.translate_concurrency || '1' }}
+  TRANSLATE_DAYS: ${{ inputs.translate_days || '14' }}
   HF_CACHE_DIR: /home/runner/hf-cache
   WRANGLER_SEND_METRICS: "false"
 defaults:
