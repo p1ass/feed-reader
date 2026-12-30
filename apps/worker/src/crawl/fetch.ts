@@ -6,7 +6,7 @@ import {
   type FetchTarget,
   parseRetryAfter,
 } from './model.ts'
-import { parsePage } from './page.ts'
+import { parsePage, parseRenderedPage } from './page.ts'
 import { type ParsedFeed, parseFeed } from './parse.ts'
 
 const TIMEOUT_MS = 20_000
@@ -121,7 +121,7 @@ export async function renderPage(
     if (page.status < 200 || page.status >= 300) {
       return { kind: 'http-error', status: page.status, retryAfterSec: null }
     }
-    const parsed = parsePage(page.html, page.url)
+    const parsed = parseRenderedPage(page, page.url)
     return parsed.ok
       ? {
           kind: 'ok',

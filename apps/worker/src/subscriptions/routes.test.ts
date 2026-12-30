@@ -39,7 +39,12 @@ beforeEach(() => {
   })
   app = apiRoutes({
     now: () => NOW,
-    render: async url => ({ status: 200, url, html: rendered[url] ?? '' }),
+    render: async url => ({
+      status: 200,
+      url,
+      html: rendered[url] ?? '',
+      fragments: [],
+    }),
   })
 })
 
@@ -608,6 +613,43 @@ describe('フィードのフォルダ移動 PATCH /feeds/:id', () => {
     expect(
       sqlite.prepare('SELECT folder_id FROM feeds WHERE id = 5').get(),
     ).toEqual({ folder_id: 1 })
+  })
+})
+
+describe('フィードの改名 PUT /feeds/:id/title', () => {
+  it('変更した名前を、次の巡回の後も保持する', async () => {
+    site['https://a.example/feed'] = () => atom('配信元の名前')
+    await subscribe('https://a.example/feed')
+
+    const res = await request(
+      '/feeds/1/title',
+      send('PUT', { title: '  UBS CIO レポート ' }),
+    )
+    await request('/feeds/1/refetch', send('POST'))
+
+    expect(res.status).toBe(204)
+    expect(sqlite.prepare('SELECT title FROM feeds').all()).toEqual([
+      { title: 'UBS CIO レポート' },
+    ])
+  })
+
+  it('空白だけの名前は 400 で拒否し、元の名前を残す', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0)",
+    )
+
+    const res = await request('/feeds/1/title', send('PUT', { title: '  ' }))
+
+    expect(res.status).toBe(400)
+    expect(sqlite.prepare('SELECT title FROM feeds').all()).toEqual([
+      { title: 'A' },
+    ])
+  })
+
+  it('存在しないフィードには 404 を返す', async () => {
+    const res = await request('/feeds/9/title', send('PUT', { title: 'A' }))
+
+    expect(res.status).toBe(404)
   })
 })
 

@@ -7,6 +7,7 @@ import { DeleteFolderDialog } from './DeleteFolderDialog.tsx'
 import { MoveFeedDialog } from './MoveFeedDialog.tsx'
 import { allFeeds } from './model.ts'
 import { treeQuery } from './queries.ts'
+import { RenameFeedDialog } from './RenameFeedDialog.tsx'
 import { RenameFolderDialog } from './RenameFolderDialog.tsx'
 import { UnsubscribeDialog } from './UnsubscribeDialog.tsx'
 
@@ -35,11 +36,19 @@ export function useViewActions(view: View, route: Route) {
       if (!feed) return none
       return {
         items: [
+          action('rename', '名前を変更'),
           action('move', 'フォルダを移動'),
           action('unsubscribe', '購読解除', 'danger'),
         ],
         dialog: (
           <>
+            {dialog === 'rename' && (
+              <RenameFeedDialog
+                feedId={feed.id}
+                title={feed.title}
+                onClose={close}
+              />
+            )}
             {dialog === 'move' && (
               <MoveFeedDialog
                 feedId={feed.id}

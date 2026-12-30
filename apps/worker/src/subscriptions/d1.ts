@@ -130,6 +130,18 @@ export async function moveFeed(
   return row ? z.object({ folder_id: z.nullable(FolderId) }).parse(row) : null
 }
 
+export async function renameFeed(
+  db: D1Database,
+  id: FeedId,
+  title: string,
+): Promise<boolean> {
+  const row = await db
+    .prepare('UPDATE feeds SET title = ? WHERE id = ? RETURNING id')
+    .bind(title, id)
+    .first()
+  return row !== null
+}
+
 export async function deleteFeed(
   db: D1Database,
   id: FeedId,

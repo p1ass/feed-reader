@@ -6,6 +6,7 @@ import {
   FolderId,
   type FolderTree,
   MoveFeedRequest,
+  RenameFeedRequest,
   RenameFolderRequest,
   ReorderFoldersRequest,
   SubscribeRequest,
@@ -30,6 +31,7 @@ import {
   folderTree,
   insertFeed,
   moveFeed,
+  renameFeed,
   renameFolder,
   reorderFolders,
   subscribedIds,
@@ -162,6 +164,16 @@ export function subscriptionRoutes(
     const moved = await moveFeed(db, id, req.folder)
     if (!moved) return c.json({ error: 'not found' }, 404)
     return c.json(moved)
+  })
+
+  app.put('/feeds/:id/title', async c => {
+    const id = parseOr400(c, idParam(FeedId), c.req.param('id'))
+    if (id instanceof Response) return id
+    const req = parseOr400(c, RenameFeedRequest, await jsonBody(c))
+    if (req instanceof Response) return req
+    return (await renameFeed(c.env.DB, id, req.title))
+      ? c.body(null, 204)
+      : c.json({ error: 'not found' }, 404)
   })
 
   app.delete('/feeds/:id', async c => {
