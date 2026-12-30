@@ -114,6 +114,67 @@ describe('PDF の読み取り readPdf', () => {
     })
   })
 
+  it('罫線を共有して隣接するグラフを別々の図にし、軸の数値は近いほうの図だけに含める', async () => {
+    const pdf = pdfOf([
+      `BT /F1 10 Tf 50 600 Td (Two charts side by side.) Tj ET
+       50 398 m 430 398 l S
+       50 400 180 100 re S  50 400 m 230 480 l S  50 420 m 230 420 l S
+       50 440 m 230 440 l S  50 460 m 230 460 l S
+       250 400 180 100 re S  250 400 m 430 480 l S  250 420 m 430 420 l S
+       250 440 m 430 440 l S  250 460 m 430 460 l S
+       BT /F1 8 Tf 238 437 Td (10) Tj ET`,
+    ])
+
+    expect(await readPdf(pdf)).toEqual({
+      kind: 'read',
+      blocks: [
+        { kind: 'paragraph', text: 'Two charts side by side.' },
+        {
+          kind: 'figure',
+          figure: { webp: expect.any(Uint8Array), width: 450, height: 250 },
+        },
+        {
+          kind: 'figure',
+          figure: { webp: expect.any(Uint8Array), width: 480, height: 250 },
+        },
+      ],
+    })
+  })
+
+  it('表示範囲の外まで続く線は、見えている範囲だけを図に含める', async () => {
+    const pdf = pdfOf([
+      `BT /F1 10 Tf 50 600 Td (Before the chart.) Tj ET
+       q 100 400 200 100 re W n
+       100 400 m 550 480 l S  100 420 m 550 500 l S  100 440 m 550 520 l S
+       100 450 m 550 400 l S  100 400 200 100 re S Q`,
+    ])
+
+    expect(await readPdf(pdf)).toMatchObject({
+      kind: 'read',
+      blocks: [
+        { kind: 'paragraph' },
+        { kind: 'figure', figure: { width: 500, height: 250 } },
+      ],
+    })
+  })
+
+  it('背景に色を付けた見出しの帯は図にせず、見出しの文字を残す', async () => {
+    const pdf = pdfOf([
+      `0.8 g 0 700 600 30 re f  40 665 260 30 re f  305 665 260 30 re f
+       45 665 250 30 re f  310 665 250 30 re f 0 g
+       BT /F1 18 Tf 50 708 Td (Macro news) Tj ET
+       BT /F1 10 Tf 50 600 Td (The body text is longer than the banner.) Tj ET`,
+    ])
+
+    expect(await readPdf(pdf)).toEqual({
+      kind: 'read',
+      blocks: [
+        { kind: 'heading', text: 'Macro news' },
+        { kind: 'paragraph', text: 'The body text is longer than the banner.' },
+      ],
+    })
+  })
+
   it('各ページの同じ位置にあるロゴは図にしない', async () => {
     const pdf = pdfOf([
       `q 200 0 0 80 50 700 cm /Im1 Do Q
