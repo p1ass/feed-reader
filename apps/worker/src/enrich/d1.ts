@@ -19,6 +19,7 @@ const StatusRow = z.object({
 type StatusRow = z.infer<typeof StatusRow>
 
 const StoredRow = z.object({
+  published_at: z.number().int().nullable(),
   content_html: z.string().nullable(),
   fulltext_html: z.string().nullable(),
   title_ja: z.string().nullable(),
@@ -66,7 +67,7 @@ export async function leasableEntries(
 ) {
   const { results } = await db
     .prepare(
-      `SELECT e.id, e.url, e.title, f.title AS feed_title, e.published_at, e.content_html,
+      `SELECT e.id, e.url, e.title, f.title AS feed_title, f.source AS feed_source, e.published_at, e.content_html,
   e.enrich_state, e.enrich_attempts, e.lease_until, e.enriched_at
 FROM entries e JOIN feeds f ON f.id = e.feed_id
 WHERE ${LEASABLE_SQL}
@@ -87,7 +88,7 @@ export async function storedEnrichment(
 ): Promise<{ status: EnrichStatus; stored: StoredEnrichment } | null> {
   const row = await db
     .prepare(
-      `SELECT e.enrich_state, e.enrich_attempts, e.lease_until, e.enriched_at, e.content_html, e.fulltext_html, e.title_ja, e.content_ja_html, e.summary, coalesce(e.url, f.site_url) AS base
+      `SELECT e.enrich_state, e.enrich_attempts, e.lease_until, e.enriched_at, e.published_at, e.content_html, e.fulltext_html, e.title_ja, e.content_ja_html, e.summary, coalesce(e.url, f.site_url) AS base
 FROM entries e JOIN feeds f ON f.id = e.feed_id WHERE e.id = ?`,
     )
     .bind(id)

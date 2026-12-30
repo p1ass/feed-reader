@@ -1,6 +1,6 @@
+import { isOnlyDate, parseDate } from '@feed-reader/shared/dates'
 import { parseHTML } from 'linkedom'
 import { resolveHref } from '../html.ts'
-import { isOnlyDate, parseDate } from './date.ts'
 import { parseJsonPage } from './json-page.ts'
 import type { ParsedEntry, ParsedFeed, ParseResult } from './parse.ts'
 

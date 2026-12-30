@@ -6,6 +6,7 @@
     "./browser-headers": "./src/browser-headers.ts",
     "./canonical-url": "./src/canonical-url.ts",
     "./crawl": "./src/crawl.ts",
+    "./dates": "./src/dates.ts",
     "./embeddings": "./src/embeddings.ts",
     "./enrich": "./src/enrich.ts",
     "./entries": "./src/entries.ts",

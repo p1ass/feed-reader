@@ -59,6 +59,7 @@ function isLeasable(status: EnrichStatus, now: number): boolean {
 }
 
 export type StoredEnrichment = EntryBodies & {
+  published_at: number | null
   title_ja: string | null
   summary: string | null
   base: string | null
@@ -80,6 +81,7 @@ export function reportedColumns(
       }
       const preview = derivePreview(displayedBody(bodies), stored.base)
       return {
+        published_at: stored.published_at ?? request.published_at ?? null,
         fulltext_html: bodies.fulltext_html,
         lang: request.lang,
         title_ja: request.title_ja ?? stored.title_ja,

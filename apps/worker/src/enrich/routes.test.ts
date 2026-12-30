@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apiRoutes } from '../api.ts'
+import { entryUpsert } from '../entries/service.ts'
 import { d1, migratedSqlite } from '../testing/d1.ts'
 import { enrichRoutes } from './routes.ts'
 
@@ -58,6 +59,7 @@ describe('加工用 API /api/enrich', () => {
           url: 'https://a.example/2',
           title: 'Post 2',
           feed_title: 'The Go Blog',
+          feed_source: 'feed',
           published_at: 300,
           content_html: '<p>body</p>',
         },
@@ -66,6 +68,7 @@ describe('加工用 API /api/enrich', () => {
           url: 'https://a.example/3',
           title: 'Post 3',
           feed_title: 'The Go Blog',
+          feed_source: 'feed',
           published_at: 200,
           content_html: '<p>body</p>',
         },
@@ -244,6 +247,48 @@ describe('加工用 API /api/enrich', () => {
 
     expect(sqlite.prepare('SELECT id FROM entry_figures').all()).toEqual([
       { id: '00000000000000000000000000000001' },
+    ])
+  })
+
+  it('公開日のない記事に報告の公開日を設定し、次の巡回の後も保持する。公開日のある記事は変更しない', async () => {
+    vi.useFakeTimers({ now: 1_800_000_000_000 })
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, source, title, created_at) VALUES (1, 'https://a.example/library', 'page', 'A', 0);
+      INSERT INTO entries (id, feed_id, guid, url, title, published_at, created_at, enrich_state, lease_until) VALUES
+        (1, 1, 'https://a.example/1', 'https://a.example/1', 'Undated', NULL, 0, 'leased', 1800001800000),
+        (2, 1, 'https://a.example/2', 'https://a.example/2', 'Dated', 300, 0, 'leased', 1800001800000);
+    `)
+    const completion = {
+      lang: 'en',
+      published_at: 200,
+      embedding: [0.25, ...new Array(255).fill(0)],
+    }
+
+    await call(sqlite, '/1/complete', completion)
+    await call(sqlite, '/2/complete', completion)
+    const { sql, params } = entryUpsert(
+      1,
+      {
+        guid: 'https://a.example/1',
+        url: 'https://a.example/1',
+        title: 'Undated (revised)',
+        author: null,
+        publishedAt: null,
+        contentHtml: null,
+      },
+      null,
+      0,
+    )
+    sqlite.prepare(sql).run(...params)
+
+    expect(
+      sqlite
+        .prepare('SELECT title, published_at FROM entries ORDER BY id')
+        .all(),
+    ).toEqual([
+      { title: 'Undated (revised)', published_at: 200 },
+      { title: 'Dated', published_at: 300 },
     ])
   })
 

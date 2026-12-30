@@ -151,7 +151,7 @@ export async function displayedBodiesOf(
   )
 }
 
-const applyFeedEdit = `url = excluded.url, title = excluded.title, author = excluded.author, published_at = excluded.published_at, content_html = excluded.content_html,
+const applyFeedEdit = `url = excluded.url, title = excluded.title, author = excluded.author, published_at = coalesce(excluded.published_at, published_at), content_html = excluded.content_html,
   excerpt = CASE WHEN ${FEED_BODY_DISPLAYED_SQL} THEN excluded.excerpt ELSE excerpt END,
   thumbnail_url = CASE WHEN ${FEED_BODY_DISPLAYED_SQL} THEN excluded.thumbnail_url ELSE thumbnail_url END,
   preview_version = CASE WHEN ${FEED_BODY_DISPLAYED_SQL} THEN excluded.preview_version ELSE preview_version END`
@@ -169,7 +169,7 @@ VALUES (?1, ?2, ?3, CASE WHEN EXISTS (SELECT 1 FROM entries WHERE canonical_url 
 ON CONFLICT (feed_id, guid) DO UPDATE SET ${applyFeedEdit},
   canonical_url = CASE WHEN url IS excluded.url THEN canonical_url END,
   canonical_version = CASE WHEN url IS excluded.url THEN canonical_version ELSE 0 END
-WHERE (url, title, author, published_at, content_html) IS NOT (excluded.url, excluded.title, excluded.author, excluded.published_at, excluded.content_html)
+WHERE (url, title, author, published_at, content_html) IS NOT (excluded.url, excluded.title, excluded.author, coalesce(excluded.published_at, published_at), excluded.content_html)
 ON CONFLICT (canonical_url) WHERE canonical_url IS NOT NULL DO UPDATE SET feed_id = excluded.feed_id, guid = excluded.guid, ${applyFeedEdit}
 WHERE (SELECT is_aggregator FROM feeds WHERE id = entries.feed_id) = 1 AND (SELECT is_aggregator FROM feeds WHERE id = excluded.feed_id) = 0`,
     params: [

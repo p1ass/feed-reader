@@ -21,6 +21,15 @@ const DATES: readonly {
     pattern: new RegExp(`\\b(\\d{1,2})\\s+${MONTH}\\s+(\\d{4})`, 'i'),
     read: ([, d = '', m = '', y = '']) => [y, monthOf(m), d],
   },
+  // 文章の中の年月は公開時期とは限らないので、年月だけの表記のときに限る
+  {
+    pattern: new RegExp(`^${MONTH}\\s+(\\d{4})$`, 'i'),
+    read: ([, m = '', y = '']) => [y, monthOf(m), '1'],
+  },
+  {
+    pattern: /^(\d{4})\s*年\s*(\d{1,2})\s*月$/,
+    read: ([, y = '', m = '']) => [y, Number(m), '1'],
+  },
 ]
 
 function monthOf(name: string) {
