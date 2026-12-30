@@ -45,6 +45,12 @@ export const api = {
       method: 'PATCH',
       body: { folder },
     }),
+  renameFeed: async (id: FeedId, title: string) => {
+    await request(NoContent, `/feeds/${id}/title`, {
+      method: 'PUT',
+      body: { title },
+    })
+  },
   unsubscribe: (id: FeedId) =>
     request(UnsubscribeResult, `/feeds/${id}`, { method: 'DELETE' }),
   renameFolder: (id: FolderId, name: string) =>
