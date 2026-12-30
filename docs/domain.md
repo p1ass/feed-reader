@@ -69,7 +69,8 @@
 | 加工の事象 | `EnrichEvent` | | 加工の状態遷移の契機になるリース、完了、失敗 | worker `enrich` |
 | リース | `Lease` | | enricher が記事を一定時間占有すること | worker `enrich`、shared `enrich` |
 | 加工の報告 | `CompleteRequest` / `FailRequest` | | enricher が送信する完了と失敗の報告内容 | shared `enrich` |
-| 全文 | `fulltext` | | 元記事から抽出した本文 | enricher `fulltext` |
+| 全文 | `fulltext` | | 元記事のページか PDF から抽出した本文 | enricher `fulltext` |
+| 図 | `Figure` | | PDF から切り抜いた画像かグラフ。全文から参照する | worker `figures`、shared `figures`、enricher `pdf` |
 | 翻訳 | `translate` | 翻訳 | 英語の記事のタイトルと本文を日本語に翻訳すること | enricher `translation` |
 | 要約 | `summary` | 要約 | Sarashina API か小型 LLM で生成した 1 文。一覧では抜粋より優先する | enricher `summary` |
 | 言語の判定 | `detectLang` | | 本文の文字種から ja、en、other を判定すること。翻訳の対象は英語だけ | enricher `lang` |

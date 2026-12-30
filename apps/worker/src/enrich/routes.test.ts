@@ -167,6 +167,86 @@ describe('加工用 API /api/enrich', () => {
     ])
   })
 
+  it('完了の報告の図を保存し、記事の本文から参照できるようにする', async () => {
+    vi.useFakeTimers({ now: 1_800_000_000_000 })
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0);
+      INSERT INTO entries (id, feed_id, guid, title, published_at, created_at, enrich_state, lease_until) VALUES
+        (2, 1, 'g2', 'Post 2', 300, 0, 'leased', 1800001800000);
+    `)
+
+    await call(sqlite, '/2/complete', {
+      fulltext_html: '<p>full</p>',
+      figures: [
+        { id: '0123456789abcdef0123456789abcdef', webp_base64: 'AQL/' },
+      ],
+      lang: 'en',
+      embedding: [0.25, ...new Array(255).fill(0)],
+    })
+
+    const res = await apiRoutes().request(
+      '/figures/0123456789abcdef0123456789abcdef',
+      {},
+      { DB: d1(sqlite) },
+    )
+    expect(res.status).toBe(200)
+    expect(res.headers.get('Content-Type')).toBe('image/webp')
+    expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([1, 2, 255])
+  })
+
+  it('再加工で全文が変わったら、新しい全文にない図を削除する', async () => {
+    vi.useFakeTimers({ now: 1_800_000_000_000 })
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0);
+      INSERT INTO entries (id, feed_id, guid, title, published_at, created_at, enrich_state, lease_until) VALUES
+        (2, 1, 'g2', 'Post 2', 300, 0, 'leased', 1800001800000);
+      INSERT INTO entry_figures (id, entry_id, webp) VALUES
+        ('00000000000000000000000000000001', 2, x'01'),
+        ('00000000000000000000000000000002', 2, x'02');
+    `)
+
+    await call(sqlite, '/2/complete', {
+      fulltext_html: '<p>full</p>',
+      figures: [
+        { id: '00000000000000000000000000000002', webp_base64: 'Ag==' },
+        { id: '00000000000000000000000000000003', webp_base64: 'Aw==' },
+      ],
+      lang: 'en',
+      embedding: [0.25, ...new Array(255).fill(0)],
+    })
+
+    expect(
+      sqlite.prepare('SELECT id FROM entry_figures ORDER BY id').all(),
+    ).toEqual([
+      { id: '00000000000000000000000000000002' },
+      { id: '00000000000000000000000000000003' },
+    ])
+  })
+
+  it('再加工で全文を取得できなければ、保存済みの全文の図を残す', async () => {
+    vi.useFakeTimers({ now: 1_800_000_000_000 })
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0);
+      INSERT INTO entries (id, feed_id, guid, title, published_at, fulltext_html, created_at, enrich_state, lease_until) VALUES
+        (2, 1, 'g2', 'Post 2', 300, '<p>full</p>', 0, 'leased', 1800001800000);
+      INSERT INTO entry_figures (id, entry_id, webp) VALUES
+        ('00000000000000000000000000000001', 2, x'01');
+    `)
+
+    await call(sqlite, '/2/complete', {
+      fulltext_html: null,
+      lang: 'en',
+      embedding: [0.25, ...new Array(255).fill(0)],
+    })
+
+    expect(sqlite.prepare('SELECT id FROM entry_figures').all()).toEqual([
+      { id: '00000000000000000000000000000001' },
+    ])
+  })
+
   it('同じ完了の報告が二度届いても最初の完了時刻を保持する', async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 })
     const sqlite = migratedSqlite()

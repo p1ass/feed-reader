@@ -2,6 +2,7 @@ import { canonicalUrl } from '@feed-reader/shared/canonical-url'
 import type { EntryId } from '@feed-reader/shared/entries'
 import { moveEmbedding } from '../embeddings/service.ts'
 import { moveEntryStates } from '../entry-states/service.ts'
+import { moveFigures } from '../figures/service.ts'
 import {
   type Candidate,
   confirmSurvivor,
@@ -26,6 +27,7 @@ function mergeStatements(db: D1Database, loser: EntryId, survivor: EntryId) {
     ...inheritEnrichment(db, loser, survivor),
     ...moveEntryStates(db, move),
     moveEmbedding(db, move),
+    moveFigures(db, move),
     deleteMerged(db, loser, survivor),
   ]
 }
