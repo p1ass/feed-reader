@@ -6,6 +6,7 @@ import {
   FolderConflict,
   type FolderId,
   FolderTree,
+  type SubscribeRequest,
   SubscribeResult,
   UnsubscribeResult,
 } from '@feed-reader/shared/subscriptions'
@@ -32,10 +33,10 @@ export const api = {
       method: 'POST',
       body: { url },
     }),
-  subscribe: (url: string, folder: FolderChoice) =>
+  subscribe: (body: SubscribeRequest) =>
     request(SubscribeResult, '/feeds', {
       method: 'POST',
-      body: { url, folder },
+      body,
       accepts: 'any-status',
     }),
   feedSettings: (id: FeedId) => request(FeedSettings, `/feeds/${id}`),

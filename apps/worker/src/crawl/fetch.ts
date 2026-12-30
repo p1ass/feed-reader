@@ -1,9 +1,12 @@
+import { browserHeaders } from '@feed-reader/shared/browser-headers'
 import { readCapped } from '../response.ts'
 import {
+  type Crawler,
   type FetchOutcome,
   type FetchTarget,
   parseRetryAfter,
 } from './model.ts'
+import { parsePage } from './page.ts'
 import { type ParsedFeed, parseFeed } from './parse.ts'
 
 const TIMEOUT_MS = 20_000
@@ -12,6 +15,11 @@ const FEED_ACCEPT =
   'application/rss+xml, application/atom+xml, application/rdf+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1'
 const PAGE_ACCEPT =
   'text/html, application/xhtml+xml, application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.1'
+
+const FORMATS = {
+  feed: { accept: FEED_ACCEPT, parse: parseFeed },
+  page: { accept: PAGE_ACCEPT, parse: parsePage },
+}
 
 const MAX_BODY_BYTES = 10 * 1024 * 1024
 const MAX_REDIRECTS = 5
@@ -30,10 +38,14 @@ type CrawlResult =
 
 async function crawl(
   url: URL,
-  headers: Headers,
+  accept: string,
   userAgent: string,
+  extraHeaders: Record<string, string> = {},
 ): Promise<CrawlResult> {
-  headers.set('User-Agent', userAgent)
+  const headers = new Headers({
+    ...browserHeaders(userAgent, accept),
+    ...extraHeaders,
+  })
   let current = url
   let permanent = true
   for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
@@ -83,13 +95,66 @@ async function crawl(
 
 export async function fetchFeed(
   target: FetchTarget,
+  crawler: Crawler,
+  now: () => number,
+): Promise<FetchOutcome> {
+  switch (target.source) {
+    case 'feed':
+    case 'page':
+      return fetchDocument(
+        target,
+        FORMATS[target.source],
+        crawler.userAgent,
+        now,
+      )
+    case 'rendered-page':
+      return renderPage(target.url, crawler)
+  }
+}
+
+export async function renderPage(
+  url: string,
+  crawler: Crawler,
+): Promise<FetchOutcome> {
+  try {
+    const page = await crawler.render(url)
+    if (page.status < 200 || page.status >= 300) {
+      return { kind: 'http-error', status: page.status, retryAfterSec: null }
+    }
+    const parsed = parsePage(page.html, page.url)
+    return parsed.ok
+      ? {
+          kind: 'ok',
+          feed: parsed.feed,
+          etag: null,
+          lastModified: null,
+          movedTo: null,
+        }
+      : { kind: 'parse-error', message: parsed.message }
+  } catch (e) {
+    return {
+      kind: 'network-error',
+      message: e instanceof Error ? e.message : String(e),
+    }
+  }
+}
+
+async function fetchDocument(
+  target: FetchTarget,
+  format: (typeof FORMATS)[keyof typeof FORMATS],
   userAgent: string,
   now: () => number,
 ): Promise<FetchOutcome> {
-  const headers = new Headers({ Accept: FEED_ACCEPT })
-  if (target.etag) headers.set('If-None-Match', target.etag)
-  if (target.lastModified) headers.set('If-Modified-Since', target.lastModified)
-  const result = await crawl(new URL(target.url), headers, userAgent)
+  const conditional: Record<string, string> = {}
+  if (target.etag) conditional['If-None-Match'] = target.etag
+  if (target.lastModified)
+    conditional['If-Modified-Since'] = target.lastModified
+  const result = await crawl(
+    new URL(target.url),
+    format.accept,
+    userAgent,
+    conditional,
+  )
   if (result.kind !== 'response') return result
   const { res, body } = result
 
@@ -106,7 +171,10 @@ export async function fetchFeed(
       retryAfterSec: parseRetryAfter(res.headers.get('Retry-After'), now()),
     }
   }
-  const parsed = parseFeed(decodeBody(body, res.headers.get('Content-Type')))
+  const parsed = format.parse(
+    decodeBody(body, res.headers.get('Content-Type')),
+    result.url,
+  )
   if (!parsed.ok) return { kind: 'parse-error', message: parsed.message }
   const base = result.url
   const feed = {
@@ -128,13 +196,9 @@ export type PageOutcome =
 
 export async function fetchPage(
   url: URL,
-  userAgent: string,
+  { userAgent }: Pick<Crawler, 'userAgent'>,
 ): Promise<PageOutcome> {
-  const result = await crawl(
-    url,
-    new Headers({ Accept: PAGE_ACCEPT }),
-    userAgent,
-  )
+  const result = await crawl(url, PAGE_ACCEPT, userAgent)
   if (result.kind !== 'response') return result
   const { res, body } = result
   if (!res.ok) return { kind: 'http-error', status: res.status }

@@ -24,6 +24,9 @@ crons = ["*/5 * * * *"]
 [observability]
 enabled = true
 
+[browser]
+binding = "BROWSER"
+
 [vars]
 ACCESS_TEAM_DOMAIN = "https://p1ass.cloudflareaccess.com"
 ACCESS_AUD = "fa0f1db2613309c376a32aa320ccc1e61586ca4c3825a7ebfd3d222ab054b31c"

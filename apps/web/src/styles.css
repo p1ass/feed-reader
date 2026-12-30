@@ -1270,6 +1270,15 @@ label.candidate:has(:checked) {
   font-size: 0.8rem;
 }
 
+.page-entries {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  color: var(--fg-muted);
+  font-size: 0.85rem;
+}
+
 .link-button {
   padding: 0;
   border: 0;

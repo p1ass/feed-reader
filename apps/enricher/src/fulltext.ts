@@ -1,3 +1,4 @@
+import { browserHeaders } from '@feed-reader/shared/browser-headers'
 import {
   fetchRobots,
   isAllowed,
@@ -32,7 +33,7 @@ export function createPageFetcher(userAgent: string) {
 
   const get = (url: string) =>
     fetch(url, {
-      headers: { 'User-Agent': userAgent, Accept: 'text/html,*/*;q=0.5' },
+      headers: browserHeaders(userAgent, 'text/html,*/*;q=0.5'),
       redirect: 'follow',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })

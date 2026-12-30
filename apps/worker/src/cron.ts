@@ -1,4 +1,4 @@
-import { crawlDueFeeds } from './crawl/service.ts'
+import { type Crawler, crawlDueFeeds } from './crawl/service.ts'
 import {
   backfillCanonicalUrls,
   CANONICAL_BACKFILL_LIMIT,
@@ -8,11 +8,11 @@ import { backfillPreviews, PREVIEW_BACKFILL_LIMIT } from './previews/service.ts'
 
 export async function runCron(
   db: D1Database,
-  userAgent: string,
+  crawler: Crawler,
   now: () => number,
 ) {
   const stages: [string, () => Promise<unknown>][] = [
-    ['poll', () => crawlDueFeeds(db, userAgent, now)],
+    ['poll', () => crawlDueFeeds(db, crawler, now)],
     [
       'canonical backfill',
       () => backfillCanonicalUrls(db, CANONICAL_BACKFILL_LIMIT),
