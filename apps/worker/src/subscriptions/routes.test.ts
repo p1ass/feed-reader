@@ -250,6 +250,47 @@ describe('URL からのフィード検索 POST /subscriptions/discover', () => {
     })
   })
 
+  it('日付のないメニューしか抽出できないページは、ブラウザで描画して現れた日付のある記事を返す', async () => {
+    const menu =
+      '<ul><li><a href="/banking">Investment Banking</a></li><li><a href="/wealth">Wealth Management</a></li><li><a href="/research">Investment Research</a></li><li><a href="/careers">Careers and Benefits</a></li></ul>'
+    site['https://bank.example/reports'] = () =>
+      html(`<title>Reports</title></head><body>${menu}`)
+    rendered['https://bank.example/reports'] =
+      `<html><head><title>Reports</title></head><body>${menu}<section>
+        <a href="/r/3"><h3>2026: 3 Themes in Charts</h3><p>Dec 18, 2026</p></a>
+        <a href="/r/2"><h3>Election Reflections</h3><p>Dec 14, 2026</p></a>
+        <a href="/r/1"><h3>Global Macro Outlook</h3><p>Nov 16, 2026</p></a></section></body></html>`
+
+    expect(await discover('https://bank.example/reports')).toMatchObject({
+      kind: 'page',
+      source: 'rendered-page',
+      entries: [
+        { title: '2026: 3 Themes in Charts' },
+        { title: 'Election Reflections' },
+        { title: 'Global Macro Outlook' },
+      ],
+    })
+  })
+
+  it('描画しても日付のある記事が現れなければ、描画せずに抽出できた一覧を返す', async () => {
+    const listing =
+      '<ul><li><a href="/l/3">The Elephant in the Market</a></li><li><a href="/l/2">The Concentration Game</a></li><li><a href="/l/1">Worth Its Weight in Gold</a></li></ul>'
+    site['https://fund.example/library'] = () =>
+      html(`<title>Library</title></head><body>${listing}`)
+    rendered['https://fund.example/library'] =
+      `<html><body>${listing}</body></html>`
+
+    expect(await discover('https://fund.example/library')).toMatchObject({
+      kind: 'page',
+      source: 'page',
+      entries: [
+        { title: 'The Elephant in the Market' },
+        { title: 'The Concentration Game' },
+        { title: 'Worth Its Weight in Gold' },
+      ],
+    })
+  })
+
   it('アクセスを拒否したサイトは、ブラウザで開かずに取得の失敗を返す', async () => {
     site['https://blocked.example/news/'] = () =>
       new Response('forbidden', { status: 403 })
