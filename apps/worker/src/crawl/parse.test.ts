@@ -88,6 +88,24 @@ describe('フィードの解析 parseFeed', () => {
     })
   })
 
+  it('Bing ニュースの転送 URL は、取得のたびに変わる値を含まない元記事の URL にして記事の識別にも使う', () => {
+    const result =
+      parseFeed(`<rss version="2.0"><channel><title>BingNews</title>
+<item><title>Leaning Bull-ai-sh</title><link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=6b33cd784fc6&amp;url=https%3a%2f%2fwww.example.com%2fnews%2fleaning%2f&amp;c=4221&amp;mkt=ja-jp</link></item>
+</channel></rss>`)
+
+    expect(result).toMatchObject({
+      feed: {
+        entries: [
+          {
+            guid: 'https://www.example.com/news/leaning/',
+            url: 'https://www.example.com/news/leaning/',
+          },
+        ],
+      },
+    })
+  })
+
   it('Atom の entry を alternate のリンクと HTML の本文付きで解析する', () => {
     const result = parseFeed(`<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">

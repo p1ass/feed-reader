@@ -1,3 +1,4 @@
+import { resolveHref } from '../html.ts'
 import {
   asArray,
   attr,
@@ -49,7 +50,7 @@ function parseRss(channel: unknown, itemParent: unknown): ParseResult {
       title: textOf(channel.title),
       siteUrl: rssLink(channel.link),
       entries: items.filter(isNode).flatMap(item => {
-        const url = rssLink(item.link)
+        const url = relayedUrl(rssLink(item.link))
         const title = textOf(item.title)
         const publishedAt = parseDate(
           textOf(item.pubDate) ?? textOf(item.date) ?? textOf(item.issued),
@@ -114,6 +115,18 @@ function rssLink(links: unknown): string | null {
     if (typeof link === 'string' && link.trim()) return link.trim()
   }
   return atomLink(links)
+}
+
+const RELAYS: readonly { host: string; path: string; param: string }[] = [
+  { host: 'www.bing.com', path: '/news/apiclick.aspx', param: 'url' },
+]
+
+function relayedUrl(link: string | null): string | null {
+  if (link === null || !URL.canParse(link)) return link
+  const url = new URL(link)
+  const relay = RELAYS.find(r => r.host === url.host && r.path === url.pathname)
+  const target = relay && url.searchParams.get(relay.param)
+  return (target && resolveHref(target)?.href) || link
 }
 
 function atomLink(links: unknown): string | null {
