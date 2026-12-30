@@ -204,6 +204,33 @@ describe('フィードのないページの解析 parsePage', () => {
     ).toEqual({ ok: false, message: 'no dated articles in JSON' })
   })
 
+  it('公開時期が年月だけのカードは、その月の 1 日を公開日とし、本文中の年月は使わない', () => {
+    const result = parsePage(
+      `<table>
+<tr><td><a href="/3.pdf">An Expanding Market Universe</a></td><td>Graham Capital</td><td>Jun 2026</td></tr>
+<tr><td><a href="/2.pdf">日本株式の構造変化の分析</a></td><td>Graham Capital</td><td>2025年9月</td></tr>
+<tr><td><a href="/1.pdf">Commodity Performance</a></td><td>Returns since May 2013 by sector</td><td></td></tr>
+</table>`,
+      'https://fund.example/papers',
+    )
+
+    expect(result).toMatchObject({
+      feed: {
+        entries: [
+          {
+            title: 'An Expanding Market Universe',
+            publishedAt: Date.UTC(2026, 5, 1),
+          },
+          {
+            title: '日本株式の構造変化の分析',
+            publishedAt: Date.UTC(2025, 8, 1),
+          },
+          { title: 'Commodity Performance', publishedAt: null },
+        ],
+      },
+    })
+  })
+
   it('記事の一覧がないページは解析の失敗とする', () => {
     expect(
       parsePage(
