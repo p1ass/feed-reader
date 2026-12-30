@@ -108,6 +108,102 @@ describe('フィードのないページの解析 parsePage', () => {
     })
   })
 
+  it('「2026年10-12月期」のような期間は日付とみなさず、カードの公開日を使う', () => {
+    const result = parsePage(
+      `<main><ul>
+<li><a href="/r/3"><h3>今後の市場見通しと投資戦略</h3><p>2026年10-12月期の資料で解説します</p><p>2026/11/12</p></a></li>
+<li><a href="/r/2"><h3>日本株式の今後の見通し</h3><p>2026年10-12月期の資料で解説します</p><p>2026/11/06</p></a></li>
+<li><a href="/r/1"><h3>米国の中間選挙の歴史</h3><p>2026年10-12月期の資料で解説します</p></a></li>
+</ul></main>`,
+      'https://research.example/',
+    )
+
+    expect(result).toMatchObject({
+      feed: {
+        entries: [
+          { publishedAt: Date.UTC(2026, 10, 12) },
+          { publishedAt: Date.UTC(2026, 10, 6) },
+          { publishedAt: null },
+        ],
+      },
+    })
+  })
+
+  it('JSON では日付を持つ記事の一覧を選び、新しい順に抽出する', () => {
+    const result = parsePage(
+      JSON.stringify({
+        headline: 'Market Insights',
+        menu: [
+          { title: 'ファンド', url: '/funds/' },
+          { title: 'ETF', url: '/etf/' },
+          { title: '会社概要', url: '/about/' },
+          { title: '採用', url: '/careers/' },
+        ],
+        list: {
+          pages: [
+            {
+              title: 'Guide to the Markets',
+              url: '/guide/',
+              description: '株式 & 債券の資料',
+              sortDate: 1791972180000,
+            },
+            {
+              title: '今後の市場見通し',
+              url: '/views/08/',
+              description: null,
+              sortDate: 1794545460000,
+            },
+            { title: '米国株式', url: '/views/05/', date: '2026/11/06' },
+          ],
+        },
+      }),
+      'https://asset.example/insights/list.model.json',
+    )
+
+    expect(result).toEqual({
+      ok: true,
+      feed: {
+        title: 'Market Insights',
+        siteUrl: null,
+        entries: [
+          {
+            guid: 'https://asset.example/views/08/#2026-11-13',
+            url: 'https://asset.example/views/08/',
+            title: '今後の市場見通し',
+            author: null,
+            publishedAt: 1794545460000,
+            contentHtml: null,
+          },
+          {
+            guid: 'https://asset.example/views/05/#2026-11-06',
+            url: 'https://asset.example/views/05/',
+            title: '米国株式',
+            author: null,
+            publishedAt: Date.UTC(2026, 10, 6),
+            contentHtml: null,
+          },
+          {
+            guid: 'https://asset.example/guide/#2026-10-14',
+            url: 'https://asset.example/guide/',
+            title: 'Guide to the Markets',
+            author: null,
+            publishedAt: 1791972180000,
+            contentHtml: '<p>株式 &#38; 債券の資料</p>',
+          },
+        ],
+      },
+    })
+  })
+
+  it('日付のない項目しかない JSON は解析の失敗とする', () => {
+    expect(
+      parsePage(
+        '[{"title":"ファンド","url":"/funds/"},{"title":"ETF","url":"/etf/"},{"title":"採用","url":"/careers/"}]',
+        'https://asset.example/menu.json',
+      ),
+    ).toEqual({ ok: false, message: 'no dated articles in JSON' })
+  })
+
   it('記事の一覧がないページは解析の失敗とする', () => {
     expect(
       parsePage(
