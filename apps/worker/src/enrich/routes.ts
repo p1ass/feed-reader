@@ -7,6 +7,7 @@ import {
 import { EntryId } from '@feed-reader/shared/entries'
 import { Hono } from 'hono'
 import { saveEmbedding } from '../embeddings/service.ts'
+import { replaceFigures } from '../figures/service.ts'
 import { idParam, jsonBody, parseOr400 } from '../request.ts'
 import { relayToSarashina, type SarashinaApi } from '../sarashina.ts'
 import {
@@ -42,6 +43,20 @@ async function sameSecret(a: string, b: string): Promise<boolean> {
   return diff === 0
 }
 
+function attachments(db: D1Database, id: EntryId, report: EnrichReport) {
+  switch (report.kind) {
+    case 'complete': {
+      const { embedding, fulltext_html, figures = [] } = report.request
+      return [
+        saveEmbedding(db, id, embedding),
+        ...(fulltext_html ? replaceFigures(db, id, figures) : []),
+      ]
+    }
+    case 'fail':
+      return []
+  }
+}
+
 async function applyReport(
   db: D1Database,
   id: EntryId,
@@ -60,11 +75,7 @@ async function applyReport(
     to,
     reportedColumns(report, found.stored),
   )
-  const [result] = await db.batch(
-    report.kind === 'complete'
-      ? [update, saveEmbedding(db, id, report.request.embedding)]
-      : [update],
-  )
+  const [result] = await db.batch([update, ...attachments(db, id, report)])
   if (result?.results.length !== 1) {
     return Response.json({ error: 'state changed, retry' }, { status: 409 })
   }

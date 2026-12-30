@@ -8,6 +8,7 @@ import {
 import { enrichRoutes } from './enrich/routes.ts'
 import { entryRoutes } from './entries/routes.ts'
 import { entryStateRoutes } from './entry-states/routes.ts'
+import { figureRoutes } from './figures/routes.ts'
 import { frontPageRoutes } from './front-page/routes.ts'
 import { iconRoutes } from './icons/routes.ts'
 import { monitoringRoutes } from './monitoring/routes.ts'
@@ -31,6 +32,7 @@ export function apiRoutes(deps: Partial<ApiDeps> = {}) {
   app.route('/', entryRoutes(now))
   app.route('/', entryStateRoutes(now))
   app.route('/', iconRoutes(now, deps.fetcher))
+  app.route('/', figureRoutes())
   app.route('/', searchRoutes())
   app.route('/', frontPageRoutes())
   return app

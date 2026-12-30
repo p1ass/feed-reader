@@ -3,6 +3,7 @@ import {
   type LeasedEntry,
   LeaseResponse,
 } from '@feed-reader/shared/enrich'
+import { type FigureId, figurePath } from '@feed-reader/shared/figures'
 
 export type SarashinaApi = 'translate' | 'chat/completions'
 
@@ -46,6 +47,7 @@ export function createWorkerApi(config: WorkerApiConfig) {
   }
 
   return {
+    figureUrl: (id: FigureId) => `${config.baseUrl}${figurePath(id)}`,
     async lease(limit: number): Promise<LeasedEntry[]> {
       return LeaseResponse.parse(await post('/lease', { limit })).entries
     },

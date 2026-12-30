@@ -1,5 +1,5 @@
 import type { CompleteRequest, LeasedEntry } from '@feed-reader/shared/enrich'
-import { displayedBody } from '@feed-reader/shared/entries'
+import { displayedBody, type EntryId } from '@feed-reader/shared/entries'
 import type { WorkerApi } from './api.ts'
 import { type FullTextOutcome, pickBody } from './fulltext.ts'
 import { namesToKeep } from './glossary.ts'
@@ -13,7 +13,7 @@ const MIN_SUMMARY_SOURCE_CHARS = 200
 
 export type RunDeps = {
   api: WorkerApi
-  fullText: (url: string) => Promise<FullTextOutcome>
+  fullText: (entry: { id: EntryId; url: string }) => Promise<FullTextOutcome>
   plamo: Plamo
   sarashina: { translate: Translate }
   summarize: (title: string, text: string) => Promise<string | null>
@@ -96,10 +96,13 @@ async function enrichOne(
   }
   try {
     const page: FullTextOutcome = entry.url
-      ? await deps.fullText(entry.url)
+      ? await deps.fullText({ id: entry.id, url: entry.url })
       : { kind: 'skipped', reason: 'no url' }
     ms.fetch = deps.now() - started
-    const { fulltextHtml, bodyHtml } = pickBody(page, entry.content_html)
+    const { fulltextHtml, figures, bodyHtml } = pickBody(
+      page,
+      entry.content_html,
+    )
     report.fulltext = fulltextHtml
       ? 'extracted'
       : page.kind === 'skipped'
@@ -115,6 +118,7 @@ async function enrichOne(
       lang,
       embedding: [],
     }
+    if (fulltextHtml !== null) result.figures = figures
 
     if (lang === 'en' && started - published <= config.translateDays * DAY_MS) {
       const t = deps.now()

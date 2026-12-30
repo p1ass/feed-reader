@@ -7,6 +7,10 @@ export function parseFragment(html: string) {
   return document
 }
 
+export function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, ch => `&#${ch.codePointAt(0)};`)
+}
+
 export function htmlToText(html: string): string {
   const document = parseFragment(html)
   for (const el of Array.from(

@@ -77,6 +77,27 @@ describe('重複した記事の統合 backfillCanonicalUrls', () => {
     ])
   })
 
+  it('重複の記事の図は、全文と一緒に残す記事へ引き継ぐ', async () => {
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, is_aggregator, created_at) VALUES
+        (1, 'https://zenn.dev/feed', 'Zennのトレンド', 1, 0),
+        (2, 'https://zenn.dev/p/ubie_dev/feed', 'Ubie', 0, 0);
+      INSERT INTO entries (id, feed_id, guid, url, fulltext_html, enrich_state, created_at) VALUES
+        (1, 1, 'trend-guid', 'https://zenn.dev/ubie_dev/articles/abc', '<p>Full text</p>', 'done', 10);
+      INSERT INTO entries (id, feed_id, guid, url, enrich_state, created_at) VALUES
+        (2, 2, 'own-guid', 'https://zenn.dev/ubie_dev/articles/abc', 'pending', 20);
+      INSERT INTO entry_figures (id, entry_id, webp) VALUES
+        ('00000000000000000000000000000001', 1, x'01');
+    `)
+
+    await backfillCanonicalUrls(d1(sqlite), 10)
+
+    expect(
+      sqlite.prepare('SELECT id, entry_id FROM entry_figures').all(),
+    ).toEqual([{ id: '00000000000000000000000000000001', entry_id: 2 }])
+  })
+
   it('残す記事が未加工なら、古い要約より加工済みの重複の要約を優先する', async () => {
     const sqlite = migratedSqlite()
     sqlite.exec(`

@@ -10,6 +10,7 @@
     "./enrich": "./src/enrich.ts",
     "./entries": "./src/entries.ts",
     "./entry-states": "./src/entry-states.ts",
+    "./figures": "./src/figures.ts",
     "./front-page": "./src/front-page.ts",
     "./monitoring": "./src/monitoring.ts",
     "./robots": "./src/robots.ts",

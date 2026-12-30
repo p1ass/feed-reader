@@ -164,7 +164,7 @@ Worker、web、enricher の間の API の定義と、複数のアプリで同じ
 
 ### enricher
 
-`apps/enricher/src/` は単一の処理の流れなので、ディレクトリを分割せず、domain.md の加工の表の概念ごとに 1 ファイル（`fulltext.ts`、`lang.ts`、`translation.ts`、`summary.ts`、`embedding.ts`）を置く。`run.ts` が各概念の関数を順に呼び、`main.ts` が環境変数から依存関係を構築する。外部との境界は、Worker の API を呼ぶ `api.ts`、翻訳のモデルを呼ぶ `plamo.ts`、HTML を解析する `html.ts` に置く。
+`apps/enricher/src/` は単一の処理の流れなので、ディレクトリを分割せず、domain.md の加工の表の概念ごとに 1 ファイル（`fulltext.ts`、`lang.ts`、`translation.ts`、`summary.ts`、`embedding.ts`）を置く。`run.ts` が各概念の関数を順に呼び、`main.ts` が環境変数から依存関係を構築する。外部との境界は、Worker の API を呼ぶ `api.ts`、翻訳のモデルを呼ぶ `plamo.ts`、HTML を解析する `html.ts`、PDF を解析する `pdf.ts` に置く。
 
 ### 非公開のモジュールの参照の検出
 
