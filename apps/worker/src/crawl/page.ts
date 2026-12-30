@@ -224,8 +224,12 @@ const DATES: readonly {
   read: (m: string[]) => [year: string, month: number, day: string]
 }[] = [
   {
-    pattern: /\b(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})日?/,
+    pattern: /\b(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/,
     read: ([, y = '', m = '', d = '']) => [y, Number(m), d],
+  },
+  {
+    pattern: /\b(\d{4})\s*([-/.])\s*(\d{1,2})\s*\2\s*(\d{1,2})(?!\d)/,
+    read: ([, y = '', , m = '', d = '']) => [y, Number(m), d],
   },
   {
     pattern: new RegExp(`\\b${MONTH}\\s+(\\d{1,2}),?\\s+(\\d{4})`, 'i'),

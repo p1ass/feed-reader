@@ -108,6 +108,27 @@ describe('フィードのないページの解析 parsePage', () => {
     })
   })
 
+  it('「2026年10-12月期」のような期間は日付とみなさず、カードの公開日を使う', () => {
+    const result = parsePage(
+      `<main><ul>
+<li><a href="/r/3"><h3>今後の市場見通しと投資戦略</h3><p>2026年10-12月期の資料で解説します</p><p>2026/11/12</p></a></li>
+<li><a href="/r/2"><h3>日本株式の今後の見通し</h3><p>2026年10-12月期の資料で解説します</p><p>2026/11/06</p></a></li>
+<li><a href="/r/1"><h3>米国の中間選挙の歴史</h3><p>2026年10-12月期の資料で解説します</p></a></li>
+</ul></main>`,
+      'https://research.example/',
+    )
+
+    expect(result).toMatchObject({
+      feed: {
+        entries: [
+          { publishedAt: Date.UTC(2026, 10, 12) },
+          { publishedAt: Date.UTC(2026, 10, 6) },
+          { publishedAt: null },
+        ],
+      },
+    })
+  })
+
   it('記事の一覧がないページは解析の失敗とする', () => {
     expect(
       parsePage(
