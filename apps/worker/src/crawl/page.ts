@@ -1,5 +1,7 @@
 import { parseHTML } from 'linkedom'
 import { resolveHref } from '../html.ts'
+import { isOnlyDate, parseDate } from './date.ts'
+import { parseJsonPage } from './json-page.ts'
 import type { ParsedEntry, ParseResult } from './parse.ts'
 
 const MAX_ENTRIES = 30
@@ -26,7 +28,13 @@ type LinksByUrl = Map<string, PageElement[]>
 type Card = { url: string; links: PageElement[]; root: PageElement }
 type Article = { url: string; title: string; publishedAt: number | null }
 
-export function parsePage(html: string, pageUrl: string): ParseResult {
+export function parsePage(body: string, pageUrl: string): ParseResult {
+  return /^\s*[[{]/.test(body)
+    ? parseJsonPage(body, pageUrl)
+    : parseHtmlPage(body, pageUrl)
+}
+
+function parseHtmlPage(html: string, pageUrl: string): ParseResult {
   const document: Pick<PageElement, 'querySelector' | 'querySelectorAll'> =
     parseHTML(html).document
   const best = linkGroups(document.querySelectorAll('a[href]'), pageUrl)
@@ -201,56 +209,10 @@ function weightOf(articles: Article[]): number {
   )
 }
 
-function isOnlyDate(text: string): boolean {
-  return DATES.some(
-    ({ pattern }) =>
-      pattern.test(text) && !/[\p{L}\p{N}]/u.test(text.replace(pattern, '')),
-  )
-}
-
 function dateIn(root: PageElement): number | null {
   const stamps = all(root, 'time').map(e => e.getAttribute('datetime') ?? '')
   return (
     [...stamps, ...ownTexts(root)].map(parseDate).find(at => at !== null) ??
     null
   )
-}
-
-const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
-const MONTH = `(${MONTHS.join('|')})[a-z]*\\.?`
-
-const DATES: readonly {
-  pattern: RegExp
-  read: (m: string[]) => [year: string, month: number, day: string]
-}[] = [
-  {
-    pattern: /\b(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/,
-    read: ([, y = '', m = '', d = '']) => [y, Number(m), d],
-  },
-  {
-    pattern: /\b(\d{4})\s*([-/.])\s*(\d{1,2})\s*\2\s*(\d{1,2})(?!\d)/,
-    read: ([, y = '', , m = '', d = '']) => [y, Number(m), d],
-  },
-  {
-    pattern: new RegExp(`\\b${MONTH}\\s+(\\d{1,2}),?\\s+(\\d{4})`, 'i'),
-    read: ([, m = '', d = '', y = '']) => [y, monthOf(m), d],
-  },
-  {
-    pattern: new RegExp(`\\b(\\d{1,2})\\s+${MONTH}\\s+(\\d{4})`, 'i'),
-    read: ([, d = '', m = '', y = '']) => [y, monthOf(m), d],
-  },
-]
-
-function monthOf(name: string) {
-  return MONTHS.indexOf(name.toLowerCase()) + 1
-}
-
-function parseDate(text: string): number | null {
-  for (const { pattern, read } of DATES) {
-    const match = text.match(pattern)
-    if (!match) continue
-    const [year, month, day] = read(match)
-    return Date.UTC(Number(year), month - 1, Number(day))
-  }
-  return null
 }

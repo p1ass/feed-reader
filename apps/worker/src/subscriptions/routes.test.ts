@@ -217,6 +217,39 @@ describe('URL からのフィード検索 POST /subscriptions/discover', () => {
     })
   })
 
+  it('日付のないリンクしかないページが記事の一覧の JSON を参照していれば、JSON の記事を返す', async () => {
+    site['https://asset.example/insights/'] = () =>
+      html(`<title>Insights</title></head><body>
+        <div data-comp-prop-url="/api/list.model.json?v=123"></div><ul>
+        <li><a href="/bios/a"><h3>チーフ・ストラテジストの経歴</h3></a></li>
+        <li><a href="/bios/b"><h3>シニア・ストラテジストの経歴</h3></a></li>
+        <li><a href="/bios/c"><h3>マーケット・アナリストの経歴</h3></a></li></ul>`)
+    site['https://asset.example/api/list.model.json'] = () =>
+      Response.json({
+        headline: 'Market Insights',
+        pages: [
+          { title: '米国株式', url: '/v/3', displayDate: '2026/11/12' },
+          { title: '日本株式', url: '/v/2', displayDate: '2026/11/06' },
+          { title: '債券', url: '/v/1', displayDate: '2026/10/23' },
+        ],
+      })
+
+    expect(await discover('https://asset.example/insights/')).toEqual({
+      kind: 'page',
+      page: {
+        url: 'https://asset.example/api/list.model.json',
+        title: 'Market Insights',
+        subscribed: null,
+      },
+      source: 'page',
+      entries: [
+        { title: '米国株式', published_at: Date.UTC(2026, 10, 12) },
+        { title: '日本株式', published_at: Date.UTC(2026, 10, 6) },
+        { title: '債券', published_at: Date.UTC(2026, 9, 23) },
+      ],
+    })
+  })
+
   it('アクセスを拒否したサイトは、ブラウザで開かずに取得の失敗を返す', async () => {
     site['https://blocked.example/news/'] = () =>
       new Response('forbidden', { status: 403 })
@@ -306,6 +339,57 @@ describe('フィードの購読 POST /feeds', () => {
       { title: '二番目に公開した記事', read: 1 },
       { title: '三番目に公開した記事', read: 1 },
       { title: '購読後に公開した記事', read: 0 },
+    ])
+  })
+
+  it('JSON の一覧で、同じ URL のまま公開日が新しくなった記事を未読の新着として届ける', async () => {
+    const listing = (guideDate: string) => () =>
+      Response.json({
+        pages: [
+          { title: 'Guide to the Markets', url: '/guide/', date: guideDate },
+          { title: '米国株式', url: '/v/2', date: '2026/11/12' },
+          { title: '日本株式', url: '/v/1', date: '2026/11/06' },
+        ],
+      })
+    site['https://asset.example/list.json'] = listing('2026/10/14')
+    await subscribe('https://asset.example/list.json', { kind: 'none' }, 'page')
+    await request('/feeds/1/refetch', send('POST'))
+    site['https://asset.example/list.json'] = listing('2027/01/08')
+
+    await request('/feeds/1/refetch', send('POST'))
+
+    expect(
+      sqlite
+        .prepare(
+          `SELECT e.title, e.url, date(e.published_at / 1000, 'unixepoch') AS published, s.read_at IS NOT NULL AS read
+          FROM entries e LEFT JOIN entry_states s ON s.entry_id = e.id ORDER BY e.published_at`,
+        )
+        .all(),
+    ).toEqual([
+      {
+        title: 'Guide to the Markets',
+        url: 'https://asset.example/guide/',
+        published: '2026-10-14',
+        read: 1,
+      },
+      {
+        title: '日本株式',
+        url: 'https://asset.example/v/1',
+        published: '2026-11-06',
+        read: 1,
+      },
+      {
+        title: '米国株式',
+        url: 'https://asset.example/v/2',
+        published: '2026-11-12',
+        read: 1,
+      },
+      {
+        title: 'Guide to the Markets',
+        url: 'https://asset.example/guide/',
+        published: '2027-01-08',
+        read: 0,
+      },
     ])
   })
 
