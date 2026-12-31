@@ -64,7 +64,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -112,7 +111,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -169,7 +167,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -212,7 +209,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -255,7 +251,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -302,7 +297,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -352,7 +346,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -393,7 +386,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -436,7 +428,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -491,7 +482,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -501,7 +491,7 @@ describe('加工の実行 run', () => {
     expect([...worker.completed.keys()]).toEqual([2])
   })
 
-  it('要約の対象期間内に公開された記事は生成した要約を報告する', async () => {
+  it('生成した要約を報告する', async () => {
     const worker = fakeWorker([
       [
         {
@@ -531,7 +521,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -574,7 +563,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -618,7 +606,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       report => reports.push(report),
@@ -630,7 +617,7 @@ describe('加工の実行 run', () => {
     })
   })
 
-  it('要約の対象期間より古い記事は要約を生成しない', async () => {
+  it('翻訳の対象期間より古い記事にも要約を生成する', async () => {
     const worker = fakeWorker([
       [
         {
@@ -639,7 +626,7 @@ describe('加工の実行 run', () => {
           title: '検索基盤の刷新',
           feed_title: 'Blog',
           feed_source: 'feed',
-          published_at: 1_800_000_000_000 - 7 * 24 * 60 * 60 * 1000 - 1,
+          published_at: 1_800_000_000_000 - 365 * 24 * 60 * 60 * 1000,
           content_html: `<p>${'検索基盤を刷新した。'.repeat(20)}</p>`,
         },
       ],
@@ -660,13 +647,12 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
     )
 
-    expect(worker.completed.get(1)?.summary).toBeUndefined()
+    expect(worker.completed.get(1)?.summary).toBe('検索基盤の刷新の要約')
   })
 
   it('本文が 200 文字に満たない記事は要約を生成しない', async () => {
@@ -699,7 +685,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -741,7 +726,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       report => reports.push(report),
@@ -796,7 +780,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 1,
       },
       () => {},

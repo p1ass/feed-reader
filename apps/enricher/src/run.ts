@@ -26,7 +26,6 @@ export type RunConfig = {
   leaseLimit: number
   articleConcurrency: number
   translateDays: number
-  summaryDays: number
   maxEntries: number
 }
 
@@ -130,7 +129,6 @@ async function enrichOne(
     const title = entry.title ?? ''
     const lang = detectLang(`${title} ${htmlToText(bodyHtml).slice(0, 500)}`)
     report.lang = lang
-    const published = entry.published_at ?? started
     const result: CompleteRequest = {
       fulltext_html: fulltextHtml,
       lang,
@@ -167,10 +165,7 @@ async function enrichOne(
         content_html: entry.content_html,
       }) ?? '',
     )
-    if (
-      started - published <= config.summaryDays * DAY_MS &&
-      [...displayedText].length >= MIN_SUMMARY_SOURCE_CHARS
-    ) {
+    if ([...displayedText].length >= MIN_SUMMARY_SOURCE_CHARS) {
       const s = deps.now()
       try {
         result.summary = await deps.summarize(

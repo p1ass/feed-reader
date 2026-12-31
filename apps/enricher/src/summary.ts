@@ -1,21 +1,25 @@
 import type { ChatMessage, Sarashina } from './sarashina.ts'
 
-const MAX_SOURCE_CHARS = 1800
+const MAX_SOURCE_CHARS = { sarashina: 12_000, runner: 1800 }
 const MIN_SUMMARY_CHARS = 20
 const MAX_SUMMARY_CHARS = 120
 
 const SYSTEM_PROMPT =
   'あなたはニュースの編集者です。記事を読むかどうかを読者が判断できる要約を書きます。'
 
-function userPrompt(title: string, text: string) {
-  const source = [...text].slice(0, MAX_SOURCE_CHARS).join('')
+function userPrompt(title: string, source: string) {
   return `次の記事の要点を、日本語の1文で60字から90字で書いてください。\n条件:\n- 記事が伝える具体的な内容や結論を書く\n- 挨拶、自己紹介、連載の案内、「この記事は」「本記事では」は書かない\n- 本文にない事実を加えない\n- 要約の文だけを出力する\n\nタイトル: ${title}\n本文: ${source}`
 }
 
-function messages(title: string, text: string): ChatMessage[] {
+function messages(
+  title: string,
+  text: string,
+  maxSourceChars: number,
+): ChatMessage[] {
+  const source = [...text].slice(0, maxSourceChars).join('')
   return [
     { role: 'system', content: SYSTEM_PROMPT },
-    { role: 'user', content: userPrompt(title, text) },
+    { role: 'user', content: userPrompt(title, source) },
   ]
 }
 
@@ -38,7 +42,9 @@ export function createSarashinaSummarizer(
   sarashina: Pick<Sarashina, 'chat'>,
 ): Summarize {
   return async (title, text) => {
-    const outcome = await sarashina.chat(messages(title, text))
+    const outcome = await sarashina.chat(
+      messages(title, text, MAX_SOURCE_CHARS.sarashina),
+    )
     if (!outcome || outcome.finishReason === 'length') return null
     return acceptedSummary(outcome.content)
   }
@@ -60,7 +66,7 @@ export function createSummarizer(baseUrl: string): Summarize {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        messages: messages(title, text),
+        messages: messages(title, text, MAX_SOURCE_CHARS.runner),
         temperature: 0.2,
         max_tokens: 200,
         cache_prompt: false,

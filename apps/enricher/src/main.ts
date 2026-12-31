@@ -65,7 +65,6 @@ const result = await run(
     leaseLimit: number('LEASE_LIMIT', articleConcurrency * 2),
     articleConcurrency,
     translateDays: number('TRANSLATE_DAYS', 14),
-    summaryDays: number('SUMMARY_DAYS', 7),
     maxEntries: number('MAX_ENTRIES', Number.MAX_SAFE_INTEGER),
   },
   report => console.log(JSON.stringify({ event: 'article', ...report })),
