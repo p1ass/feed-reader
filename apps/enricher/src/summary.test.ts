@@ -205,6 +205,23 @@ describe('要約の生成 createSummarizer', () => {
 })
 
 describe('要約のモデルの切り替え summarizeInOrder', () => {
+  it('Sarashina には、前置きの長いレポートの本論まで含めた本文を渡す', async () => {
+    let userMessage = ''
+    const summarize = createSarashinaSummarizer({
+      chat: async messages => {
+        userMessage = messages[1]?.content ?? ''
+        return {
+          content: '民主党の勝利が財政政策と市場に与える影響を分析した。',
+          finishReason: 'stop',
+        }
+      },
+    })
+
+    await summarize('選挙を振り返って', `${'注'.repeat(11_990)}本論である。`)
+
+    expect(userMessage).toContain('本論である。')
+  })
+
   it('Sarashina の要約を採用したら、ほかのモデルの要約は使わない', async () => {
     vi.stubGlobal('fetch', async () =>
       Response.json({

@@ -36,7 +36,8 @@ jobs:
   enrich:
     if: github.event_name != 'schedule' || vars.ENRICH_ENABLED == 'true'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 50
+    # BUDGET_MIN を過ぎると新しい記事の加工は始めないが、直前に始めた長いレポート 3 件の翻訳には 1 時間以上かかる
+    timeout-minutes: 150
     env:
       E2E: ${{ inputs.mode == 'e2e' }}
     steps:

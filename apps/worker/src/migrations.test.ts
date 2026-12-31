@@ -137,3 +137,26 @@ describe('migration 0012 の公開日の再抽出', () => {
     ])
   })
 })
+
+describe('migration 0013 の要約の対象の拡大', () => {
+  it('最近 7 日に届いた要約のない加工済みの記事だけを未処理に戻す', () => {
+    const sqlite = migratedSqlite()
+    sqlite.exec(`
+      INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0);
+      INSERT INTO entries (id, feed_id, guid, summary, created_at, enrich_state, enriched_at) VALUES
+        (1, 1, 'recent', NULL, (unixepoch() - 6 * 86400) * 1000, 'done', 500),
+        (2, 1, 'summarized', '要約', (unixepoch() - 6 * 86400) * 1000, 'done', 500),
+        (3, 1, 'old', NULL, (unixepoch() - 8 * 86400) * 1000, 'done', 500);
+    `)
+
+    sqlite.exec(migration('0013_summarize_recent_arrivals.sql'))
+
+    expect(
+      sqlite.prepare('SELECT id, enrich_state FROM entries ORDER BY id').all(),
+    ).toEqual([
+      { id: 1, enrich_state: 'pending' },
+      { id: 2, enrich_state: 'done' },
+      { id: 3, enrich_state: 'done' },
+    ])
+  })
+})
