@@ -126,6 +126,15 @@ export type FeedSettings = z.infer<typeof FeedSettings>
 export const MoveFeedRequest = z.object({ folder: FolderChoice })
 export type MoveFeedRequest = z.infer<typeof MoveFeedRequest>
 
+export const FEED_TITLE_LENGTH = 200
+
+export const RenameFeedRequest = z.object({
+  title: z
+    .string()
+    .check(z.trim(), z.minLength(1), z.maxLength(FEED_TITLE_LENGTH)),
+})
+export type RenameFeedRequest = z.infer<typeof RenameFeedRequest>
+
 export const UnsubscribeResult = z.object({
   removed_entries: z.int(),
 })

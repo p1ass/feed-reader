@@ -11,7 +11,7 @@
 | フィード | `Feed` | フィード | 購読している配信元。RSS か Atom、または記事の一覧ページ。`feeds` の行 | worker `subscriptions`、shared `subscriptions` |
 | フォルダ | `Folder` | フォルダ | フィードを分類するグループ。順序を持つ | worker `subscriptions`、shared `subscriptions` |
 | 購読 | `subscribe` / `unsubscribe` | フィードを追加、購読解除 | フィードの行を作成するか削除する操作 | worker `subscriptions` |
-| 配信の形式 | `FeedSource` | | フィードの取得元の種類。RSS か Atom の `feed`、記事の一覧ページの `page`、ブラウザで描画する一覧ページの `rendered-page` | shared `subscriptions` |
+| 配信の形式 | `FeedSource` | | フィードの取得元の種類。RSS か Atom の `feed`、記事の一覧ページかその JSON の `page`、ブラウザで描画する一覧ページの `rendered-page` | shared `subscriptions` |
 | フィードの発見 | `Discovery` | | サイトの URL から購読可能なフィードを探索した結果 | worker `subscriptions` |
 | フォルダの指定 | `FolderChoice` | | 追加先と移動先。なし、既存、新規のいずれか | shared `subscriptions` |
 | 購読の一覧 | `FolderTree` | サイドバー | フォルダとフィードのツリーと未読数 | worker `subscriptions`、shared `subscriptions`、web `subscriptions` |

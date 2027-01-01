@@ -26,7 +26,6 @@ export type RunConfig = {
   leaseLimit: number
   articleConcurrency: number
   translateDays: number
-  summaryDays: number
   maxEntries: number
 }
 
@@ -79,6 +78,24 @@ export async function run(
   }
 }
 
+function isWorthTranslating(
+  entry: LeasedEntry,
+  now: number,
+  config: RunConfig,
+): boolean {
+  switch (entry.feed_source) {
+    case 'feed':
+      return (
+        entry.published_at === null ||
+        now - entry.published_at <= config.translateDays * DAY_MS
+      )
+    // レポートの一覧は過去の分も読むために登録するので、公開日に関係なく翻訳する
+    case 'page':
+    case 'rendered-page':
+      return true
+  }
+}
+
 async function enrichOne(
   deps: RunDeps,
   config: RunConfig,
@@ -112,15 +129,15 @@ async function enrichOne(
     const title = entry.title ?? ''
     const lang = detectLang(`${title} ${htmlToText(bodyHtml).slice(0, 500)}`)
     report.lang = lang
-    const published = entry.published_at ?? started
     const result: CompleteRequest = {
       fulltext_html: fulltextHtml,
       lang,
       embedding: [],
     }
     if (fulltextHtml !== null) result.figures = figures
+    if (page.kind === 'extracted') result.published_at = page.publishedAt
 
-    if (lang === 'en' && started - published <= config.translateDays * DAY_MS) {
+    if (lang === 'en' && isWorthTranslating(entry, started, config)) {
       const t = deps.now()
       const { titleJa, body } = await translateEntry(
         { sarashina: deps.sarashina.translate, plamo: deps.plamo },
@@ -148,10 +165,7 @@ async function enrichOne(
         content_html: entry.content_html,
       }) ?? '',
     )
-    if (
-      started - published <= config.summaryDays * DAY_MS &&
-      [...displayedText].length >= MIN_SUMMARY_SOURCE_CHARS
-    ) {
+    if ([...displayedText].length >= MIN_SUMMARY_SOURCE_CHARS) {
       const s = deps.now()
       try {
         result.summary = await deps.summarize(

@@ -63,6 +63,7 @@ describe('全文の取得 createPageFetcher', () => {
           webp_base64: expect.stringMatching(/^UklGR/),
         },
       ],
+      publishedAt: null,
     })
   })
 
@@ -85,7 +86,93 @@ describe('全文の取得 createPageFetcher', () => {
       kind: 'extracted',
       html: '<p>Gold failed as a diversifier.</p><p><a href="https://a.example/note.pdf">PDF</a></p>',
       figures: [],
+      publishedAt: null,
     })
+  })
+
+  it('本文の外に PDF があれば、記事の URL の名前を含むものだけを本編として使う', async () => {
+    site({
+      'https://a.example/insights/election-reflections': html(
+        '<article><p>The election is reshaping policy.</p></article><div><a href="/pdfs/privacy.pdf">Privacy</a><a href="/pdfs/election-reflections/report.pdf">Read Report</a></div>',
+      ),
+      'https://a.example/pdfs/privacy.pdf': pdf([
+        'BT /F1 10 Tf 50 600 Td (This privacy statement is longer than the page that links to it.) Tj ET',
+      ]),
+      'https://a.example/pdfs/election-reflections/report.pdf': pdf([
+        'BT /F1 10 Tf 50 600 Td (The full report explains how the election is reshaping policy.) Tj ET',
+      ]),
+    })
+
+    const outcome = await createPageFetcher(
+      'test-agent',
+      figureUrl,
+    )({
+      id: EntryId.parse(7),
+      url: 'https://a.example/insights/election-reflections',
+    })
+
+    expect(outcome).toMatchObject({
+      kind: 'extracted',
+      html: '<p>The full report explains how the election is reshaping policy.</p><p><a href="https://a.example/pdfs/election-reflections/report.pdf">PDF</a></p>',
+    })
+  })
+
+  it('本文の外に利用規約の PDF しかなければ、ページの本文を全文にする', async () => {
+    site({
+      'https://a.example/insights/election-reflections': html(
+        '<article><p>The election is reshaping policy.</p></article><div><a href="/pdfs/privacy.pdf">Privacy</a></div>',
+      ),
+      'https://a.example/pdfs/privacy.pdf': pdf([
+        'BT /F1 10 Tf 50 600 Td (This privacy statement is longer than the page that links to it.) Tj ET',
+      ]),
+    })
+
+    const outcome = await createPageFetcher(
+      'test-agent',
+      figureUrl,
+    )({
+      id: EntryId.parse(7),
+      url: 'https://a.example/insights/election-reflections',
+    })
+
+    expect(outcome).toMatchObject({
+      kind: 'extracted',
+      html: expect.stringContaining('The election is reshaping policy.'),
+    })
+  })
+
+  it('記事のページのメタデータから公開日を抽出する', async () => {
+    site({
+      'https://a.example/post': () =>
+        new Response(
+          '<!doctype html><html><head><meta property="article:published_time" content="2026-11-10"></head><body><article><p>Capital markets are changing.</p></article></body></html>',
+          { headers: { 'Content-Type': 'text/html' } },
+        ),
+    })
+
+    const outcome = await createPageFetcher(
+      'test-agent',
+      figureUrl,
+    )({ id: EntryId.parse(7), url: 'https://a.example/post' })
+
+    expect(outcome).toMatchObject({ publishedAt: Date.UTC(2026, 10, 10) })
+  })
+
+  it('メタデータの公開日が年だけなら、日付だけを表示した箇所を公開日にする', async () => {
+    site({
+      'https://a.example/post': () =>
+        new Response(
+          '<!doctype html><html><head><meta property="article:published_time" content="2022"></head><body><article><p>Debt rose from March 1, 2020 onward.</p><p>July 27, 2022</p></article></body></html>',
+          { headers: { 'Content-Type': 'text/html' } },
+        ),
+    })
+
+    const outcome = await createPageFetcher(
+      'test-agent',
+      figureUrl,
+    )({ id: EntryId.parse(7), url: 'https://a.example/post' })
+
+    expect(outcome).toMatchObject({ publishedAt: Date.UTC(2022, 6, 27) })
   })
 
   it('PDF の冒頭の題名は、記事のタイトルと重複するので全文に含めない', async () => {
@@ -186,13 +273,13 @@ describe('全文の取得 createPageFetcher', () => {
     })
   })
 
-  it('書籍のように 40 ページを超える PDF は使わず、ページの本文を全文にする', async () => {
+  it('書籍のように 60 ページを超える PDF は使わず、ページの本文を全文にする', async () => {
     site({
       'https://a.example/post': html(
         '<article><p>The book is out today.</p><p><a href="/book.pdf">book</a></p></article>',
       ),
       'https://a.example/book.pdf': pdf(
-        Array<string>(41).fill(
+        Array<string>(61).fill(
           'BT /F1 10 Tf 50 400 Td (The book is much longer than the page that links to it.) Tj ET',
         ),
       ),

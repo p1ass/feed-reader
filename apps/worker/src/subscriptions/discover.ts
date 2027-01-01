@@ -11,7 +11,7 @@ import {
   parsePage,
   renderPage,
 } from '../crawl/service.ts'
-import { resolveHref, tagAttributes } from '../html.ts'
+import { decodeEntities, resolveHref, tagAttributes } from '../html.ts'
 
 export type Found = { url: string; title: string | null }
 
@@ -30,6 +30,8 @@ const CONVENTIONAL_PATHS = [
   '/index.xml',
   '/feed.xml',
 ]
+
+const MAX_JSON_PROBES = 5
 
 const FEED_TYPES = new Set(['application/rss+xml', 'application/atom+xml'])
 
@@ -103,7 +105,7 @@ async function discoverFromHtml(
     if (outcome.feed.entries.length > 0) return { kind: 'feed', feed }
     emptyFeed ??= feed
   }
-  const page = await pageOf(html, pageUrl, crawler)
+  const page = await pageOf(html, pageUrl, crawler, now)
   if (!page) {
     return emptyFeed
       ? { kind: 'feed', feed: emptyFeed }
@@ -111,7 +113,7 @@ async function discoverFromHtml(
   }
   return {
     kind: 'page',
-    page: { url: pageUrl, title: page.feed.title },
+    page: { url: page.url, title: page.feed.title },
     source: page.source,
     entries: page.feed.entries.map(entry => ({
       title: entry.title ?? entry.guid,
@@ -120,17 +122,63 @@ async function discoverFromHtml(
   }
 }
 
+type ArticlePage = { url: string; source: FeedSource; feed: ParsedFeed }
+
 async function pageOf(
   html: string,
   pageUrl: string,
   crawler: Crawler,
-): Promise<{ source: FeedSource; feed: ParsedFeed } | null> {
+  now: () => number,
+): Promise<ArticlePage | null> {
   const parsed = parsePage(html, pageUrl)
-  if (parsed.ok) return { source: 'page', feed: parsed.feed }
-  const rendered = await renderPage(pageUrl, crawler)
-  return rendered.kind === 'ok'
-    ? { source: 'rendered-page', feed: rendered.feed }
+  const listed: ArticlePage | null = parsed.ok
+    ? { url: pageUrl, source: 'page', feed: parsed.feed }
     : null
+  if (listed && hasDates(listed.feed)) return listed
+  const json = await jsonPageOf(html, pageUrl, crawler, now)
+  if (json) return json
+  // 日付のない一覧はサイトのメニューかもしれないので、描画して日付のある一覧が現れるか確認する
+  const rendered = await renderPage(pageUrl, crawler)
+  return rendered.kind === 'ok' && (!listed || hasDates(rendered.feed))
+    ? { url: pageUrl, source: 'rendered-page', feed: rendered.feed }
+    : listed
+}
+
+async function jsonPageOf(
+  html: string,
+  pageUrl: string,
+  crawler: Crawler,
+  now: () => number,
+): Promise<ArticlePage | null> {
+  for (const url of jsonLinks(html, pageUrl).slice(0, MAX_JSON_PROBES)) {
+    const outcome = await fetchFeed(
+      { url, source: 'page', etag: null, lastModified: null },
+      crawler,
+      now,
+    )
+    if (outcome.kind === 'ok' && hasDates(outcome.feed)) {
+      return { url, source: 'page', feed: outcome.feed }
+    }
+  }
+  return null
+}
+
+function hasDates(feed: ParsedFeed): boolean {
+  return feed.entries.some(entry => entry.publishedAt !== null)
+}
+
+function jsonLinks(html: string, pageUrl: string): string[] {
+  const { host } = new URL(pageUrl)
+  const urls = html
+    .matchAll(/="([^"\s]+\.json(?:\?[^"\s]*)?)"/g)
+    .flatMap(([, value = '']) => {
+      const url = resolveHref(decodeEntities(value), pageUrl)
+      if (url?.host !== host) return []
+      // v はキャッシュの更新用の値で、残すと同じ一覧を二重に購読できてしまう
+      url.searchParams.delete('v')
+      return [url.href]
+    })
+  return [...new Set(urls)]
 }
 
 function pageFailure(

@@ -42,6 +42,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: 'Fresh English post',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 1_800_000_000_000 - 24 * 60 * 60 * 1000,
           content_html: '<p>Fresh English post body text.</p>',
         },
@@ -63,7 +64,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -76,6 +76,53 @@ describe('加工の実行 run', () => {
     })
   })
 
+  it('ページから登録したフィードの記事は、古くても翻訳し、抽出した公開日を報告する', async () => {
+    const worker = fakeWorker([
+      [
+        {
+          id: EntryId.parse(1),
+          url: 'https://a.example/paper',
+          title: 'Old research paper',
+          feed_title: 'Library',
+          feed_source: 'page',
+          published_at: Date.UTC(2017, 7, 1),
+          content_html: null,
+        },
+      ],
+    ])
+
+    await run(
+      {
+        api: worker.api,
+        fullText: async () => ({
+          kind: 'extracted',
+          html: '<p>Trends persist in markets.</p>',
+          figures: [],
+          publishedAt: Date.UTC(2017, 7, 9),
+        }),
+        plamo: fakePlamo(source => `やく:${source}`),
+        sarashina: { translate: async () => null },
+        embed: async () => [0.5],
+        summarize: async () => null,
+        now: () => 1_800_000_000_000,
+      },
+      {
+        budgetMs: 60_000,
+        leaseLimit: 10,
+        articleConcurrency: 2,
+        translateDays: 14,
+        maxEntries: 100,
+      },
+      () => {},
+    )
+
+    expect(worker.completed.get(1)).toMatchObject({
+      title_ja: 'やく:Old research paper',
+      content_ja_html: '<p>やく:Trends persist in markets.</p>',
+      published_at: Date.UTC(2017, 7, 9),
+    })
+  })
+
   it('Sarashina の訳を優先し、リンクを壊した段落だけ plamo で訳し直す', async () => {
     const worker = fakeWorker([
       [
@@ -84,6 +131,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: 'Docker VMM is GA',
           feed_title: 'Docker',
+          feed_source: 'feed',
           published_at: 1_800_000_000_000 - 24 * 60 * 60 * 1000,
           content_html:
             '<p>Docker VMM is generally available.</p><p>Read <a href="/notes">the notes</a>.</p>',
@@ -119,7 +167,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -140,6 +187,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: 'Old English post',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 1_800_000_000_000 - 30 * 24 * 60 * 60 * 1000,
           content_html: '<p>Old English post body text.</p>',
         },
@@ -161,7 +209,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -182,6 +229,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: '日本語の記事です',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 1_800_000_000_000 - 24 * 60 * 60 * 1000,
           content_html: '<p>日本語の記事です body text.</p>',
         },
@@ -203,7 +251,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -225,6 +272,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: 'Fresh English post',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 1_800_000_000_000 - 24 * 60 * 60 * 1000,
           content_html: '<p>Fresh English post body text.</p>',
         },
@@ -249,7 +297,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -268,6 +315,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: '一つ目の記事',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 0,
           content_html: '<p>本文</p>',
         },
@@ -276,6 +324,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: '二つ目の記事',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 0,
           content_html: '<p>本文</p>',
         },
@@ -297,7 +346,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -314,6 +362,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: 'Go Turns 17',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 1_800_000_000_000 - 24 * 60 * 60 * 1000,
           content_html: '<p>Go Turns 17 body text.</p>',
         },
@@ -337,7 +386,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -355,6 +403,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: 'Cuttlefish on Mac',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 1_800_000_000_000 - 24 * 60 * 60 * 1000,
           content_html: '<p>We ported Cuttlefish to macOS.</p>',
         },
@@ -379,7 +428,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -400,6 +448,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: 'Broken',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 0,
           content_html: '<p>Broken body text.</p>',
         },
@@ -408,6 +457,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: 'Fine',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 0,
           content_html: '<p>Fine body text.</p>',
         },
@@ -432,7 +482,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -442,7 +491,7 @@ describe('加工の実行 run', () => {
     expect([...worker.completed.keys()]).toEqual([2])
   })
 
-  it('要約の対象期間内に公開された記事は生成した要約を報告する', async () => {
+  it('生成した要約を報告する', async () => {
     const worker = fakeWorker([
       [
         {
@@ -450,6 +499,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: '検索基盤の刷新',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 1_800_000_000_000 - 7 * 24 * 60 * 60 * 1000,
           content_html: `<p>${'検索基盤を刷新した。'.repeat(20)}</p>`,
         },
@@ -471,7 +521,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -488,6 +537,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: 'Search platform rebuilt',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 1_800_000_000_000,
           content_html: '<p>We rebuilt the search platform this year.</p>',
         },
@@ -513,7 +563,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -532,6 +581,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: '検索基盤の刷新',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 1_800_000_000_000,
           content_html: `<p>${'検索基盤を刷新した。'.repeat(20)}</p>`,
         },
@@ -556,7 +606,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       report => reports.push(report),
@@ -568,7 +617,7 @@ describe('加工の実行 run', () => {
     })
   })
 
-  it('要約の対象期間より古い記事は要約を生成しない', async () => {
+  it('翻訳の対象期間より古い記事にも要約を生成する', async () => {
     const worker = fakeWorker([
       [
         {
@@ -576,7 +625,8 @@ describe('加工の実行 run', () => {
           url: null,
           title: '検索基盤の刷新',
           feed_title: 'Blog',
-          published_at: 1_800_000_000_000 - 7 * 24 * 60 * 60 * 1000 - 1,
+          feed_source: 'feed',
+          published_at: 1_800_000_000_000 - 365 * 24 * 60 * 60 * 1000,
           content_html: `<p>${'検索基盤を刷新した。'.repeat(20)}</p>`,
         },
       ],
@@ -597,13 +647,12 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
     )
 
-    expect(worker.completed.get(1)?.summary).toBeUndefined()
+    expect(worker.completed.get(1)?.summary).toBe('検索基盤の刷新の要約')
   })
 
   it('本文が 200 文字に満たない記事は要約を生成しない', async () => {
@@ -614,6 +663,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: '検索基盤の刷新',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 1_800_000_000_000,
           content_html: `<p>${'あ'.repeat(199)}</p>`,
         },
@@ -635,7 +685,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       () => {},
@@ -653,6 +702,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: '検索基盤の刷新',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 1_800_000_000_000,
           content_html: `<p>${'検索基盤を刷新した。'.repeat(20)}</p>`,
         },
@@ -676,7 +726,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 1,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 100,
       },
       report => reports.push(report),
@@ -698,6 +747,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: 'A',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 0,
           content_html: '<p>A body text.</p>',
         },
@@ -708,6 +758,7 @@ describe('加工の実行 run', () => {
           url: null,
           title: 'B',
           feed_title: 'Blog',
+          feed_source: 'feed',
           published_at: 0,
           content_html: '<p>B body text.</p>',
         },
@@ -729,7 +780,6 @@ describe('加工の実行 run', () => {
         leaseLimit: 10,
         articleConcurrency: 2,
         translateDays: 14,
-        summaryDays: 7,
         maxEntries: 1,
       },
       () => {},

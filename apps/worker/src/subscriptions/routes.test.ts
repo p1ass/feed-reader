@@ -39,7 +39,12 @@ beforeEach(() => {
   })
   app = apiRoutes({
     now: () => NOW,
-    render: async url => ({ status: 200, url, html: rendered[url] ?? '' }),
+    render: async url => ({
+      status: 200,
+      url,
+      html: rendered[url] ?? '',
+      fragments: [],
+    }),
   })
 })
 
@@ -217,6 +222,80 @@ describe('URL からのフィード検索 POST /subscriptions/discover', () => {
     })
   })
 
+  it('日付のないリンクしかないページが記事の一覧の JSON を参照していれば、JSON の記事を返す', async () => {
+    site['https://asset.example/insights/'] = () =>
+      html(`<title>Insights</title></head><body>
+        <div data-comp-prop-url="/api/list.model.json?v=123"></div><ul>
+        <li><a href="/bios/a"><h3>チーフ・ストラテジストの経歴</h3></a></li>
+        <li><a href="/bios/b"><h3>シニア・ストラテジストの経歴</h3></a></li>
+        <li><a href="/bios/c"><h3>マーケット・アナリストの経歴</h3></a></li></ul>`)
+    site['https://asset.example/api/list.model.json'] = () =>
+      Response.json({
+        headline: 'Market Insights',
+        pages: [
+          { title: '米国株式', url: '/v/3', displayDate: '2026/11/12' },
+          { title: '日本株式', url: '/v/2', displayDate: '2026/11/06' },
+          { title: '債券', url: '/v/1', displayDate: '2026/10/23' },
+        ],
+      })
+
+    expect(await discover('https://asset.example/insights/')).toEqual({
+      kind: 'page',
+      page: {
+        url: 'https://asset.example/api/list.model.json',
+        title: 'Market Insights',
+        subscribed: null,
+      },
+      source: 'page',
+      entries: [
+        { title: '米国株式', published_at: Date.UTC(2026, 10, 12) },
+        { title: '日本株式', published_at: Date.UTC(2026, 10, 6) },
+        { title: '債券', published_at: Date.UTC(2026, 9, 23) },
+      ],
+    })
+  })
+
+  it('日付のないメニューしか抽出できないページは、ブラウザで描画して現れた日付のある記事を返す', async () => {
+    const menu =
+      '<ul><li><a href="/banking">Investment Banking</a></li><li><a href="/wealth">Wealth Management</a></li><li><a href="/research">Investment Research</a></li><li><a href="/careers">Careers and Benefits</a></li></ul>'
+    site['https://bank.example/reports'] = () =>
+      html(`<title>Reports</title></head><body>${menu}`)
+    rendered['https://bank.example/reports'] =
+      `<html><head><title>Reports</title></head><body>${menu}<section>
+        <a href="/r/3"><h3>2026: 3 Themes in Charts</h3><p>Dec 18, 2026</p></a>
+        <a href="/r/2"><h3>Election Reflections</h3><p>Dec 14, 2026</p></a>
+        <a href="/r/1"><h3>Global Macro Outlook</h3><p>Nov 16, 2026</p></a></section></body></html>`
+
+    expect(await discover('https://bank.example/reports')).toMatchObject({
+      kind: 'page',
+      source: 'rendered-page',
+      entries: [
+        { title: '2026: 3 Themes in Charts' },
+        { title: 'Election Reflections' },
+        { title: 'Global Macro Outlook' },
+      ],
+    })
+  })
+
+  it('描画しても日付のある記事が現れなければ、描画せずに抽出できた一覧を返す', async () => {
+    const listing =
+      '<ul><li><a href="/l/3">The Elephant in the Market</a></li><li><a href="/l/2">The Concentration Game</a></li><li><a href="/l/1">Worth Its Weight in Gold</a></li></ul>'
+    site['https://fund.example/library'] = () =>
+      html(`<title>Library</title></head><body>${listing}`)
+    rendered['https://fund.example/library'] =
+      `<html><body>${listing}</body></html>`
+
+    expect(await discover('https://fund.example/library')).toMatchObject({
+      kind: 'page',
+      source: 'page',
+      entries: [
+        { title: 'The Elephant in the Market' },
+        { title: 'The Concentration Game' },
+        { title: 'Worth Its Weight in Gold' },
+      ],
+    })
+  })
+
   it('アクセスを拒否したサイトは、ブラウザで開かずに取得の失敗を返す', async () => {
     site['https://blocked.example/news/'] = () =>
       new Response('forbidden', { status: 403 })
@@ -306,6 +385,57 @@ describe('フィードの購読 POST /feeds', () => {
       { title: '二番目に公開した記事', read: 1 },
       { title: '三番目に公開した記事', read: 1 },
       { title: '購読後に公開した記事', read: 0 },
+    ])
+  })
+
+  it('JSON の一覧で、同じ URL のまま公開日が新しくなった記事を未読の新着として届ける', async () => {
+    const listing = (guideDate: string) => () =>
+      Response.json({
+        pages: [
+          { title: 'Guide to the Markets', url: '/guide/', date: guideDate },
+          { title: '米国株式', url: '/v/2', date: '2026/11/12' },
+          { title: '日本株式', url: '/v/1', date: '2026/11/06' },
+        ],
+      })
+    site['https://asset.example/list.json'] = listing('2026/10/14')
+    await subscribe('https://asset.example/list.json', { kind: 'none' }, 'page')
+    await request('/feeds/1/refetch', send('POST'))
+    site['https://asset.example/list.json'] = listing('2027/01/08')
+
+    await request('/feeds/1/refetch', send('POST'))
+
+    expect(
+      sqlite
+        .prepare(
+          `SELECT e.title, e.url, date(e.published_at / 1000, 'unixepoch') AS published, s.read_at IS NOT NULL AS read
+          FROM entries e LEFT JOIN entry_states s ON s.entry_id = e.id ORDER BY e.published_at`,
+        )
+        .all(),
+    ).toEqual([
+      {
+        title: 'Guide to the Markets',
+        url: 'https://asset.example/guide/',
+        published: '2026-10-14',
+        read: 1,
+      },
+      {
+        title: '日本株式',
+        url: 'https://asset.example/v/1',
+        published: '2026-11-06',
+        read: 1,
+      },
+      {
+        title: '米国株式',
+        url: 'https://asset.example/v/2',
+        published: '2026-11-12',
+        read: 1,
+      },
+      {
+        title: 'Guide to the Markets',
+        url: 'https://asset.example/guide/',
+        published: '2027-01-08',
+        read: 0,
+      },
     ])
   })
 
@@ -483,6 +613,43 @@ describe('フィードのフォルダ移動 PATCH /feeds/:id', () => {
     expect(
       sqlite.prepare('SELECT folder_id FROM feeds WHERE id = 5').get(),
     ).toEqual({ folder_id: 1 })
+  })
+})
+
+describe('フィードの改名 PUT /feeds/:id/title', () => {
+  it('変更した名前を、次の巡回の後も保持する', async () => {
+    site['https://a.example/feed'] = () => atom('配信元の名前')
+    await subscribe('https://a.example/feed')
+
+    const res = await request(
+      '/feeds/1/title',
+      send('PUT', { title: '  UBS CIO レポート ' }),
+    )
+    await request('/feeds/1/refetch', send('POST'))
+
+    expect(res.status).toBe(204)
+    expect(sqlite.prepare('SELECT title FROM feeds').all()).toEqual([
+      { title: 'UBS CIO レポート' },
+    ])
+  })
+
+  it('空白だけの名前は 400 で拒否し、元の名前を残す', async () => {
+    sqlite.exec(
+      "INSERT INTO feeds (id, url, title, created_at) VALUES (1, 'https://a.example/feed', 'A', 0)",
+    )
+
+    const res = await request('/feeds/1/title', send('PUT', { title: '  ' }))
+
+    expect(res.status).toBe(400)
+    expect(sqlite.prepare('SELECT title FROM feeds').all()).toEqual([
+      { title: 'A' },
+    ])
+  })
+
+  it('存在しないフィードには 404 を返す', async () => {
+    const res = await request('/feeds/9/title', send('PUT', { title: 'A' }))
+
+    expect(res.status).toBe(404)
   })
 })
 

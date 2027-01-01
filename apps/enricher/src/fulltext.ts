@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { browserHeaders } from '@feed-reader/shared/browser-headers'
+import { isOnlyDate, parseDate } from '@feed-reader/shared/dates'
 import type { EntryId } from '@feed-reader/shared/entries'
 import {
   type Figure,
@@ -22,9 +23,15 @@ const MAX_HTML_CHARS = 5_000_000
 const MAX_PDF_BYTES = 30_000_000
 const HOST_GAP_MS = 1_000
 const MAX_TEASER_CHARS = 2_000
+const MIN_SLUG_LETTERS = 8
 
 export type FullTextOutcome =
-  | { kind: 'extracted'; html: string; figures: Figure[] }
+  | {
+      kind: 'extracted'
+      html: string
+      figures: Figure[]
+      publishedAt: number | null
+    }
   | { kind: 'skipped'; reason: string }
 
 type Skipped = Extract<FullTextOutcome, { kind: 'skipped' }>
@@ -124,15 +131,21 @@ export function createPageFetcher(
         if (!html) {
           return { kind: 'skipped', reason: 'readability found no article' }
         }
-        const article = { kind: 'extracted' as const, html, figures: [] }
-        const pdfUrl = teasedPdf(html, page.url)
+        const publishedAt = publishedAtIn(page.body)
+        const article = {
+          kind: 'extracted' as const,
+          html,
+          figures: [],
+          publishedAt,
+        }
+        const pdfUrl = teasedPdf(html, page)
         if (!pdfUrl) return article
         const pdf = await download(pdfUrl)
         if (pdf.kind !== 'pdf') return article
         const full = await fromPdf(entry.id, pdf)
         return full.kind === 'extracted' &&
           htmlToText(full.html).length > htmlToText(html).length
-          ? full
+          ? { ...full, publishedAt }
           : article
       }
     }
@@ -159,20 +172,42 @@ async function documentOf(res: Response, requested: string): Promise<Download> {
   return { kind: 'skipped', reason: `content-type ${type}` }
 }
 
-function teasedPdf(articleHtml: string, pageUrl: string): string | null {
+function teasedPdf(
+  articleHtml: string,
+  page: { url: string; body: string },
+): string | null {
   if (htmlToText(articleHtml).length >= MAX_TEASER_CHARS) return null
+  // 本文の外には利用規約などの PDF もあるので、記事の URL の名前を含むものだけを本編とみなす
+  const slug = lettersOf(new URL(page.url).pathname.match(/[^/]+(?=\/*$)/)?.[0])
+  const named =
+    slug.length < MIN_SLUG_LETTERS
+      ? []
+      : pdfLinks(page.body, page.url).filter(url =>
+          lettersOf(new URL(url).pathname).includes(slug),
+        )
+  return only(pdfLinks(articleHtml, page.url)) ?? only(named)
+}
+
+function pdfLinks(html: string, pageUrl: string): string[] {
   const { host } = new URL(pageUrl)
-  const pdfs = new Set<string>()
-  const links = parseFragment(articleHtml).querySelectorAll('a[href]')
-  for (const a of Array.from(links)) {
+  const urls = new Set<string>()
+  for (const a of Array.from(parseFragment(html).querySelectorAll('a[href]'))) {
     const href = a.getAttribute('href') ?? ''
-    if (!URL.canParse(href)) continue
-    const url = new URL(href)
+    if (!URL.canParse(href, pageUrl)) continue
+    const url = new URL(href, pageUrl)
     url.hash = ''
-    if (url.host === host && /\.pdf$/i.test(url.pathname)) pdfs.add(url.href)
+    if (url.host === host && /\.pdf$/i.test(url.pathname)) urls.add(url.href)
   }
-  const [only, ...others] = pdfs
-  return only && others.length === 0 ? only : null
+  return [...urls]
+}
+
+function lettersOf(text = ''): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+function only<T>(items: T[]): T | null {
+  const [first, ...others] = items
+  return first !== undefined && others.length === 0 ? first : null
 }
 
 function pdfArticle(
@@ -205,7 +240,7 @@ function pdfArticle(
   // 言語の判定と抜粋は本文の先頭から決まるので、PDF へのリンクは末尾に置く
   const link = `<p><a href="${escapeHtml(pdfUrl)}">PDF</a></p>`
   const html = [...body.map(htmlOf), link].join('')
-  return { kind: 'extracted', html, figures }
+  return { kind: 'extracted', html, figures, publishedAt: null }
 }
 
 // 再加工で訳文だけが以前のまま残っても図を参照できるよう、ID は記事と画像から決める
@@ -239,6 +274,28 @@ export function extractArticle(html: string, pageUrl: string): string | null {
     }
   }
   return out.body.innerHTML
+}
+
+function publishedAtIn(pageHtml: string): number | null {
+  const { document } = parseHTML(pageHtml)
+  const metadata = [
+    document
+      .querySelector('meta[property="article:published_time"]')
+      ?.getAttribute('content'),
+    pageHtml.match(/"datePublished"\s*:\s*"([^"]+)"/)?.[1],
+  ]
+  const times = Array.from(document.querySelectorAll('time')).flatMap(time => [
+    time.getAttribute('datetime'),
+    time.textContent,
+  ])
+  const labels = Array.from(document.querySelectorAll('body p, body span'))
+    .map(element => element.textContent?.trim() ?? '')
+    .filter(isOnlyDate)
+  return (
+    [...metadata, ...times, ...labels]
+      .map(text => parseDate(text?.trim() ?? ''))
+      .find(date => date !== null) ?? null
+  )
 }
 
 export function pickBody(
