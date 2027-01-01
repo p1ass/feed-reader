@@ -25,8 +25,7 @@ export type ParsedFeed = {
 }
 
 export type ParseResult =
-  | { ok: true; feed: ParsedFeed }
-  | { ok: false; message: string }
+  { ok: true; feed: ParsedFeed } | { ok: false; message: string }
 
 export function parseFeed(xml: string): ParseResult {
   let doc: XmlNode

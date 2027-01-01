@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 export type EmbedRequest =
-  | { type: 'load' }
-  | { type: 'embed'; id: number; text: string }
+  { type: 'load' } | { type: 'embed'; id: number; text: string }
 
 export type EmbedResponse =
   | { type: 'progress'; progress: number }

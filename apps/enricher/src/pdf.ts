@@ -34,8 +34,7 @@ export type PdfBlock =
   | { kind: 'figure'; figure: PdfFigure }
 
 export type PdfOutcome =
-  | { kind: 'read'; blocks: PdfBlock[] }
-  | { kind: 'too-long'; pages: number }
+  { kind: 'read'; blocks: PdfBlock[] } | { kind: 'too-long'; pages: number }
 
 type Pdf = Awaited<ReturnType<typeof getDocumentProxy>>
 type PdfPage = Awaited<ReturnType<Pdf['getPage']>>

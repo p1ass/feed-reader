@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@feed-reader/shared": "workspace:^",
-    "@huggingface/transformers": "^4.3.2",
+    "@huggingface/transformers": "^4.4.0",
     "@mozilla/readability": "^0.6.0",
     "@napi-rs/canvas": "^1.2.1",
     "linkedom": "^0.18.15",
@@ -16,6 +16,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^24"
+    "@types/node": "^26.6.12"
   }
 }
